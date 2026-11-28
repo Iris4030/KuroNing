@@ -2,6 +2,9 @@ import idleUrl from './assets/dafeiyu/notail_idle.png';
 import blinkUrl from './assets/dafeiyu/notail_blink.png';
 import shyUrl from './assets/dafeiyu/notail_shy.png';
 import happyUrl from './assets/dafeiyu/notail_happy2.png';
+import privacyUrl from './assets/dafeiyu/notail_privacy.png';
+import armLeftUrl from './assets/dafeiyu/arm_left.png';
+import armRightUrl from './assets/dafeiyu/arm_right.png';
 
 export interface DaFeiYuLayout {
   logicalW: number;
@@ -60,7 +63,7 @@ interface FloatingParticle {
  * support, and adorable hands-covering-eyes password privacy mode.
  */
 export class DaFeiYuRenderer {
-  private sprites: Record<'idle' | 'blink' | 'shy' | 'happy', HTMLImageElement> | null = null;
+  private sprites: Record<'idle' | 'blink' | 'shy' | 'happy' | 'privacy' | 'armLeft' | 'armRight', HTMLImageElement> | null = null;
   private hairBangsCanvas: HTMLCanvasElement | null = null;
   private hairBangsAttempted = false;
 
@@ -131,7 +134,7 @@ export class DaFeiYuRenderer {
     // Sprites are lazy-loaded on first render so default cat skins never decode 4 PNGs into RAM.
   }
 
-  private ensureSprites(): Record<'idle' | 'blink' | 'shy' | 'happy', HTMLImageElement> {
+  private ensureSprites(): Record<'idle' | 'blink' | 'shy' | 'happy' | 'privacy' | 'armLeft' | 'armRight', HTMLImageElement> {
     if (!this.sprites) {
       const mk = (src: string) => {
         const img = new Image();
@@ -144,6 +147,9 @@ export class DaFeiYuRenderer {
         blink: mk(blinkUrl),
         shy: mk(shyUrl),
         happy: mk(happyUrl),
+        privacy: mk(privacyUrl),
+        armLeft: mk(armLeftUrl),
+        armRight: mk(armRightUrl),
       };
     }
     return this.sprites;
@@ -788,33 +794,8 @@ export class DaFeiYuRenderer {
     const isBlinking = now < this.blinkUntil;
     const peekP = Math.max(0, Math.min(1, peekAmount));
 
-    // Draw whale tail behind body sprite & keyboard so its root emerges naturally from her waist
-    // and NEVER floats on top of the keyboard or detaches when shifting left for mouseMode (Fixes #11).
-    // Fade and hide smoothly while peeking from the screen edge so only her whale-hooded head shows.
-    if (peekP <= 0.35) {
-      const tailRoot = g.spritePointToWorld(0.56, 0.785);
-      const tipX = tailRoot.x + this.tail.relX;
-      const tipY = tailRoot.y + this.tail.relY;
-      ctx.save();
-      if (peekP > 0.05) {
-        ctx.globalAlpha *= Math.max(0, 1 - (peekP - 0.05) / 0.30);
-      }
-      this.drawWhaleTail(
-        ctx,
-        tailRoot.x,
-        tailRoot.y,
-        tipX,
-        tipY,
-        this.tail.phase,
-        this.tail.activeWag,
-        layout.logicalW,
-        'back',
-      );
-      ctx.restore();
-    }
-
-    let exprKey: 'idle' | 'blink' | 'shy' | 'happy' = 'idle';
-    if (layout.privacyMode) exprKey = 'blink';
+    let exprKey: 'idle' | 'blink' | 'shy' | 'happy' | 'privacy' = 'idle';
+    if (layout.privacyMode) exprKey = 'privacy';
     else if (isHappy || this.moodTier === 2) exprKey = 'happy';
     else if (this.moodTier === 1) exprKey = 'shy';
     else if (isBlinking) exprKey = 'blink';
@@ -833,17 +814,8 @@ export class DaFeiYuRenderer {
       ctx.scale(1 + this.bodyBob * 0.022, 1 - this.bodyBob * 0.018);
       ctx.drawImage(img, -g.drawW * 0.5, -g.drawH + g.pivotOff, g.drawW, g.drawH);
 
-      // Live2D eye gaze toward mouse/keyboard when eyes are open
-      if (exprKey === 'idle') {
-        ctx.save();
-        ctx.translate(-g.drawW * 0.5, -g.drawH + g.pivotOff);
-        ctx.scale(g.drawW / 224, g.drawH / 278);
-        this.renderLiveEyes(ctx, this.eyeGazeX, this.eyeGazeY, sprites.idle);
-        ctx.restore();
-      }
-
-      // Soft natural watercolor cheek blush strictly BELOW her eyes
-      if (this.blushLevel > 0.08) {
+      // Soft natural cheek blush strictly below eyes
+      if (!layout.privacyMode && this.blushLevel > 0.08) {
         const cheeks = [
           { x: (0.372 - 0.5) * g.drawW, y: 0.562 * g.drawH - g.drawH + g.pivotOff },
           { x: (0.616 - 0.5) * g.drawW, y: 0.562 * g.drawH - g.drawH + g.pivotOff },
@@ -859,95 +831,40 @@ export class DaFeiYuRenderer {
           ctx.beginPath();
           ctx.ellipse(ch.x, ch.y, rX, rY, 0, 0, Math.PI * 2);
           ctx.fill();
-
-          if (this.blushLevel > 0.52) {
-            const lineA = Math.min(1, (this.blushLevel - 0.52) / 0.40) * 0.36;
-            ctx.strokeStyle = `rgba(235, 88, 132, ${lineA.toFixed(3)})`;
-            ctx.lineWidth = 1.05;
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            for (const ox of [-3.4, 0, 3.4]) {
-              ctx.moveTo(ch.x + ox - 0.9, ch.y + 1.8);
-              ctx.lineTo(ch.x + ox + 1.0, ch.y - 1.5);
-            }
-            ctx.stroke();
-          }
         }
       }
       ctx.restore();
     }
   }
-
-  /** Layer 2 (drawn AFTER keyboard & mouse): water ripples, animated whale tail, plump round hands, particles. */
   public renderForeground(
     ctx: CanvasRenderingContext2D,
     dt: number,
     now: number,
     layout: DaFeiYuLayout,
   ): void {
-    const g = this.computeGeom(now, layout);
-    const shL = g.spritePointToWorld(0.39, 0.653);
-    const shR = g.spritePointToWorld(0.61, 0.653);
-    const tailRoot = g.spritePointToWorld(0.56, 0.785);
+    // notail_privacy.png already includes raised hands covering eyes
+    if (layout.privacyMode) return;
 
-    const isHappy = !layout.privacyMode && layout.petEnergy > 0.25;
+    const g = this.computeGeom(now, layout);
+    const shL = g.spritePointToWorld(0.36, 0.67);
+    const shR = g.spritePointToWorld(0.64, 0.67);
+
+    const isHappy = layout.petEnergy > 0.25;
     const mouseMode =
-      !layout.privacyMode &&
       !isHappy &&
       (layout.mouseLeft || layout.mouseRight || now - layout.mouseActiveAt < 900);
 
-    // 1) Water slap ripples on keyboard
-    for (const rp of this.ripples) {
-      ctx.save();
-      ctx.globalAlpha = rp.life * 0.82;
-      ctx.strokeStyle = '#67d8ff';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.ellipse(rp.x, rp.y, rp.r, rp.r * 0.55, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 2) Only draw the arching front half & fluke of the whale tail in foreground while slapping a key,
-    // keeping the waist root strictly behind her body & keyboard bezel!
-    if (this.tail.phase > 0.12) {
-      const tipX = tailRoot.x + this.tail.relX;
-      const tipY = tailRoot.y + this.tail.relY;
-      this.drawWhaleTail(
-        ctx,
-        tailRoot.x,
-        tailRoot.y,
-        tipX,
-        tipY,
-        this.tail.phase,
-        this.tail.activeWag,
-        layout.logicalW,
-        'front',
-      );
-    }
-
-    // 3) Pure round chibi hands (covering closed eyes in privacyMode!)
     const leftTyping =
-      !layout.privacyMode &&
       !mouseMode &&
       (now - this.leftHand.lastAt < 380 || this.leftHand.heldVks.size > 0);
     const rightTyping =
-      !layout.privacyMode &&
-      (now - this.rightHand.lastAt < 380 || this.rightHand.heldVks.size > 0);
+      now - this.rightHand.lastAt < 380 || this.rightHand.heldVks.size > 0;
 
     let lTargetX: number;
     let lTargetY: number;
     let rTargetX: number;
     let rTargetY: number;
-    if (layout.privacyMode) {
-      const eyeL = g.spritePointToWorld(0.390, 0.476);
-      const eyeR = g.spritePointToWorld(0.598, 0.476);
-      const shyBob = Math.sin(now * 0.008) * 1.4;
-      lTargetX = eyeL.x;
-      lTargetY = eyeL.y + shyBob;
-      rTargetX = eyeR.x;
-      rTargetY = eyeR.y - shyBob;
-    } else if (isHappy) {
+    if (isHappy) {
       const cheer = Math.sin(now * 0.016) * 5.0;
       lTargetX = shL.x - 14;
       lTargetY = shL.y + 4 + cheer;
@@ -982,34 +899,67 @@ export class DaFeiYuRenderer {
     this.leftHand.squash *= Math.exp(-14 * dt);
     this.rightHand.squash *= Math.exp(-14 * dt);
 
+    const sprites = this.ensureSprites();
+    const drawSpriteArm = (
+      armImg: HTMLImageElement,
+      side: 'left' | 'right',
+      shX: number,
+      shY: number,
+      handX: number,
+      handY: number,
+      squash: number,
+      maxReach: number,
+    ) => {
+      if (!armImg || !armImg.complete || armImg.naturalWidth === 0) {
+        this.drawChubbyArm(ctx, shX, shY, handX, handY, side, squash, maxReach);
+        return;
+      }
+      let dx = handX - shX;
+      let dy = handY - shY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxReach && dist > 0.001) {
+        const s = maxReach / dist;
+        dx *= s;
+        dy *= s;
+      }
+      const angle = Math.atan2(-dx, Math.max(12, dy));
+      const armW = g.drawW * 0.24 * (1 + squash * 0.06);
+      const armH = armW * (armImg.naturalHeight / armImg.naturalWidth) * (1 - squash * 0.05);
+      ctx.save();
+      ctx.translate(shX, shY);
+      ctx.rotate(angle);
+      ctx.drawImage(armImg, -armW * 0.5, -armH * 0.08, armW, armH);
+      ctx.restore();
+    };
+
     const maxMouseReach = layout.is108 ? 96 : 88;
-    this.drawChubbyArm(
-      ctx,
+    drawSpriteArm(
+      sprites.armLeft,
+      'left',
       shL.x,
       shL.y,
       this.leftHand.x,
       this.leftHand.y,
-      'left',
       this.leftHand.squash,
       mouseMode ? maxMouseReach : 72,
     );
-    this.drawChubbyArm(
-      ctx,
+    drawSpriteArm(
+      sprites.armRight,
+      'right',
       shR.x,
       shR.y,
       this.rightHand.x,
       this.rightHand.y,
-      'right',
       this.rightHand.squash,
       mouseMode ? 86 : 72,
     );
 
-    // 4) Water droplets & hearts
+    // Musical notes & hearts
     for (const p of this.particles) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, p.life);
       ctx.font = '14px sans-serif';
-      ctx.fillText(p.kind === 'heart' ? '💙' : '💧', p.x, p.y);
+      ctx.fillText(p.kind === 'heart' ? '💙' : '🎵', p.x, p.y);
       ctx.restore();
     }
   }
