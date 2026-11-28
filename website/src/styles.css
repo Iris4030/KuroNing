@@ -1071,6 +1071,8 @@ main {
 #kurocat-canvas.hidden,
 #kurocat-canvas-3d.hidden,
 #web-collar-row.hidden,
+#btn-web-headphones.hidden,
+.tail-row.hidden,
 #btn-web-orbit.hidden {
   display: none;
 }

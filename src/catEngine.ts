@@ -385,7 +385,7 @@ export class KuroCatEngine {
     }
     const targetPt = this.getTailTargetPoint(spec);
     if (this.catBreed === 'dafeiyu') {
-      this.dafeiyu.triggerTailPreview(targetPt, this.buildDaFeiYuLayout());
+      this.dafeiyu.previewKey(this.getKeyWorldCenter(spec), this.buildDaFeiYuLayout());
       return;
     }
     if (!this.catTail.active && this.catTail.reach < 0.08) {
@@ -846,6 +846,7 @@ export class KuroCatEngine {
     prevAnyKeyAt: number,
     now: number,
   ): boolean {
+    if (this.catBreed === 'dafeiyu') return false;
     if (this.tailKeyMode === 'off') return false;
     if (this.tailKeyMode === 'custom') {
       return this.tailKeyIdSet.has(spec.id);
@@ -864,19 +865,12 @@ export class KuroCatEngine {
     let leftHeld = 0;
     let rightHeld = 0;
     let rightBusy = false;
-    if (this.catBreed === 'dafeiyu') {
-      const busy = this.dafeiyu.getHandBusyState(now);
-      leftHeld = busy.leftHeld;
-      rightHeld = busy.rightHeld;
-      rightBusy = busy.rightBusy;
-    } else {
-      for (const h of this.heldKeys.values()) {
-        if (h.side === 'left') leftHeld += 1;
-        else rightHeld += 1;
-      }
-      rightBusy =
-        rightHeld > 0 || (this.rightPaw.mode === 'poke' && now - this.rightPaw.lastActiveAt < 135);
+    for (const h of this.heldKeys.values()) {
+      if (h.side === 'left') leftHeld += 1;
+      else rightHeld += 1;
     }
+    rightBusy =
+      rightHeld > 0 || (this.rightPaw.mode === 'poke' && now - this.rightPaw.lastActiveAt < 135);
 
     const thirdHandBusy =
       (activelyMousing && rightBusy) ||
@@ -904,10 +898,10 @@ export class KuroCatEngine {
       this.catBaseY = 292;
       this.kbCenterX = 290;
       this.kbCenterY = 356;
-      this.kbWidth = 398;
-      this.kbHeight = 96;
+      this.kbWidth = isBigFish ? 280 : 398;
+      this.kbHeight = isBigFish ? 82 : 96;
       this.kbTiltRad = (2.4 * Math.PI) / 180;
-      this.mouseBaseX = isBigFish ? 54 : 46;
+      this.mouseBaseX = isBigFish ? 125 : 46;
       this.mouseBaseY = isBigFish ? 332 : 342;
     } else {
       this.logicalW = 420;
@@ -917,11 +911,11 @@ export class KuroCatEngine {
       this.catBaseY = 308;
       this.kbCenterX = isBigFish ? 234 : 214;
       this.kbCenterY = 353;
-      this.kbWidth = 266;
-      this.kbHeight = 74;
+      this.kbWidth = isBigFish ? 210 : 266;
+      this.kbHeight = isBigFish ? 62 : 74;
       this.kbTiltRad = (3.4 * Math.PI) / 180;
-      this.mouseBaseX = isBigFish ? 72 : 54;
-      this.mouseBaseY = isBigFish ? 322 : 334;
+      this.mouseBaseX = isBigFish ? 105 : 54;
+      this.mouseBaseY = isBigFish ? 332 : 334;
     }
     this.peekTransform = this.computePeekTransform2D();
   }
@@ -963,10 +957,12 @@ export class KuroCatEngine {
     const nextLayout: KeyboardLayoutId = layout === '108' ? '108' : '65';
     const nextOrientation: KeyboardOrientation = orientation === 'viewer' ? 'viewer' : 'cat';
     const layoutChanged = this.keyboardLayout !== nextLayout;
+    const orientationChanged = this.keyboardOrientation !== nextOrientation;
     this.keyboardLayout = nextLayout;
     this.keyboardOrientation = nextOrientation;
 
     this.syncLayoutPositions();
+    if (layoutChanged || orientationChanged) this.dafeiyu.resetHands();
 
     if (layoutChanged) {
       this.heldKeys.clear();
@@ -982,11 +978,11 @@ export class KuroCatEngine {
 
   private buildDaFeiYuLayout(): DaFeiYuLayout {
     const mx = this.mouseBaseX + this.mouseOffsetX;
-    const my = this.mouseBaseY + this.mouseOffsetY;
+    const my = this.mouseBaseY + this.mouseOffsetY + this.deskHopY * 1.35;
     // Mouse always stays cat-facing (#92) even when keyboard faces the viewer
-    const localBtnX = this.mouseLeftDown ? -6.5 : this.mouseRightDown ? 6.5 : 0;
-    const localBtnY = -10.5;
-    const ang = this.kbTiltRad + Math.PI;
+    const localBtnX = this.mouseLeftDown ? 6.5 : this.mouseRightDown ? -6.5 : 0;
+    const localBtnY = 10.5;
+    const ang = -0.06;
     const c = Math.cos(ang);
     const s = Math.sin(ang);
     let cursorPt: { x: number; y: number } | null = null;
@@ -1027,6 +1023,7 @@ export class KuroCatEngine {
       privacyTypingAt: this.privacyTypingAt,
       is108: this.keyboardLayout === '108',
       peekAmount: Math.max(0, Math.min(1, this.peekAmount)),
+      keyboardOffsetY: this.kbBounce * 1.1 + this.deskHopY,
     };
   }
 
@@ -1952,15 +1949,8 @@ export class KuroCatEngine {
 
     if (this.catBreed === 'dafeiyu') {
       const dafeiyuLayout = this.buildDaFeiYuLayout();
-      const dafeiyuMouseBusy =
-        dafeiyuLayout.mouseLeft ||
-        dafeiyuLayout.mouseRight ||
-        now - dafeiyuLayout.mouseActiveAt < 900;
-      const dafeiyuUseTail =
-        useTail ||
-        this.shouldUseTailForKey(spec, rawKeyPt, dafeiyuMouseBusy, prevAnyKeyAt, now);
-      const pt = dafeiyuUseTail ? this.getTailTargetPoint(spec) : rawKeyPt;
-      this.dafeiyu.onKeyDown(vk, pt, dafeiyuLayout, repeat, dafeiyuUseTail);
+      const pt = rawKeyPt;
+      this.dafeiyu.onKeyDown(vk, pt, dafeiyuLayout, repeat);
       if (this.showKeyBubbles) {
         const label = formatBubbleForVk(vk, spec);
         if (label) {
@@ -2176,14 +2166,14 @@ export class KuroCatEngine {
     const primary = this.customSkin
       ? this.customSkin.accentColor
       : this.catBreed === 'dafeiyu'
-        ? '#5cc8ff'
+        ? '#b2d3ee'
         : this.catBreed === 'ragdoll'
           ? '#7ac7ff'
           : '#d4f044';
     const scroll = this.customSkin
       ? this.customSkin.accentSideColor
       : this.catBreed === 'dafeiyu'
-        ? '#2563eb'
+        ? '#60a5fa'
         : this.catBreed === 'ragdoll'
           ? '#4690d8'
           : '#92ba12';
@@ -2242,7 +2232,7 @@ export class KuroCatEngine {
     this.lastMouseMoveAt = now;
     this.lastMouseClickAt = now;
     this.dafeiyu.resetLeftHandForMouse();
-    this.dafeiyu.onMouseAction(now);
+    this.dafeiyu.onMouseAction();
     this.leftPaw.mode = 'mouse';
     this.leftPaw.impactSquash = 0.72;
     this.leftPaw.lastActiveAt = now;
@@ -2269,7 +2259,7 @@ export class KuroCatEngine {
     this.lastMouseMoveAt = now;
     this.lastMouseClickAt = now;
     this.dafeiyu.resetLeftHandForMouse();
-    this.dafeiyu.onMouseAction(now);
+    this.dafeiyu.onMouseAction();
     this.leftPaw.mode = 'mouse';
     this.leftPaw.lastActiveAt = now;
   }
@@ -3506,7 +3496,7 @@ export class KuroCatEngine {
       const layout = this.buildDaFeiYuLayout();
       const peekP = Math.max(0, Math.min(1, this.peekAmount));
 
-      // Layer 1: BigFish sprite & Live2D eyes (rotated out cleanly from the screen border while peeking)
+      // Layer 1: Boy sprite and original expressions (rotated out cleanly from the screen border while peeking)
       ctx.save();
       if (peekP > 0.004) {
         const { tx, ty, rot, pivotX, pivotY } = this.peekTransform;
@@ -3529,7 +3519,7 @@ export class KuroCatEngine {
         ctx.restore();
       }
 
-      // Layer 3: Keyboard arms & whale slap fade smoothly out as she hides on the screen edge
+      // Layer 3: Keyboard arms fade smoothly out as the boy hides on the screen edge
       if (peekP < 0.35) {
         ctx.save();
         if (peekP > 0.004) {
@@ -3546,7 +3536,7 @@ export class KuroCatEngine {
       }
 
       // Layer 4: Screen-border-aligned chibi sailor hands wrapping flush around the vertical left/right edge
-      if (peekP > 0.22) {
+      if (peekP > 0.22 && !this.privacyMode) {
         const s = Math.max(0.001, uniformScale);
         const leftEdge = -offsetX / s;
         const rightEdge = (cw - offsetX) / s;
@@ -5179,14 +5169,14 @@ export class KuroCatEngine {
         topColor = this.customSkin
           ? this.customSkin.accentColor
           : this.catBreed === 'dafeiyu'
-            ? '#5cc8ff'
+            ? '#b2d3ee'
             : this.catBreed === 'ragdoll'
               ? '#7ac7ff'
               : '#d2f244';
         sideColor = this.customSkin
           ? this.customSkin.accentSideColor
           : this.catBreed === 'dafeiyu'
-            ? '#2563eb'
+            ? '#60a5fa'
             : this.catBreed === 'ragdoll'
               ? '#4690d8'
               : '#8cb014';
@@ -5264,9 +5254,9 @@ export class KuroCatEngine {
     };
 
     const pickerAccentTop =
-      this.catBreed === 'dafeiyu' ? '#5cc8ff' : this.catBreed === 'ragdoll' ? '#7ac7ff' : '#c8f538';
+      this.catBreed === 'dafeiyu' ? '#b2d3ee' : this.catBreed === 'ragdoll' ? '#7ac7ff' : '#c8f538';
     const pickerAccentSide =
-      this.catBreed === 'dafeiyu' ? '#2563eb' : this.catBreed === 'ragdoll' ? '#4690d8' : '#8cb014';
+      this.catBreed === 'dafeiyu' ? '#60a5fa' : this.catBreed === 'ragdoll' ? '#4690d8' : '#8cb014';
 
     if (!this.tailPickerActive) {
       // Cache the entire static keyboard (chassis + Gaussian shadowBlur + all 65/108 unpressed keycaps & legends)

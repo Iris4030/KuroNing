@@ -509,6 +509,12 @@ function initPlayground(): void {
   };
 
   const syncRenderEngine = () => {
+    if (currentSkinId === 'dafeiyu' && tailPickerOpen) {
+      tailPickerOpen = false;
+      engine.setTailPickerActive(false);
+      syncTailUI();
+    }
+    document.querySelector('.tail-row')?.classList.toggle('hidden', currentSkinId === 'dafeiyu');
     const use3d = wants3D();
     document.querySelectorAll<HTMLButtonElement>('[data-web-rendermode]').forEach((b) => {
       b.classList.toggle('active', b.dataset.webRendermode === preferredRenderMode);
@@ -568,7 +574,7 @@ function initPlayground(): void {
     const layoutText = i18n.fmt.layout(currentLayout);
     const orientText = i18n.fmt.orient(currentOrient);
     const modeTag = wants3D() ? '3D' : '2D';
-    statusPill.textContent = `${modeTag} · ${layoutText} · ${orientText} · ${i18n.tailModeShort[currentTailMode]}`;
+    statusPill.textContent = `${modeTag} · ${layoutText} · ${orientText}${currentSkinId === 'dafeiyu' ? '' : ` · ${i18n.tailModeShort[currentTailMode]}`}`;
   };
 
   const syncTailUI = () => {

@@ -389,7 +389,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       calico: '三花猫',
       tuxedo: '奶牛猫',
       siamese: '暹罗猫',
-      dafeiyu: '大肥鱼',
+      dafeiyu: '清爽少年',
     },
     tailModeShort: {
       smart: '尾巴：智能',
@@ -719,7 +719,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       calico: 'Calico',
       tuxedo: 'Tuxedo',
       siamese: 'Siamese',
-      dafeiyu: 'BigFish',
+      dafeiyu: '清爽少年',
     },
     tailModeShort: {
       smart: 'Tail: Smart',
@@ -1049,7 +1049,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       calico: '三毛猫',
       tuxedo: 'ハチワレ',
       siamese: 'シャム猫',
-      dafeiyu: 'クジラ娘',
+      dafeiyu: '清爽少年',
     },
     tailModeShort: {
       smart: 'しっぽ：スマート',
@@ -1379,7 +1379,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       calico: '삼색이',
       tuxedo: '턱시도',
       siamese: '샴 고양이',
-      dafeiyu: '고래소녀',
+      dafeiyu: '清爽少年',
     },
     tailModeShort: {
       smart: '꼬리: 스마트',
@@ -1709,7 +1709,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       calico: 'Calicó',
       tuxedo: 'Esmoquin',
       siamese: 'Siamés',
-      dafeiyu: 'BigFish',
+      dafeiyu: '清爽少年',
     },
     tailModeShort: {
       smart: 'Cola: Intel.',
@@ -2039,7 +2039,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       calico: 'Tricolor',
       tuxedo: 'Frajola',
       siamese: 'Siamês',
-      dafeiyu: 'BigFish',
+      dafeiyu: '清爽少年',
     },
     tailModeShort: {
       smart: 'Cauda: Intel.',
@@ -2369,7 +2369,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       calico: 'Трёхцветная',
       tuxedo: 'Смокинг',
       siamese: 'Сиамский',
-      dafeiyu: 'BigFish',
+      dafeiyu: '清爽少年',
     },
     tailModeShort: {
       smart: 'Хвост: Умный',
@@ -2699,7 +2699,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       calico: 'Glückskatze',
       tuxedo: 'Tuxedo',
       siamese: 'Siamkatze',
-      dafeiyu: 'BigFish',
+      dafeiyu: '清爽少年',
     },
     tailModeShort: {
       smart: 'Schwanz: Smart',
