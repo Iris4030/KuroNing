@@ -379,14 +379,14 @@ export const DEFAULT_BUILTIN_CATS: CatSkinConfig[] = [
     accentColor: '#7ac7ff',
     accentSideColor: '#4690d8',
   },
-  {
+ {
     id: 'dafeiyu',
-    name: '大肥鱼',
-    emoji: '🐳',
+    name: '清爽少年',
+    emoji: '✨',
     builtin: true,
-    furColor: '#2957a4',
-    eyeColorTop: '#2563eb',
-    accentColor: '#5cc8ff',
-    accentSideColor: '#2563eb',
+    furColor: '#8ec5f8',
+    eyeColorTop: '#4a5568',
+    accentColor: '#b2d3ee',
+    accentSideColor: '#60a5fa',
   },
 ];
