@@ -1,0 +1,7 @@
+{
+  "generator": "Built-in image_gen",
+  "edit_target": "docs/countdown-clock-concepts/alarm-clock-design.png",
+  "file": "src/assets/clean-boy-b/countdown-clock.png",
+  "prompt": "Use case: precise-object-edit.\nAsset type: transparent production clock shell for the approved KuroNing countdown accessory.\nThe input is the exact APPROVED clock design. Preserve the clock's complete shape, size, composition, palette, outlines, shading, round ivory face, blue-gray double bells, brass clapper, handle and feet, and all transparent padding.\nMake ONLY these changes: remove the dark \"45:00\" digits from the round face, cleanly filling the former digits with the exact matching warm ivory clock-face shading. Also remove ONLY the tiny triangle from inside the recessed round button below the digits, leaving the round button rim and its shading intact.\nThe entire central display area and the little round button center must be blank, ready for dynamic text/icons rendered by code. Do not add analog clock hands, hour marks, any other text, symbols or objects. Do not redesign, recolor, enlarge or crop the clock.\nPreserve genuine transparent alpha. Output only the same single clock with a blank face; no background or painted checkerboard.",
+  "status": "Local interactive preview only; no packaging or publication."
+}

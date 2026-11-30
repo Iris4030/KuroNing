@@ -1,4 +1,7 @@
 import atlasUrl from './assets/clean-boy-b/atlas.png';
+import dogAtlasUrl from './assets/clean-boy-b/shoulder-dog-atlas.png';
+import dogLayout from './assets/clean-boy-b/shoulder-dog-layout.json';
+import { dailyTypingCounter, dailyTypingDisplay } from './dailyTypingCounter';
 
 interface SpriteFrame { image: HTMLImageElement; x: number; y: number; w: number; h: number }
 const ATLAS_FRAMES = {
@@ -47,10 +50,14 @@ export interface DaFeiYuLayout {
   kbTiltRad: number;
   mouseBtnX: number;
   mouseBtnY: number;
+  mouseRestX: number;
+  mouseRestY: number;
   cursor: { x: number; y: number } | null;
   mouseNX: number;
   mouseLeft: boolean;
   mouseRight: boolean;
+  mouseMiddle?: boolean;
+  mousePress?: number;
   mouseActiveAt: number;
   mouseClickAt: number;
   petEnergy: number;
@@ -59,6 +66,7 @@ export interface DaFeiYuLayout {
   is108: boolean;
   peekAmount?: number;
   keyboardOffsetY: number;
+  headphoneAmount?: number;
 }
 
 interface HandState {
@@ -83,7 +91,13 @@ interface FloatingParticle {
 /** Clear Boy sprite renderer. The legacy class/skin ID keeps saved preferences compatible. */
 export class DaFeiYuRenderer {
   private sprites: Record<SpriteName, SpriteFrame> | null = null;
+  private dogImage: HTMLImageElement | null = null;
   private sleeveLayer: HTMLCanvasElement | null = null;
+  private nextParticleAt = 0;
+  private nextParticleKind: FloatingParticle['kind'] = 'heart';
+  private lastDailyCount = -1;
+  private dailyCountLabel = '';
+  private nextCountLabelAt = 0;
   private lastKeyAt = -10000;
   private keyTimes: number[] = [];
   private typingHeat = 0;
@@ -100,6 +114,10 @@ export class DaFeiYuRenderer {
   private bodyTiltTarget = 0;
   private bodyDiveY = 0;
   private bodyBob = 0;
+  // Source-sprite pixels: much smaller than the cat's gaze, for a calm human face.
+  private gazeX = 0;
+  private gazeY = 0;
+  private lastGazeKey: { x: number; y: number } | null = null;
 
   private leftHand: HandState = {
     x: 155,
@@ -134,9 +152,26 @@ export class DaFeiYuRenderer {
     return this.sprites;
   }
 
+  private ensureDogImage(): HTMLImageElement {
+    if (!this.dogImage) {
+      this.dogImage = new Image();
+      this.dogImage.decoding = 'async';
+      this.dogImage.src = dogAtlasUrl;
+    }
+    return this.dogImage;
+  }
+
+  public async preloadSprites(): Promise<void> {
+    await Promise.all([this.ensureSprites().idle.image.decode(), this.ensureDogImage().decode()]);
+  }
+
   public releaseSprites(): void {
     if (this.sprites) this.sprites.idle.image.src = '';
     this.sprites = null;
+    if (this.dogImage) this.dogImage.src = '';
+    this.dogImage = null;
+    this.particles.length = 0;
+    this.nextParticleAt = 0;
     if (this.sleeveLayer) {
       this.sleeveLayer.width = 0;
       this.sleeveLayer.height = 0;
@@ -152,6 +187,8 @@ export class DaFeiYuRenderer {
       hand.squash = 0;
     }
     this.lastKeyAt = -10000;
+    this.lastGazeKey = null;
+    this.gazeX = this.gazeY = 0;
   }
 
   public onPrivacyModeChanged(active: boolean): void {
@@ -200,10 +237,11 @@ export class DaFeiYuRenderer {
     if (layout.privacyMode) return;
     const now = performance.now();
     this.lastKeyAt = now;
+    this.lastGazeKey = { ...pt };
     this.keyTimes.push(now);
     this.bodyBob = Math.min(1.1, this.bodyBob + 0.48);
     const normX = Math.max(-1, Math.min(1, (pt.x - layout.kbCenterX) / (layout.kbWidth * 0.46)));
-    const mouseBusy = layout.mouseLeft || layout.mouseRight || now - layout.mouseActiveAt < 900;
+    const mouseBusy = layout.mouseLeft || layout.mouseRight || layout.mouseMiddle || now - layout.mouseActiveAt < 900;
     if (!mouseBusy) {
       this.bodyTiltTarget = normX * 0.045;
       this.bodyShiftTarget = normX * (layout.is108 ? 34 : 20);
@@ -236,8 +274,9 @@ export class DaFeiYuRenderer {
       vx: (Math.random() - 0.5) * 0.8,
       vy: -1.1 - Math.random() * 1.2,
       life: 1,
-      kind: Math.random() > 0.45 ? 'heart' : 'note',
+      kind: this.nextParticleKind,
     });
+    this.nextParticleKind = this.nextParticleKind === 'heart' ? 'note' : 'heart';
   }
 
   public update(dt: number, now: number, layout: DaFeiYuLayout): void {
@@ -251,8 +290,8 @@ export class DaFeiYuRenderer {
         this.rightHand.heldVks.size > 0);
     const mouseMode =
       !layout.privacyMode &&
-      !isHappy &&
-      (layout.mouseLeft || layout.mouseRight || now - layout.mouseActiveAt < 900);
+      !this.isPettingPose(now, layout) &&
+      (layout.mouseLeft || layout.mouseRight || layout.mouseMiddle || now - layout.mouseActiveAt < 900);
     if (mouseMode && this.leftHand.heldVks.size) this.resetLeftHandForMouse();
 
     // 1) Calm 2.8s typing-speed window + hysteresis-locked blush mood (min 2.2s dwell, zero flicker!)
@@ -297,10 +336,17 @@ export class DaFeiYuRenderer {
     }
 
     const charX = layout.is108 ? layout.kbCenterX : 218;
-    if (isHappy && Math.random() < 0.06) {
-      this.spawnParticles(charX + this.bodyShiftX, 120);
-    } else if (!layout.privacyMode && this.moodTier === 2 && Math.random() < 0.025) {
-      this.spawnParticles(charX + this.bodyShiftX, 124);
+    if (!layout.privacyMode && (isHappy || this.moodTier === 2)) {
+      if (now >= this.nextParticleAt) {
+        // Keep the two symbols present at any frame rate, above and outside the face.
+        const origin = this.computeGeom(now, layout).spritePointToWorld(
+          this.nextParticleKind === 'heart' ? 0.12 : 0.88, 0.14,
+        );
+        this.spawnParticles(origin.x, origin.y);
+        this.nextParticleAt = now + (isHappy ? 230 : 480);
+      }
+    } else {
+      this.nextParticleAt = 0;
     }
 
     const peekAmt = Math.max(0, Math.min(1, layout.peekAmount ?? 0));
@@ -353,6 +399,7 @@ export class DaFeiYuRenderer {
     this.bodyTilt += this.bodyTiltVel * dt;
 
     this.updateHands(dt, now, layout);
+    this.updateGaze(dt, now, layout);
 
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
@@ -397,7 +444,155 @@ export class DaFeiYuRenderer {
     };
   }
 
-  /** Body is behind the keyboard; the original eyes and expression pixels stay untouched. */
+  public hitTestHead(x: number, y: number, now: number, layout: DaFeiYuLayout): boolean {
+    const g = this.computeGeom(now, layout);
+    const center = g.spritePointToWorld(0.5, 0.30);
+    const horizontal = g.spritePointToWorld(0.84, 0.30);
+    const vertical = g.spritePointToWorld(0.5, 0.55);
+    const hx = horizontal.x - center.x, hy = horizontal.y - center.y;
+    const vx = vertical.x - center.x, vy = vertical.y - center.y;
+    const dx = x - center.x, dy = y - center.y;
+    const det = hx * vy - hy * vx;
+    const u = (dx * vy - dy * vx) / det;
+    const v = (hx * dy - hy * dx) / det;
+    return u * u + v * v <= 1;
+  }
+
+  private isPettingPose(now: number, layout: DaFeiYuLayout): boolean {
+    const typing = now - this.lastKeyAt < 550 ||
+      this.leftHand.heldVks.size > 0 || this.rightHand.heldVks.size > 0;
+    return layout.petEnergy > 0.25 && !typing && !layout.mouseLeft && !layout.mouseRight && !layout.mouseMiddle &&
+      (layout.mousePress ?? 0) < 0.08 &&
+      (!layout.cursor || this.hitTestHead(layout.cursor.x, layout.cursor.y, now, layout));
+  }
+
+  private getExpression(now: number, layout: DaFeiYuLayout): SpriteName {
+    if (layout.privacyMode) return 'privacy';
+    if (layout.petEnergy > 0.25 || this.moodTier === 2) return 'happy';
+    if (this.moodTier === 1) return 'shy';
+    return now < this.blinkUntil ? 'blink' : 'idle';
+  }
+
+  private updateGaze(dt: number, now: number, layout: DaFeiYuLayout): void {
+    const held = [...this.leftHand.heldVks.values(), ...this.rightHand.heldVks.values()];
+    let target: { x: number; y: number } | null = null;
+    if (!layout.privacyMode && held.length) {
+      // Simultaneous keys share one stable point instead of fighting each other.
+      target = held.reduce((p, key) => ({ x: p.x + key.x / held.length, y: p.y + key.y / held.length }), { x: 0, y: 0 });
+    } else if (!layout.privacyMode && now - this.lastKeyAt < 650) {
+      target = this.lastGazeKey;
+    } else if (!layout.privacyMode &&
+      (layout.mouseLeft || layout.mouseRight || layout.mouseMiddle || now - layout.mouseActiveAt < 900)) {
+      target = { x: layout.mouseRestX, y: layout.mouseRestY };
+    }
+    const head = this.computeGeom(now, layout).spritePointToWorld(0.5, 0.405);
+    // Targets are already in screen coordinates for either keyboard view.
+    const x = target ? Math.max(-4, Math.min(4, (target.x - head.x) / (layout.kbWidth * 0.5) * 4)) : 0;
+    const y = target ? 2 : 0;
+    const blend = 1 - Math.exp(-8 * Math.min(dt, 0.05));
+    this.gazeX += (x - this.gazeX) * blend;
+    this.gazeY += (y - this.gazeY) * blend;
+  }
+
+  private drawGaze(
+    ctx: CanvasRenderingContext2D, g: ReturnType<DaFeiYuRenderer['computeGeom']>, frame: SpriteFrame,
+  ): void {
+    if (Math.hypot(this.gazeX, this.gazeY) < 0.08) return;
+    ctx.save();
+    ctx.translate(-g.drawW * 0.5, -g.drawH + g.pivotOff);
+    ctx.scale(g.drawW / 400, g.drawH / 512);
+    // Only the iris moves. The opening clips its travel; eyelids, lashes, hair
+    // and the painted face remain fixed. Blink/smile/privacy never call this.
+    for (const side of ['left', 'right'] as const) {
+      const right = side === 'right';
+      ctx.save();ctx.beginPath();
+      if (!right) {
+        ctx.moveTo(131, 204);
+        ctx.bezierCurveTo(137, 196, 145, 193, 154, 193);
+        ctx.bezierCurveTo(166, 193, 173, 198, 174, 205);
+        ctx.bezierCurveTo(176, 216, 169, 225, 160, 225);
+        ctx.bezierCurveTo(145, 226, 135, 218, 131, 204);
+      } else {
+        ctx.moveTo(226, 202);
+        ctx.bezierCurveTo(231, 194, 242, 192, 252, 194);
+        ctx.bezierCurveTo(262, 195, 267, 199, 270, 204);
+        ctx.bezierCurveTo(265, 219, 255, 225, 242, 225);
+        ctx.bezierCurveTo(232, 224, 224, 215, 226, 202);
+      }
+      ctx.closePath();ctx.clip();
+      const white = ctx.createLinearGradient(0, 193, 0, 225);
+      white.addColorStop(0, '#cfc1c2');white.addColorStop(0.34, '#fbf9f6');white.addColorStop(1, '#fff9f1');
+      ctx.fillStyle = white;ctx.fillRect(126, 190, 148, 39);
+      ctx.translate(this.gazeX, this.gazeY);
+      ctx.beginPath();ctx.ellipse(right ? 241 : 159, 207, 15.7, 18.8, right ? 0.03 : -0.03, 0, Math.PI * 2);ctx.clip();
+      ctx.drawImage(frame.image, frame.x, frame.y, frame.w, frame.h, 0, 0, frame.w, frame.h);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  private drawShoulderDog(
+    ctx: CanvasRenderingContext2D, g: ReturnType<DaFeiYuRenderer['computeGeom']>, expression: SpriteName,
+  ): void {
+    const image = this.ensureDogImage();
+    if (!image.complete || !image.naturalWidth) return;
+    const frame = dogLayout.frames[expression === 'happy' ? 'happy' :
+      expression === 'blink' || expression === 'privacy' ? 'blink' : 'idle'];
+    const w = g.drawW * 0.24, h = w * frame.h / frame.w;
+    // The first little paw rests on the outer shirt, below the cheek. The dog
+    // shares the body's transform and never changes the arm roots or key targets.
+    const x = (dogLayout.bodyAnchor.x - 0.5) * g.drawW - w * dogLayout.pawAnchor.x;
+    const y = (dogLayout.bodyAnchor.y - 1) * g.drawH + g.pivotOff - h * dogLayout.pawAnchor.y;
+    ctx.drawImage(image, frame.x, frame.y, frame.w, frame.h, x, y, w, h);
+  }
+
+  private drawBoyHeadphones(
+    ctx: CanvasRenderingContext2D, g: ReturnType<DaFeiYuRenderer['computeGeom']>,
+    amount: number, layer: 'back' | 'front', privacy = false,
+  ): void {
+    const value = Math.max(0, Math.min(1, amount));
+    if (value < 0.015) return;
+    if (layer === 'back') return;
+    ctx.save();ctx.globalAlpha *= Math.min(1, value * 1.6);
+    ctx.translate(-g.drawW * 0.5, -g.drawH + g.pivotOff);
+    ctx.scale(g.drawW / 400, g.drawH / 512);
+    this.drawWiredEarphones(ctx, privacy);
+    ctx.restore();
+  }
+
+  private drawWiredEarphones(ctx: CanvasRenderingContext2D, privacy: boolean): void {
+    ctx.lineCap = 'round';ctx.lineJoin = 'round';
+    if (!privacy) {
+      const cords = () => {
+        ctx.beginPath();ctx.moveTo(112, 240);
+        ctx.bezierCurveTo(114, 263, 127, 287, 145, 301);
+        ctx.moveTo(288, 240);ctx.bezierCurveTo(286, 263, 273, 287, 255, 301);
+      };
+      // The two fine cords disappear under the collar independently, as in
+      // concept B. No visible Y junction, chest loop or inline remote.
+      const shadow=ctx.createLinearGradient(0,240,0,301);
+      shadow.addColorStop(0,'rgba(102,117,139,.7)');shadow.addColorStop(.8,'rgba(102,117,139,.5)');shadow.addColorStop(1,'rgba(102,117,139,0)');
+      cords();ctx.strokeStyle=shadow;ctx.lineWidth=2.6;ctx.stroke();
+      const wire=ctx.createLinearGradient(0,240,0,301);
+      wire.addColorStop(0,'#eef2f7');wire.addColorStop(.8,'#e1e7ee');wire.addColorStop(1,'rgba(225,231,238,0)');
+      cords();ctx.strokeStyle=wire;ctx.lineWidth=1.6;ctx.stroke();
+    }
+    // Sit inside the ear canal, above the lobe, rather than dangling like earrings.
+    for (const side of [-1, 1]) {
+      ctx.save();ctx.translate(side < 0 ? 108 : 292, 228);ctx.rotate(-side * 0.28);
+      const pearl = ctx.createLinearGradient(-4, -5, 4, 6);
+      pearl.addColorStop(0, '#ffffff');pearl.addColorStop(1, '#cbd4df');
+      ctx.fillStyle = pearl;ctx.strokeStyle = '#7a8798';ctx.lineWidth = 1;
+      ctx.beginPath();ctx.ellipse(0, 0, 4.4, 5.4, 0, 0, Math.PI * 2);ctx.fill();ctx.stroke();
+      ctx.strokeStyle = '#a9b4c2';ctx.lineWidth = 3.9;
+      ctx.beginPath();ctx.moveTo(0, 3);ctx.lineTo(0, 11);ctx.stroke();
+      ctx.strokeStyle = '#f6f8fb';ctx.lineWidth = 2.6;ctx.stroke();
+      ctx.fillStyle = '#7d8997';ctx.beginPath();ctx.ellipse(0, -1, 0.8, 1.2, 0, 0, Math.PI * 2);ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  /** Body is behind the keyboard; only open-eye irises receive a small gaze offset. */
   public renderBody(
     ctx: CanvasRenderingContext2D,
     now: number,
@@ -405,15 +600,8 @@ export class DaFeiYuRenderer {
     peekAmount = 0,
   ): void {
     const g = this.computeGeom(now, layout);
-    const isHappy = !layout.privacyMode && layout.petEnergy > 0.25;
-    const isBlinking = now < this.blinkUntil;
     const peekP = Math.max(0, Math.min(1, peekAmount));
-
-    let exprKey: 'idle' | 'blink' | 'shy' | 'happy' | 'privacy' = 'idle';
-    if (layout.privacyMode) exprKey = 'privacy';
-    else if (isHappy || this.moodTier === 2) exprKey = 'happy';
-    else if (this.moodTier === 1) exprKey = 'shy';
-    else if (isBlinking) exprKey = 'blink';
+    const exprKey = this.getExpression(now, layout);
 
     const sprites = this.ensureSprites();
     const frame = sprites[exprKey];
@@ -428,6 +616,7 @@ export class DaFeiYuRenderer {
     ctx.translate(g.charCenterX, g.pivotY);
     ctx.rotate(this.bodyTilt);
     ctx.scale(1 + this.bodyBob * 0.022, 1 - this.bodyBob * 0.018);
+    this.drawBoyHeadphones(ctx, g, layout.headphoneAmount ?? 0, 'back');
     const draw = (sprite: SpriteFrame) => ctx.drawImage(sprite.image,
       sprite.x, sprite.y, sprite.w, sprite.h,
       -g.drawW * 0.5, -g.drawH + g.pivotOff, g.drawW, g.drawH);
@@ -437,12 +626,17 @@ export class DaFeiYuRenderer {
     else {
       draw(sprites.idle);
       if (exprKey !== 'idle') {
+        ctx.save();
         ctx.beginPath();
         ctx.rect(-g.drawW * 0.5, -g.drawH + g.pivotOff, g.drawW, g.drawH * 0.57);
         ctx.clip();
         draw(frame);
+        ctx.restore();
       }
     }
+    if (exprKey === 'idle' || exprKey === 'shy') this.drawGaze(ctx, g, frame);
+    this.drawBoyHeadphones(ctx, g, layout.headphoneAmount ?? 0, 'front', layout.privacyMode);
+    this.drawShoulderDog(ctx, g, exprKey);
     ctx.restore();
   }
 
@@ -456,15 +650,51 @@ export class DaFeiYuRenderer {
     if (layout.privacyMode) return;
 
     this.renderArms(ctx, now, layout, 'front');
+    this.drawDailyCount(ctx, now, layout);
 
     // Musical notes & hearts
     for (const p of this.particles) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, p.life);
-      ctx.font = '14px sans-serif';
-      ctx.fillText(p.kind === 'heart' ? '💙' : '🎵', p.x, p.y);
+      ctx.fillStyle = '#ffd35a';
+      ctx.shadowColor = 'rgba(255, 196, 62, 0.5)';
+      ctx.shadowBlur = 6;
+      ctx.textAlign = 'center';
+      ctx.font = '600 16px system-ui, sans-serif';
+      ctx.fillText(p.kind === 'heart' ? '♥\uFE0E' : '♫', p.x, p.y);
       ctx.restore();
     }
+  }
+
+  private drawDailyCount(ctx: CanvasRenderingContext2D, now: number, layout: DaFeiYuLayout): void {
+    if (now >= this.nextCountLabelAt) {
+      const count = dailyTypingCounter.getToday();
+      if (count !== this.lastDailyCount) {
+        this.lastDailyCount = count;
+        this.dailyCountLabel = `今日 ${count.toLocaleString()} 次`;
+      }
+      this.nextCountLabelAt = now + 1000;
+    }
+    ctx.save();ctx.font = '500 11px system-ui, sans-serif';ctx.textAlign = 'center';
+    if (dailyTypingDisplay.position === 'bubble') {
+      const anchor = this.computeGeom(now, layout).spritePointToWorld(0.02, 0.29);
+      const w = ctx.measureText(this.dailyCountLabel).width + 18, h = 28, r = 9;
+      const x = Math.max(6, anchor.x - w), y = anchor.y - h * 0.5;
+      ctx.fillStyle = '#fff9e8';ctx.strokeStyle = '#ddbc6d';ctx.lineWidth = 1;
+      ctx.beginPath();ctx.moveTo(x + r, y);ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + w - 12, y + h);ctx.lineTo(x + w - 3, y + h + 6);
+      ctx.lineTo(x + w - 22, y + h);ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);ctx.closePath();ctx.fill();ctx.stroke();
+      ctx.fillStyle = '#6b542c';ctx.fillText(this.dailyCountLabel, x + w * 0.5, y + 18);
+    } else {
+      const bottom = layout.kbCenterY + Math.abs(Math.sin(layout.kbTiltRad)) * layout.kbWidth * 0.5 +
+        Math.abs(Math.cos(layout.kbTiltRad)) * layout.kbHeight * 0.5;
+      ctx.fillStyle = '#d1c09c';ctx.fillText(this.dailyCountLabel, layout.kbCenterX, bottom + 24);
+    }
+    ctx.restore();
   }
 
   private updateHands(dt: number, now: number, layout: DaFeiYuLayout): void {
@@ -473,10 +703,10 @@ export class DaFeiYuRenderer {
     const shL = g.spritePointToWorld(SHOULDER_X.left, SHOULDER_Y);
     const shR = g.spritePointToWorld(SHOULDER_X.right, SHOULDER_Y);
 
-    const isHappy = layout.petEnergy > 0.25;
+    const isHappy = this.isPettingPose(now, layout);
     const mouseMode =
       !isHappy &&
-      (layout.mouseLeft || layout.mouseRight || now - layout.mouseActiveAt < 900);
+      (layout.mouseLeft || layout.mouseRight || layout.mouseMiddle || now - layout.mouseActiveAt < 900);
 
     const leftTyping =
       !mouseMode &&
@@ -496,9 +726,12 @@ export class DaFeiYuRenderer {
       rTargetY = shR.y + 66 - cheer;
     } else {
       if (mouseMode) {
-        const pressOff = layout.mouseLeft || layout.mouseRight ? 2.5 : 0;
-        lTargetX = layout.mouseBtnX;
-        lTargetY = layout.mouseBtnY + pressOff;
+        // Use the mouse's existing press animation so even a fast down/up has
+        // a readable tap, then blend back to the rear palm shell.
+        const press = Math.max(layout.mouseLeft || layout.mouseRight || layout.mouseMiddle ? 1 : 0, layout.mousePress ?? 0);
+        const reach = Math.min(1, press * 2.5);
+        lTargetX = layout.mouseRestX + (layout.mouseBtnX - layout.mouseRestX) * reach;
+        lTargetY = layout.mouseRestY + (layout.mouseBtnY + 2.5 - layout.mouseRestY) * reach;
       } else if (leftTyping) {
         lTargetX = this.leftHand.tx;
         lTargetY = this.leftHand.ty + layout.keyboardOffsetY;

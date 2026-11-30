@@ -1,0 +1,7 @@
+{
+  "generator": "Built-in image_gen",
+  "status": "Concept preview only; no application code or release changed.",
+  "edit_target": "petting-concept.png",
+  "output": "petting-sync-smile-concept.png",
+  "prompt": "Use case: precise-object-edit.\nAsset type: a small targeted revision of the KuroNing B boy shoulder-dog petting CONCEPT image.\nInput image is the edit target.\nChange ONLY the tiny schnauzer's FACIAL EXPRESSION: close both of the dog's eyes into soft, upward-curved happy smiling arcs; make the dog's mouth a visibly cheerful, relaxed little open smile, with a tiny natural pink tongue just visible beneath its black nose and white moustache. Keep the smile recognizably canine and gentle, not a human mouth or a wide toothy grin. Preserve the distinct fluffy white eyebrows and white beard. The dog should look as happily contented as the boy, synchronously closing its eyes and smiling.\nSTRICT INVARIANTS: keep the dog's head and body at exactly the same size, position and angle on the boy's outer image-right shoulder. Keep its paws, gray curly fur, folded ears, chestnut brown collar and gold tag unchanged. Preserve the boy completely, including his closed eyes and existing smile. Keep his exact head/body proportions, hair, blue shirt, continuous sleeves, two round hands, keyboard, mouse, dark background, yellow hearts and gold music notes unchanged. No movement, redesign, new objects, extra particles, new text or watermarks.\nOutput the full original composition. This is a still concept preview only."
+}

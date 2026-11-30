@@ -1,3 +1,4 @@
+import { dailyTypingCounter } from './dailyTypingCounter';
 import './style.css';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
@@ -1364,6 +1365,7 @@ async function bootstrap(): Promise<void> {
     const p = ev.payload;
     switch (p.kind) {
       case 'keyDown':
+        if (resolveKeyByVk(p.vk, settings.keyboardLayout)) dailyTypingCounter.record(p.repeat);
         agentCompanion.notifyRealUserInput();
         if (tailPickerOpen) {
           if (!p.repeat) {

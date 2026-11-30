@@ -1,0 +1,30 @@
+{
+  "generator": "Built-in image_gen",
+  "file": "shoulder-dog-atlas.png",
+  "prompt": "Use case: precise-object-edit.\nAsset type: production-ready transparent 2D sprite atlas for the shoulder schnauzer companion.\nInput 1 is the exact dog design to preserve. Input 2 shows the approved shoulder placement and the approved closed-eye smiling expression; only use its DOG as expression reference, do not include the human, keyboard, backdrop, or effects.\nOutput: ONE wide PNG sprite sheet, THREE EQUAL-WIDTH CELLS in a SINGLE HORIZONTAL ROW, with a genuinely transparent alpha background. No dividers, text, labels, shadows, checkerboard pattern or background. Prefer 1536 x 768 pixels. Every cell has an identical dog at identical scale, same paw baseline, same body and silhouette, same outline and shading. The entire dog must fit inside its cell with transparent padding and no touching adjacent cells.\nLeft cell: dog with large open dark eyes and a gentle closed mouth, matching Input 1.\nMiddle cell: identical dog blinking, both eyes softly closed, mouth kept closed.\nRight cell: identical dog with both eyes closed into cheerful smiling arcs and a small canine smile with a tiny pink tongue, matching the happy dog in Input 2.\nPreserve the exact design: gray curly salt-and-pepper fur, white eyebrows, white round moustache and beard, dark cheeks, floppy ears, dark nose, brown collar with gold buckle and gold round pendant, white fluffy front paws. Compact shoulder-perching pose, torso tucked behind and slightly image-right of the two front paws. No change of pose, head tilt, body angle, paw size or collar between frames. Make the dog's head about 60% of its total height. It should read clearly at a 50–65 pixel display height.\nOnly the eyes and mouth may differ between the three cells. Preserve all other anatomy and pixels as consistently as possible. Exactly THREE copies total, one per cell; no extra characters or limbs. Keep the soft polished 2D anime sprite style from the reference.",
+  "frames": {
+    "idle": {
+      "x": 15,
+      "y": 80,
+      "w": 576,
+      "h": 704
+    },
+    "blink": {
+      "x": 606,
+      "y": 80,
+      "w": 576,
+      "h": 704
+    },
+    "happy": {
+      "x": 1197,
+      "y": 80,
+      "w": 576,
+      "h": 704
+    }
+  },
+  "pawAnchor": {
+    "x": 0.32,
+    "y": 0.91
+  },
+  "status": "Local preview integration; not packaged or published."
+}

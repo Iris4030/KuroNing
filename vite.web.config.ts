@@ -1,7 +1,9 @@
 import { defineConfig } from 'vite';
 import path from 'node:path';
+import { audioOutputPreview } from './scripts/audioOutputPreview';
 
 export default defineConfig({
+  plugins: [audioOutputPreview()],
   root: path.resolve(__dirname, 'website'),
   base: '/',
   publicDir: path.resolve(__dirname, 'website/public'),

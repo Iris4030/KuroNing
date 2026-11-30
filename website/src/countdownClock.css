@@ -1,0 +1,22 @@
+#stage{position:relative}
+#clock-widget{position:absolute;width:var(--clock-size,80px);height:var(--clock-size,80px);z-index:2;isolation:isolate}
+#clock-widget[hidden],#clock-reminder[hidden]{display:none}
+#clock-face{position:relative;display:block;width:100%;height:100%;border:0;padding:0;border-radius:50%;background:transparent;color:#554f46;outline-offset:-5px}
+#clock-shell{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;user-select:none}
+#clock-digits{position:absolute;left:48.5%;top:58%;transform:translate(-50%,-50%);font:650 calc(var(--clock-size,80px)*.14) ui-rounded,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.04em;white-space:nowrap;pointer-events:none}
+#clock-icon{position:absolute;left:48%;top:74.6%;transform:translate(-50%,-50%);font:600 calc(var(--clock-size,80px)*.075) system-ui;line-height:1;pointer-events:none}
+.clock-action{position:absolute;top:2px;border:1px solid #64758b;border-radius:50%;width:20px;height:20px;padding:0;background:#263548e8;line-height:17px;font-size:13px;opacity:0;transition:opacity .15s}
+#clock-reset{left:-2px}#clock-close{right:-2px}
+#clock-widget:hover .clock-action,#clock-widget:focus-within .clock-action{opacity:1}
+#clock-reminder{position:absolute;bottom:calc(100% + 4px);right:-12px;width:155px;padding:9px 11px;border:1px solid #ddbc6d;border-radius:12px;background:#fff9e8;color:#6b542c;font-size:12px;line-height:1.5;white-space:pre-line;box-shadow:0 3px 12px #0002}
+#clock-widget[data-phase=paused] #clock-icon{opacity:.65}
+#clock-widget[data-phase=finished] #clock-face{animation:clock-ring .8s ease-in-out 2}
+@keyframes clock-ring{0%,100%{transform:rotate(0)}25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
+@media(prefers-reduced-motion:reduce){#clock-widget[data-phase=finished] #clock-face{animation:none}}
+#clock-settings{color:#c7d3e1}#clock-settings summary{cursor:pointer}
+.clock-settings-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:12px 0}
+.clock-settings-row label{display:flex;align-items:center;gap:7px}
+#clock-minutes{width:70px;padding:7px;border:1px solid #526a83;border-radius:6px;background:#263548;color:#e5edf5}
+#clock-audio{max-width:250px;font:inherit;font-size:13px}
+#clock-volume{width:110px}.clock-hint{font-size:12px;margin:8px 0}
+#clock-status{font-size:13px;color:#e6d4a0}

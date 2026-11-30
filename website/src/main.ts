@@ -1,3 +1,4 @@
+import { dailyTypingCounter } from '../../src/dailyTypingCounter';
 import {
   DEFAULT_TAIL_KEY_IDS,
   KuroCatEngine,
@@ -1133,6 +1134,7 @@ function initPlayground(): void {
         }
         return;
       }
+      dailyTypingCounter.record(e.repeat);
       engine.onKeyDown(vk, e.repeat);
       engine3d?.onKeyDown(vk, e.repeat);
     }

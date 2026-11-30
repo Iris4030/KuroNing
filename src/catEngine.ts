@@ -980,7 +980,10 @@ export class KuroCatEngine {
     const mx = this.mouseBaseX + this.mouseOffsetX;
     const my = this.mouseBaseY + this.mouseOffsetY + this.deskHopY * 1.35;
     // Mouse always stays cat-facing (#92) even when keyboard faces the viewer
-    const localBtnX = this.mouseLeftDown ? 6.5 : this.mouseRightDown ? -6.5 : 0;
+    const press = Math.max(this.mouseLeftPress, this.mouseRightPress, this.mouseMiddlePress);
+    const localBtnX = this.mouseLeftDown ? 6.5 : this.mouseRightDown ? -6.5 : this.mouseMiddleDown ? 0
+      : this.mouseLeftPress > this.mouseRightPress && this.mouseLeftPress > this.mouseMiddlePress ? 6.5
+      : this.mouseRightPress > this.mouseLeftPress && this.mouseRightPress > this.mouseMiddlePress ? -6.5 : 0;
     const localBtnY = 10.5;
     const ang = -0.06;
     const c = Math.cos(ang);
@@ -1012,10 +1015,14 @@ export class KuroCatEngine {
       kbTiltRad: this.kbTiltRad,
       mouseBtnX: mx + localBtnX * c - localBtnY * s,
       mouseBtnY: my + localBtnX * s + localBtnY * c,
+      mouseRestX: mx + 1.2 * c + 11.5 * s,
+      mouseRestY: my + 1.2 * s - 11.5 * c,
       cursor: cursorPt,
       mouseNX: this.lastMouseNX,
       mouseLeft: this.mouseLeftDown,
       mouseRight: this.mouseRightDown,
+      mouseMiddle: this.mouseMiddleDown,
+      mousePress: press,
       mouseActiveAt: this.lastMouseMoveAt,
       mouseClickAt: this.lastMouseClickAt,
       petEnergy: this.petEnergy,
@@ -1024,6 +1031,7 @@ export class KuroCatEngine {
       is108: this.keyboardLayout === '108',
       peekAmount: Math.max(0, Math.min(1, this.peekAmount)),
       keyboardOffsetY: this.kbBounce * 1.1 + this.deskHopY,
+      headphoneAmount: this.headsetSpring.x,
     };
   }
 
@@ -2239,6 +2247,8 @@ export class KuroCatEngine {
   }
 
   public onMouseUp(button: string): void {
+    const wasDown = button === 'left' ? this.mouseLeftDown : button === 'right' ? this.mouseRightDown : button === 'middle' ? this.mouseMiddleDown : false;
+    if (this.catBreed === 'dafeiyu' && wasDown) this.lastMouseMoveAt = performance.now();
     this.wakeAction();
     if (button === 'left') {
       this.mouseLeftDown = false;

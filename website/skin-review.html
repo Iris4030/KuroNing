@@ -1,12 +1,26 @@
 <!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>清爽少年 B · 交互试玩</title>
+<title>清爽少年 B · 视线与入耳式耳机试玩</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#161d26;color:#e5edf5;font:15px system-ui}main{max-width:760px;margin:auto;padding:20px}h1{font-size:22px;margin:0 0 8px}p{color:#aabace;line-height:1.6}nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}button,select{border:1px solid #526a83;color:#e5edf5;background:#263548;border-radius:8px;padding:9px;cursor:pointer}button.active{background:#4b779e}#stage{background:repeating-linear-gradient(0deg,transparent,transparent 39px,#ffffff07 40px),repeating-linear-gradient(90deg,#1c2733,#1c2733 39px,#ffffff07 40px);border-radius:14px;border:1px solid #526a83}canvas{display:block;width:100%;height:560px;touch-action:none}#status{color:#adf3c4;white-space:pre-wrap}a{color:#aad5ff}#scratch{position:absolute;width:540px;left:-9999px;top:0;height:456px}details{margin:16px 0}
 </style>
-<main><h1>清爽少年 B · 交互试玩</h1><p>已接入 B 身形和圆手。可直接敲键盘，或在画布内移动、点击鼠标；下方按钮可查看固定姿势。</p>
-<nav><select id="layout" aria-label="键盘尺寸"><option value="65">65% 紧凑</option><option value="108">108 全尺寸</option></select><select id="orient" aria-label="键盘视角"><option value="cat">面向自己</option><option value="viewer">面向观众</option></select><button id="live">实际操作</button><a href="/">返回原页面</a></nav>
+<main><h1>清爽少年 B · 视线与入耳式耳机试玩</h1><p>小狗会跟着人物眨眼、闭眼笑，人物的视线轻微跟随键鼠、停下后回正。鼠标未点击时手搭在后沿，点击时向前按键。可在头发上来回轻划抚摸；点击键盘右侧的小闹钟开始倒计时。</p>
+<nav><select id="layout" aria-label="键盘尺寸"><option value="65">65% 紧凑</option><option value="108">108 全尺寸</option></select><select id="orient" aria-label="键盘视角"><option value="cat">面向自己</option><option value="viewer">面向观众</option></select><select id="count-position" aria-label="计数位置"><option value="below">今日次数：键盘下方</option><option value="bubble">今日次数：人物气泡</option></select><button id="live">实际操作</button><button id="pet-demo">抚摸示范</button><a href="/">返回原页面</a></nav>
+<nav><select id="headphone-mode" aria-label="人物耳机"><option value="auto">耳机：跟随系统输出</option><option value="on">耳机：手动戴上</option><option value="off">耳机：手动取下</option></select><span style="align-self:center;font-size:12px;color:#e5edf5">B 版 · 短线入耳式</span><span id="headphone-status" role="status" style="align-self:center;font-size:12px;color:#aabace">正在检查音频输出…</span></nav>
 <p id="activity" role="status" aria-live="polite">正在准备试玩…</p>
-<div id="stage"><canvas id="preview" aria-label="清爽少年动作预览" tabindex="0"></canvas></div><nav id="states"></nav>
+<div id="stage"><canvas id="preview" aria-label="清爽少年动作预览" tabindex="0"></canvas>
+<div id="clock-widget" hidden>
+<button id="clock-face" aria-label="闹钟 45:00，点击开始"><img id="clock-shell" alt="" draggable="false"><span id="clock-digits" role="timer" aria-live="off">45:00</span><span id="clock-icon" aria-hidden="true">▶</span></button>
+<button id="clock-reset" class="clock-action" aria-label="重置闹钟" title="重置">↺</button><button id="clock-close" class="clock-action" aria-label="关闭闹钟" title="关闭并停止计时">×</button>
+<div id="clock-reminder" role="status" hidden></div>
+</div></div><nav id="states"></nav>
+<details id="clock-settings"><summary>闹钟设置</summary>
+<div class="clock-settings-row"><label><input id="clock-enabled" type="checkbox" checked>显示闹钟</label><label>时长 <input id="clock-minutes" type="number" min="1" max="240" step="1" value="45" aria-label="倒计时分钟">分钟</label><button id="clock-set-duration">设定时间</button><button id="clock-test">5 秒体验</button></div>
+<p class="clock-hint">点击钟面开始或暂停，鼠标移上闹钟可重置、关闭。关闭会停止当前计时和提示；设定新时长会重置计时。</p>
+<div class="clock-settings-row"><label>提示音量 <input id="clock-volume" type="range" min="0" max="100" value="35" aria-label="提示音量"></label><button id="clock-preview-sound">试听提示音</button><button id="clock-stop-sound">停止声音</button></div>
+<div class="clock-settings-row"><label>本地提示音 <input id="clock-audio" type="file" accept="audio/*" aria-label="选择本地提示音"></label><button id="clock-default-sound">恢复默认铃声</button></div>
+<p class="clock-hint">当前：<span id="clock-audio-name">默认轻铃声</span>。音量调到 0 即静音；本地音频不上传，支持保存下次使用，文件需小于 10 MB。到点播放一次，最多 15 秒。</p>
+<p id="clock-status" role="status" aria-live="polite"></p>
+</details>
 <details id="checks" hidden><summary>检查结果</summary><pre id="status">正在检查角色素材和输入…</pre></details></main><canvas id="scratch"></canvas>
 <script type="module" src="/src/skinReview.ts"></script></html>
