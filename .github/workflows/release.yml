@@ -105,7 +105,7 @@ jobs:
         run: |
           npm run typecheck
           npm run build
-          cargo test --lib
+          cargo test --manifest-path src-tauri/Cargo.toml --lib
 
       - name: Build Tauri Universal macOS .app
         run: npm run tauri -- build --target universal-apple-darwin --bundles app
