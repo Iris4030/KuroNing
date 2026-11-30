@@ -1,4 +1,6 @@
 import { dailyTypingCounter } from './dailyTypingCounter';
+import { DesktopBoyTools } from './desktopBoyTools';
+import { usesHeadphoneOutput, type AudioOutputInfo } from './headphoneOutput';
 import './style.css';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
@@ -202,6 +204,7 @@ const tailModeBadgeEl = document.getElementById('tail-mode-badge') as HTMLSpanEl
 const tailKeysCountEl = document.getElementById('tail-keys-count') as HTMLSpanElement;
 const agentBubbleEl = document.getElementById('agent-bubble') as HTMLDivElement | null;
 const engine = new KuroCatEngine(canvas);
+const boyTools = isMacPlatform() ? new DesktopBoyTools(engine) : null;
 engine.onDeepSleep = () => {
   void invoke('trim_idle_memory').catch(() => {});
 };
@@ -216,6 +219,10 @@ let isWin7Ulw = false;
 let active3d = false;
 let privacyActive = false;
 let gameActive = false;
+let audioOutputHeadphones = false;
+let audioOutputTimer: ReturnType<typeof setInterval> | null = null;
+let audioOutputGeneration = 0;
+let audioOutputReading = false;
 
 const agentCompanion = new AgentCompanionController({
   bubbleEl: agentBubbleEl,
@@ -316,14 +323,35 @@ function schedule3dDisposeIf2D(): void {
 }
 
 function shouldWearHeadphonesNow(): boolean {
-  if (settings.catBreed === 'dafeiyu') return false;
   const hm: HeadphoneMode =
     settings.headphoneMode === 'auto' || settings.headphoneMode === 'on'
       ? settings.headphoneMode
       : 'off';
   if (hm === 'on') return true;
   if (hm === 'off') return false;
-  return gameActive;
+  return settings.catBreed === 'dafeiyu' ? audioOutputHeadphones : gameActive;
+}
+
+function syncBoyAudioOutput(): void {
+  const wanted = isMacPlatform() && settings.catBreed === 'dafeiyu' && settings.headphoneMode === 'auto';
+  if (!wanted) {
+    if (audioOutputTimer !== null) clearInterval(audioOutputTimer);
+    audioOutputTimer = null;audioOutputHeadphones = false;audioOutputGeneration++;return;
+  }
+  if (audioOutputTimer !== null) return;
+  const generation = ++audioOutputGeneration;
+  const read = async () => {
+    if (audioOutputReading) return;
+    audioOutputReading = true;
+    try {
+      const output = await invoke<AudioOutputInfo>('get_audio_output');
+      if (generation !== audioOutputGeneration) return;
+      audioOutputHeadphones = usesHeadphoneOutput(output) === true;
+    } catch { if (generation === audioOutputGeneration) audioOutputHeadphones = false; }
+    finally { audioOutputReading = false; }
+    if (generation === audioOutputGeneration) engine.setHeadphones(shouldWearHeadphonesNow());
+  };
+  void read();audioOutputTimer = setInterval(() => void read(), 2000);
 }
 
 function wants3DNow(): boolean {
@@ -624,7 +652,11 @@ function syncMenuUI(): void {
   });
   const headphoneRowEl = document.getElementById('headphone-row');
   if (headphoneRowEl) {
-    headphoneRowEl.classList.toggle('hidden', settings.catBreed === 'dafeiyu');
+    headphoneRowEl.classList.remove('hidden');
+    if (settings.catBreed === 'dafeiyu') {
+      headphoneRowEl.querySelector('[data-i18n]')!.textContent = '入耳式耳机';
+      headphoneRowEl.querySelector('[data-headphonemode="auto"]')!.textContent = '自动（耳机输出）';
+    }
   }
 
   const headerEl = document.getElementById('menu-header');
@@ -642,6 +674,8 @@ function syncMenuUI(): void {
   engine.showKeyBubbles = settings.showKeyBubbles;
   engine.setCatAppearance(activeCat?.id || 'black', activeCat);
   engine.setHeadphones(shouldWearHeadphonesNow());
+  syncBoyAudioOutput();
+  document.querySelectorAll<HTMLElement>('[data-boy-tools]').forEach(el => el.classList.toggle('hidden', settings.catBreed !== 'dafeiyu' || !boyTools));
   engine.setKeyboardConfig(kbLayout, kbOrient);
   engine.setTailKeyConfig(tailMode, tailIds);
   engine.setFpsCap(fpsCapNum);
@@ -652,6 +686,7 @@ function syncMenuUI(): void {
   catAudio.setEnabled(settings.soundEnabled);
   catAudio.setTypingSoundEnabled(Boolean(settings.typingSoundEnabled));
   activateRenderEngine();
+  boyTools?.setActive(settings.catBreed === 'dafeiyu' && !tailPickerOpen);
   if (tailPickerOpen) syncTailPickerSelection();
 }
 
@@ -1155,6 +1190,8 @@ async function bootstrap(): Promise<void> {
   } catch (err) {
     console.error('Failed to load settings or cats:', err);
   }
+
+  await listen('kuro-boy-tools', () => { closeContextMenu();boyTools?.showSettings(); });
 
   await listen<UpdateProgressEvent>('kuro-update-status', (ev) => {
     handleUpdateProgressEvent(ev.payload, false);
@@ -1862,6 +1899,8 @@ async function bootstrap(): Promise<void> {
       case 'toggle-privacy':
         void applySettingsPatch({ privacyPasswordGuard: !(settings.privacyPasswordGuard !== false) });
         break;
+      case 'boy-tools':
+        closeContextMenu();boyTools?.showSettings();break;
       case 'toggle-bubbles':
         void applySettingsPatch({ showKeyBubbles: !settings.showKeyBubbles });
         break;

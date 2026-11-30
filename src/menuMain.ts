@@ -1,6 +1,6 @@
 import './style.css';
 import { invoke } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
+import { listen, emitTo } from '@tauri-apps/api/event';
 import { DEFAULT_TAIL_KEY_IDS, type KeyboardOrientation, type TailKeyMode } from './catEngine';
 import { DEFAULT_BUILTIN_CATS, type CatSkinConfig } from './catSkins';
 import type { KeyboardLayoutId } from './keyboardLayout';
@@ -430,8 +430,14 @@ function syncUI(): void {
   });
   const headphoneRowEl = document.getElementById('headphone-row');
   if (headphoneRowEl) {
-    headphoneRowEl.classList.toggle('hidden', isDafeiyu);
+    headphoneRowEl.classList.remove('hidden');
+    if (isDafeiyu) {
+      headphoneRowEl.querySelector('[data-i18n]')!.textContent = '入耳式耳机';
+      headphoneRowEl.querySelector('[data-headphonemode="auto"]')!.textContent = '自动（耳机输出）';
+    }
   }
+
+  document.querySelectorAll<HTMLElement>('[data-boy-tools]').forEach(el => el.classList.toggle('hidden', !isDafeiyu || !isMacPlatform()));
 
   const headerEl = document.getElementById('menu-header');
   if (headerEl && activeCat) {
@@ -709,6 +715,8 @@ async function bootstrap(): Promise<void> {
         case 'toggle-sound':
           void applySettingsPatch({ soundEnabled: !settings.soundEnabled });
           break;
+        case 'boy-tools':
+          void emitTo('main', 'kuro-boy-tools');closeMenu();break;
         case 'toggle-typing-sound':
           void applySettingsPatch({ typingSoundEnabled: !settings.typingSoundEnabled });
           break;

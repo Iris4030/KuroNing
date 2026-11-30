@@ -101,6 +101,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Validate desktop frontend and macOS Rust unit tests
+        run: |
+          npm run typecheck
+          npm run build
+          cargo test --lib
+
       - name: Build Tauri Universal macOS .app
         run: npm run tauri -- build --target universal-apple-darwin --bundles app
 

@@ -4,6 +4,10 @@ import { CountdownSound } from '../../src/countdownSound';
 import './countdownClock.css';
 
 interface ClockOptions {
+  stage?: HTMLElement;
+  minSize?: number;
+  maxSize?: number;
+  onLayout?(): void;
   getAnchor(): { right: number; bottom: number; scale: number } | null;
   onFinish(): void;
   onPointerAction(): void;
@@ -90,7 +94,7 @@ export class CountdownClock {
     window.addEventListener('resize', () => this.reposition());
     window.addEventListener('focus', () => this.sync());
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.sync(); });
-    new ResizeObserver(() => this.reposition()).observe(document.querySelector('#stage')!);
+    new ResizeObserver(() => this.reposition()).observe(this.options.stage ?? document.querySelector('#stage')!);
     window.addEventListener('pagehide', () => {
       if (this.ticker !== null) clearInterval(this.ticker);this.ticker = null;this.sound.stop();
     });
@@ -101,13 +105,14 @@ export class CountdownClock {
   public reposition(): void {
     const anchor = this.options.getAnchor();
     this.widget.style.visibility = anchor ? 'visible' : 'hidden';
-    if (!anchor || this.widget.hidden) return;
-    const stage = document.querySelector('#stage')!.getBoundingClientRect();
-    const size = Math.max(65, Math.min(96, anchor.scale * 76));
+    if (!anchor || this.widget.hidden) { this.options.onLayout?.();return; }
+    const stage = (this.options.stage ?? document.querySelector('#stage')!).getBoundingClientRect();
+    const size = Math.max(this.options.minSize ?? 65, Math.min(this.options.maxSize ?? 96, anchor.scale * 76));
     const x = Math.max(0, Math.min(stage.width - size + 5, anchor.right - stage.left + 1));
     const y = Math.max(0, Math.min(stage.height - size, anchor.bottom - stage.top - size * 0.94 + 5));
     this.widget.style.setProperty('--clock-size', `${size}px`);
     this.widget.style.left = `${x}px`;this.widget.style.top = `${y}px`;
+    this.options.onLayout?.();
   }
 
   private setEnabled(enabled: boolean): void {

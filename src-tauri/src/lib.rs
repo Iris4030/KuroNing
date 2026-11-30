@@ -1,5 +1,6 @@
 #![recursion_limit = "256"]
 
+mod audio_output;
 mod cats;
 mod config;
 mod game_detect;
@@ -642,6 +643,7 @@ pub struct AppState {
     pub settings: Arc<Mutex<AppSettings>>,
     pub menu_open: Arc<AtomicBool>,
     tail_picker_bounds: Arc<Mutex<Option<TailPickerBounds>>>,
+    boy_widget_bounds: Arc<Mutex<Vec<[f64; 4]>>>,
     pub menu_creating: Arc<AtomicBool>,
     pub live_creating: Arc<AtomicBool>,
     pub menu_close_gen: Arc<AtomicU64>,
@@ -736,6 +738,16 @@ struct TailPickerBounds {
     toolbar: [f64; 4],
     keyboard: [f64; 4],
     close_button: [f64; 4],
+}
+
+#[tauri::command]
+async fn get_audio_output() -> audio_output::AudioOutputInfo { audio_output::read() }
+
+#[tauri::command]
+fn set_boy_widget_bounds(state: State<'_, AppState>, bounds: Vec<[f64; 4]>) {
+    *state.boy_widget_bounds.lock().unwrap() = bounds.into_iter().take(4)
+        .filter(|r| r.iter().all(|v| v.is_finite() && *v >= 0.0 && *v <= 1.0)
+            && r[0] < r[2] && r[1] < r[3]).collect();
 }
 
 #[tauri::command]
@@ -4220,6 +4232,7 @@ fn start_hit_test_loop(
     paused_guard: Arc<AtomicBool>,
 ) {
     let tail_picker_bounds = app.state::<AppState>().tail_picker_bounds.clone();
+    let boy_widget_bounds = app.state::<AppState>().boy_widget_bounds.clone();
     let peek_edge_state = app.state::<AppState>().peek_edge.clone();
     std::thread::spawn(move || {
         let mut last_ignore: Option<bool> = None;
@@ -4613,6 +4626,8 @@ fn start_hit_test_loop(
             }
             let alt_override = input_hook::is_alt_pressed();
             let effective_locked = locked && !alt_override;
+            let over_boy_tools = !effective_locked && inside && boy_widget_bounds.lock().unwrap().iter()
+                .any(|r| rx >= r[0] && rx <= r[2] && ry >= r[1] && ry <= r[3]);
 
             // Map window-relative (rx, ry) into exact pet-local (pet_rx, pet_ry),
             // since at small scales (20%..90%) the pet is anchored bottom-right inside a min-safe menu window!
@@ -4644,7 +4659,7 @@ fn start_hit_test_loop(
             };
             // While click-through is locked (and Alt is not held), suppress petting hover so users
             // aren't misled by squinting eyes when the cat is intentionally click-through.
-            let over_cat = if effective_locked { false } else { raw_over_cat };
+            let over_cat = if effective_locked || over_boy_tools { false } else { raw_over_cat };
 
             #[cfg(windows)]
             if is_win7_ulw {
@@ -4673,6 +4688,7 @@ fn start_hit_test_loop(
                     || effective_locked
                     || is_menu
                     || is_banner
+                    || over_boy_tools
                     || picker_bounds.is_some()
                 {
                     win_press_start = None;
@@ -4724,7 +4740,7 @@ fn start_hit_test_loop(
             #[cfg(not(windows))]
             let win_drag_armed = false;
 
-            let should_ignore = if is_drag || win_drag_armed || over_banner || over_tail_picker {
+            let should_ignore = if is_drag || win_drag_armed || over_banner || over_tail_picker || over_boy_tools {
                 false
             } else if effective_locked {
                 true
@@ -4787,7 +4803,7 @@ fn start_hit_test_loop(
             #[cfg(target_os = "macos")]
             {
                 let lbtn = input_hook::macos_hook::is_left_mouse_down();
-                if is_drag || effective_locked || is_menu || is_banner || picker_bounds.is_some() {
+                if is_drag || effective_locked || is_menu || is_banner || over_boy_tools || picker_bounds.is_some() {
                     mac_press_start = None;
                 } else if !mac_lbtn_was_down && lbtn {
                     mac_press_start = if over_interactive {
@@ -5748,6 +5764,7 @@ pub fn run() {
             settings: settings_arc,
             menu_open,
             tail_picker_bounds: Arc::new(Mutex::new(None)),
+            boy_widget_bounds: Arc::new(Mutex::new(Vec::new())),
             menu_creating,
             live_creating: Arc::new(AtomicBool::new(false)),
             menu_close_gen: Arc::new(AtomicU64::new(0)),
@@ -5955,6 +5972,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_settings,
+            get_audio_output,
+            set_boy_widget_bounds,
             get_resolved_locale,
             trim_idle_memory,
             get_cats,

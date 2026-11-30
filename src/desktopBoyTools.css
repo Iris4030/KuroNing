@@ -1,0 +1,11 @@
+#desktop-boy-tools{position:fixed;inset:0;pointer-events:none;z-index:15}
+#desktop-boy-tools[hidden],#boy-tools-dialog[hidden]{display:none}
+#desktop-boy-tools #clock-widget,#boy-tools-dialog{pointer-events:auto}
+#desktop-boy-tools #clock-reminder{right:0}
+#boy-tools-dialog{position:absolute;z-index:4;right:8px;top:8px;width:min(340px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;padding:14px;border:1px solid #58728e;border-radius:14px;background:#1b2738f5;color:#e5edf5;font-size:12px;box-shadow:0 5px 18px #0004}
+#boy-tools-dialog header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font-weight:650}
+#boy-tools-dialog button,#boy-tools-dialog select{border:1px solid #526a83;border-radius:7px;padding:6px;background:#263548;color:#e5edf5;cursor:pointer}
+#boy-tools-dialog input{user-select:auto;-webkit-user-select:auto}
+#boy-tools-dialog #clock-audio{max-width:240px}
+#boy-tools-dialog .clock-settings-row{gap:7px;margin:10px 0}
+#boy-tools-dialog .clock-hint{line-height:1.6}
