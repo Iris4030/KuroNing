@@ -18,6 +18,15 @@ on:
         description: 'Optional tag label for artifact naming (e.g. v4.7.0)'
         type: string
         default: ''
+      macos_runner:
+        description: 'Mac runner pool (choose an alternative when the default queue is busy)'
+        type: choice
+        default: macos-latest
+        options:
+          - macos-latest
+          - macos-15
+          - macos-15-intel
+          - macos-26-intel
 
 permissions:
   contents: write
@@ -77,7 +86,7 @@ jobs:
 
   build-macos:
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.linux_only) }}
-    runs-on: macos-latest
+    runs-on: ${{ inputs.macos_runner || 'macos-latest' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
