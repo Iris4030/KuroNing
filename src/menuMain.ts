@@ -1,6 +1,9 @@
+import { isBoySkin } from './boySkins';
+import { isBoyBrowserPreview } from './boyBrowserPreview';
 import './style.css';
+import { BoyToolsMenuControls } from './boyToolsMenuControls';
 import { invoke } from '@tauri-apps/api/core';
-import { listen, emitTo } from '@tauri-apps/api/event';
+import { listen } from '@tauri-apps/api/event';
 import { DEFAULT_TAIL_KEY_IDS, type KeyboardOrientation, type TailKeyMode } from './catEngine';
 import { DEFAULT_BUILTIN_CATS, type CatSkinConfig } from './catSkins';
 import type { KeyboardLayoutId } from './keyboardLayout';
@@ -72,6 +75,7 @@ interface AdminStatus {
 
 type MenuTabId = 'appearance' | 'interact' | 'system';
 
+let inTauri = true;
 let settings: AppSettings = {
   x: null,
   y: null,
@@ -189,7 +193,11 @@ function renderFooterUpdateState(customLabel?: string, ready = false): void {
 }
 
 function closeMenu(): void {
-  void invoke('close_context_menu');
+  if (!inTauri) {
+    if (isBoyBrowserPreview()) window.parent.postMessage({ type: 'boy-preview-menu-close' }, location.origin);
+    return;
+  }
+  void invoke('close_context_menu').catch(() => {});
 }
 
 function updateScaleSliderVisual(scaleVal: number): void {
@@ -407,10 +415,16 @@ function syncUI(): void {
     btn.setAttribute('aria-checked', isActive ? 'true' : 'false');
   });
 
-  const isDafeiyu = settings.catBreed === 'dafeiyu';
+  const isDafeiyu = isBoySkin(settings.catBreed);
+  document.documentElement.classList.toggle('boy-skin-menu', isDafeiyu);
+  if (isDafeiyu) {
+    document.querySelector('[data-i18n="menu.section_keyboard"]')!.textContent = '键盘';
+    document.querySelector('[data-i18n="menu.kb_cat"]')!.textContent = '面向自己';
+    document.querySelector('[data-i18n="menu.toggle_sound"]')!.textContent = '人物互动音效';
+  }
   const styleCardEl = document.getElementById('style-card');
   if (styleCardEl) {
-    styleCardEl.classList.toggle('hidden', isDafeiyu);
+    styleCardEl.classList.remove('hidden');
   }
   const renderModeRowEl = document.getElementById('render-mode-row');
   if (renderModeRowEl) {
@@ -437,7 +451,7 @@ function syncUI(): void {
     }
   }
 
-  document.querySelectorAll<HTMLElement>('[data-boy-tools]').forEach(el => el.classList.toggle('hidden', !isDafeiyu || !isMacPlatform()));
+  document.querySelectorAll<HTMLElement>('[data-boy-tools]').forEach(el => el.classList.toggle('hidden', !isDafeiyu || !isMacPlatform() && !isBoyBrowserPreview()));
 
   const headerEl = document.getElementById('menu-header');
   if (headerEl && activeCat) {
@@ -454,6 +468,9 @@ async function applySettingsPatch(patch: Partial<AppSettings>): Promise<void> {
   const seq = ++settingsPatchSeq;
   settings = { ...settings, ...patch };
   syncUI();
+  if (!inTauri && isBoyBrowserPreview()) {
+    window.parent.postMessage({ type: 'boy-preview-settings', patch }, location.origin);return;
+  }
   try {
     const updated = await invoke<AppSettings>('update_settings', { patch: settings });
     if (seq !== settingsPatchSeq) return;
@@ -715,8 +732,6 @@ async function bootstrap(): Promise<void> {
         case 'toggle-sound':
           void applySettingsPatch({ soundEnabled: !settings.soundEnabled });
           break;
-        case 'boy-tools':
-          void emitTo('main', 'kuro-boy-tools');closeMenu();break;
         case 'toggle-typing-sound':
           void applySettingsPatch({ typingSoundEnabled: !settings.typingSoundEnabled });
           break;
@@ -810,7 +825,6 @@ async function bootstrap(): Promise<void> {
     });
   }
 
-  let inTauri = true;
   try {
     const [loadedSettings, loadedCats, ver, cachedUpd, resolvedLoc, loadedAdmin] = await Promise.all([
       invoke<AppSettings>('get_settings'),
@@ -836,7 +850,7 @@ async function bootstrap(): Promise<void> {
     }
   } catch (err) {
     inTauri = false;
-    console.warn('Running menu outside Tauri IPC:', err);
+    if (!import.meta.env.DEV && !isBoyBrowserPreview()) console.warn('Running menu outside Tauri IPC:', err);
     // Allow static browser layout verification via ?lang=en-US&tab=system&obs=1&tail=custom
     const params = new URLSearchParams(window.location.search);
     const qLang = params.get('lang');
@@ -859,13 +873,25 @@ async function bootstrap(): Promise<void> {
       { ...DEFAULT_BUILTIN_CATS[0], id: 'calico', name: '三花猫', emoji: '🌸', accentColor: '#ff7eb3' },
       { ...DEFAULT_BUILTIN_CATS[0], id: 'tuxedo', name: '奶牛猫', emoji: '🐄', accentColor: '#d0d7de' },
       { ...DEFAULT_BUILTIN_CATS[0], id: 'siamese', name: '暹罗猫', emoji: '☕', accentColor: '#c9a679' },
-      DEFAULT_BUILTIN_CATS[2],
+      ...DEFAULT_BUILTIN_CATS.slice(2),
     ];
   }
+  new BoyToolsMenuControls(document.querySelector<HTMLElement>('#boy-tools-card')!);
   syncUI();
   renderFooterUpdateState();
   switchTab(activeTab);
   resolveInitReady();
+
+  if (isBoyBrowserPreview()) {
+    window.addEventListener('message', event => {
+      if (event.origin !== location.origin || event.source !== window.parent || event.data?.type !== 'boy-preview-sync-keyboard') return;
+      const { keyboardLayout, keyboardOrientation } = event.data;
+      if (keyboardLayout === '65' || keyboardLayout === '108') settings.keyboardLayout = keyboardLayout;
+      if (keyboardOrientation === 'cat' || keyboardOrientation === 'viewer') settings.keyboardOrientation = keyboardOrientation;
+      syncUI();
+    });
+    window.parent.postMessage({ type: 'boy-preview-menu-ready' }, location.origin);
+  }
 
   if (inTauri) {
     const isWin7 = await invoke<boolean>('is_win7_ulw_mode').catch(() => false);

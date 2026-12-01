@@ -38,6 +38,14 @@ export class CountdownSound {
     finally { db?.close(); }
   }
 
+  /** Other app windows persist the file in the same local store, never through IPC. */
+  public async reload(): Promise<void> {
+    this.selection++;this.stop();
+    if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
+    this.objectUrl = null;this.audio = null;this.name = '默认轻铃声';
+    await this.restore();
+  }
+
   public async choose(file: File): Promise<boolean> {
     if (file.size === 0 || file.size > MAX_BYTES) throw new Error('请选择 10 MB 以内的非空音频文件');
     if (!file.type.startsWith('audio/') && !/\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(file.name)) {

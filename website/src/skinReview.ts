@@ -1,5 +1,8 @@
 // Interactive B skin playground. Development also runs the rendering/input checks.
 import { KuroCatEngine } from '../../src/catEngine';
+import { boyReactionSound } from '../../src/boyReactionSound';
+window.addEventListener('pointerdown', () => boyReactionSound.unlock(), { capture: true });
+window.addEventListener('keydown', () => boyReactionSound.unlock(), { capture: true });
 import { getKeyboardLayout, resolveKeyByVk } from '../../src/keyboardLayout';
 import { keyboardEventToVk } from './webKeyMap';
 import { DailyTypingCounter, dailyTypingCounter, dailyTypingDisplay } from '../../src/dailyTypingCounter';
@@ -30,7 +33,11 @@ function create(target: HTMLCanvasElement, size = layout.value, direction = orie
   const e: any = new KuroCatEngine(target, { embedded: true });
   e.showKeyBubbles = false;
   e.setCatAppearance('dafeiyu');
-  if(target===canvas)e.setHeadphones(headphonesRequested);
+  if(target===canvas) {
+    e.addRenderListener(()=>countdownClock?.reposition());
+    e.setHeadphones(headphonesRequested);
+    e.onBoyReaction = (reaction: 'angry' | 'cross-eye') => boyReactionSound.play(reaction);
+  }
   e.setKeyboardConfig(size, direction);
   e.lastMouseMoveAt = -10000;
   return e;
@@ -145,12 +152,7 @@ window.addEventListener('pointerup',e=>engine?.onMouseUp(e.button===2?'right':e.
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 
 countdownClock=new CountdownClock({
-  getAnchor:()=>{
-    if(!engine)return null;
-    const bounds=engine.getKeyboardClientBounds(),config=engine.buildDaFeiYuLayout();
-    const width=Math.abs(Math.cos(config.kbTiltRad))*config.kbWidth+Math.abs(Math.sin(config.kbTiltRad))*config.kbHeight;
-    return {right:bounds.right,bottom:bounds.bottom,scale:bounds.width/Math.max(1,width)};
-  },
+  getAnchor:()=>engine?.getBoyClockAnchor() ?? null,
   onFinish:()=>{engine?.triggerHappyDemo(2400);engine?.render();},
   onPointerAction:()=>canvas.focus(),
 });

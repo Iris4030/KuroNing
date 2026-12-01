@@ -544,6 +544,17 @@ pub fn builtin_cats() -> Vec<CatSkinConfig> {
             accent_side_color: Some("#60a5fa".to_string()),
             ..Default::default()
         },
+        CatSkinConfig {
+            id: "pink-boy".to_string(),
+            name: "粉色少年".to_string(),
+            emoji: Some("🌸".to_string()),
+            builtin: true,
+            fur_color: "#efa8b9".to_string(),
+            eye_color_top: "#765849".to_string(),
+            accent_color: Some("#f2a8bd".to_string()),
+            accent_side_color: Some("#cf7895".to_string()),
+            ..Default::default()
+        },
     ]
 }
 

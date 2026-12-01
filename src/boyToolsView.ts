@@ -1,0 +1,26 @@
+import type { ClockSettingsState } from './boyToolsState';
+
+/** The desktop owner and original menu use exactly the same selected states. */
+export function syncClockSettingsView(root: ParentNode, state: ClockSettingsState): void {
+  root.querySelectorAll<HTMLButtonElement>('[data-clock-mode]').forEach(button => {
+    const active = button.dataset.clockMode === state.mode;
+    button.classList.toggle('active', active);button.setAttribute('aria-pressed', String(active));
+  });
+  const text = (selector: string, value: string) => { const el = root.querySelector(selector);if (el) el.textContent = value; };
+  text('#boy-clock-remaining', state.label);
+  text('#boy-clock-phase', !state.enabled ? '已关闭' : state.phase === 'running' ? '计时中' :
+    state.phase === 'paused' ? '已暂停' : state.phase === 'finished' ? '时间到' : '未开始');
+  text('#boy-clock-toggle', state.phase === 'running' ? '暂停' : state.phase === 'paused' ? '继续' : state.phase === 'finished' ? '收起提醒' : '开始');
+  text('#clock-volume-value', `${Math.round(state.volume * 100)}%`);
+  root.querySelector<HTMLElement>('#clock-volume')?.style.setProperty('--clock-volume', `${Math.round(state.volume * 100)}%`);
+  for (const selector of ['#boy-clock-toggle', '#boy-clock-reset', '#clock-test', '#clock-preview-sound']) {
+    const button = root.querySelector<HTMLButtonElement>(selector);if (button) button.disabled = !state.enabled;
+  }
+}
+
+export function syncCountPositionView(root: ParentNode, position: 'below' | 'bubble'): void {
+  root.querySelectorAll<HTMLButtonElement>('[data-count-position]').forEach(button => {
+    const active = button.dataset.countPosition === position;
+    button.classList.toggle('active', active);button.setAttribute('aria-pressed', String(active));
+  });
+}

@@ -1,5 +1,7 @@
+import { isBoySkin } from './boySkins';
 import { dailyTypingCounter } from './dailyTypingCounter';
 import { DesktopBoyTools } from './desktopBoyTools';
+import { boyReactionSound } from './boyReactionSound';
 import { usesHeadphoneOutput, type AudioOutputInfo } from './headphoneOutput';
 import './style.css';
 import { invoke } from '@tauri-apps/api/core';
@@ -204,7 +206,11 @@ const tailModeBadgeEl = document.getElementById('tail-mode-badge') as HTMLSpanEl
 const tailKeysCountEl = document.getElementById('tail-keys-count') as HTMLSpanElement;
 const agentBubbleEl = document.getElementById('agent-bubble') as HTMLDivElement | null;
 const engine = new KuroCatEngine(canvas);
-const boyTools = isMacPlatform() ? new DesktopBoyTools(engine) : null;
+engine.onBoyReaction = reaction => boyReactionSound.play(reaction);
+const unlockBoyVoice = () => { if (isBoySkin(settings.catBreed)) boyReactionSound.unlock(); };
+window.addEventListener('pointerdown', unlockBoyVoice, { capture: true });
+window.addEventListener('keydown', unlockBoyVoice, { capture: true });
+const boyTools = isMacPlatform() ? new DesktopBoyTools(engine, (x, y) => { void openContextMenu(x, y); }) : null;
 engine.onDeepSleep = () => {
   void invoke('trim_idle_memory').catch(() => {});
 };
@@ -329,11 +335,11 @@ function shouldWearHeadphonesNow(): boolean {
       : 'off';
   if (hm === 'on') return true;
   if (hm === 'off') return false;
-  return settings.catBreed === 'dafeiyu' ? audioOutputHeadphones : gameActive;
+  return isBoySkin(settings.catBreed) ? audioOutputHeadphones : gameActive;
 }
 
 function syncBoyAudioOutput(): void {
-  const wanted = isMacPlatform() && settings.catBreed === 'dafeiyu' && settings.headphoneMode === 'auto';
+  const wanted = isMacPlatform() && isBoySkin(settings.catBreed) && settings.headphoneMode === 'auto';
   if (!wanted) {
     if (audioOutputTimer !== null) clearInterval(audioOutputTimer);
     audioOutputTimer = null;audioOutputHeadphones = false;audioOutputGeneration++;return;
@@ -357,7 +363,7 @@ function syncBoyAudioOutput(): void {
 function wants3DNow(): boolean {
   return (
     settings.renderMode !== '2d' &&
-    settings.catBreed !== 'dafeiyu' &&
+    !isBoySkin(settings.catBreed) &&
     !tailPickerOpen &&
     !isWin7Ulw &&
     !webgl3dUnavailable
@@ -636,11 +642,11 @@ function syncMenuUI(): void {
   });
   const renderModeRowEl = document.getElementById('render-mode-row');
   if (renderModeRowEl) {
-    renderModeRowEl.classList.toggle('hidden', settings.catBreed === 'dafeiyu');
+    renderModeRowEl.classList.toggle('hidden', isBoySkin(settings.catBreed));
   }
   const collarRowEl = document.getElementById('collar-row');
   if (collarRowEl) {
-    collarRowEl.classList.toggle('hidden', renderMode === '2d' || settings.catBreed === 'dafeiyu');
+    collarRowEl.classList.toggle('hidden', renderMode === '2d' || isBoySkin(settings.catBreed));
   }
 
   const headphoneMode: HeadphoneMode =
@@ -653,11 +659,14 @@ function syncMenuUI(): void {
   const headphoneRowEl = document.getElementById('headphone-row');
   if (headphoneRowEl) {
     headphoneRowEl.classList.remove('hidden');
-    if (settings.catBreed === 'dafeiyu') {
+    if (isBoySkin(settings.catBreed)) {
       headphoneRowEl.querySelector('[data-i18n]')!.textContent = '入耳式耳机';
       headphoneRowEl.querySelector('[data-headphonemode="auto"]')!.textContent = '自动（耳机输出）';
     }
   }
+
+  const soundLabel = menuEl.querySelector<HTMLElement>('[data-i18n="menu.toggle_sound"]');
+  if (soundLabel && isBoySkin(settings.catBreed)) soundLabel.textContent = '人物互动音效';
 
   const headerEl = document.getElementById('menu-header');
   if (headerEl && activeCat) {
@@ -675,7 +684,7 @@ function syncMenuUI(): void {
   engine.setCatAppearance(activeCat?.id || 'black', activeCat);
   engine.setHeadphones(shouldWearHeadphonesNow());
   syncBoyAudioOutput();
-  document.querySelectorAll<HTMLElement>('[data-boy-tools]').forEach(el => el.classList.toggle('hidden', settings.catBreed !== 'dafeiyu' || !boyTools));
+  document.querySelectorAll<HTMLElement>('[data-boy-tools]').forEach(el => el.classList.toggle('hidden', !isBoySkin(settings.catBreed) || !boyTools));
   engine.setKeyboardConfig(kbLayout, kbOrient);
   engine.setTailKeyConfig(tailMode, tailIds);
   engine.setFpsCap(fpsCapNum);
@@ -684,9 +693,10 @@ function syncMenuUI(): void {
     engine.setRenderScale(settings.scale);
   }
   catAudio.setEnabled(settings.soundEnabled);
+  boyReactionSound.setEnabled(settings.soundEnabled);
   catAudio.setTypingSoundEnabled(Boolean(settings.typingSoundEnabled));
   activateRenderEngine();
-  boyTools?.setActive(settings.catBreed === 'dafeiyu' && !tailPickerOpen);
+  boyTools?.setActive(isBoySkin(settings.catBreed) && !tailPickerOpen);
   if (tailPickerOpen) syncTailPickerSelection();
 }
 
@@ -1190,8 +1200,6 @@ async function bootstrap(): Promise<void> {
   } catch (err) {
     console.error('Failed to load settings or cats:', err);
   }
-
-  await listen('kuro-boy-tools', () => { closeContextMenu();boyTools?.showSettings(); });
 
   await listen<UpdateProgressEvent>('kuro-update-status', (ev) => {
     handleUpdateProgressEvent(ev.payload, false);
@@ -1703,6 +1711,8 @@ async function bootstrap(): Promise<void> {
     const downX = e.clientX;
     const downY = e.clientY;
     const downAt = performance.now();
+    const boyPressedZone = !active3d && isBoySkin(settings.catBreed)
+      ? engine.hitTestCatZoneAtClientPoint(downX, downY) : undefined;
 
     // On Linux, startDragging() must fire synchronously inside mousedown,
     // so only intercept direct taps on the crisp nose/tail hotspots; everywhere else drags immediately.
@@ -1713,7 +1723,7 @@ async function bootstrap(): Promise<void> {
           : engine.hitTestCatZoneAtClientPoint(downX, downY);
       if (zone === 'nose' || zone === 'tail') {
         if (active3d && engine3d) engine3d.onCatTapAtClientPoint(downX, downY);
-        else engine.onCatTapAtClientPoint(downX, downY);
+        else engine.onCatTapAtClientPoint(downX, downY, boyPressedZone);
         return;
       }
       await runPetWindowDrag();
@@ -1762,7 +1772,7 @@ async function bootstrap(): Promise<void> {
       const dist = Math.hypot(ev.clientX - downX, ev.clientY - downY);
       if (dist < DRAG_THRESHOLD_PX && dt <= TAP_MAX_MS) {
         if (active3d && engine3d) engine3d.onCatTapAtClientPoint(downX, downY);
-        else engine.onCatTapAtClientPoint(downX, downY);
+        else engine.onCatTapAtClientPoint(downX, downY, boyPressedZone);
       }
     };
 
@@ -1899,8 +1909,6 @@ async function bootstrap(): Promise<void> {
       case 'toggle-privacy':
         void applySettingsPatch({ privacyPasswordGuard: !(settings.privacyPasswordGuard !== false) });
         break;
-      case 'boy-tools':
-        closeContextMenu();boyTools?.showSettings();break;
       case 'toggle-bubbles':
         void applySettingsPatch({ showKeyBubbles: !settings.showKeyBubbles });
         break;

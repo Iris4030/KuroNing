@@ -8,7 +8,7 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.web.json",
     "build": "tsc && vite build",
-    "build:web": "vite build --config vite.web.config.ts && node scripts/postbuild-kurocat-seo.mjs",
+    "build:web": "vite build --config vite.web.config.ts && vite build --config vite.review.config.ts --mode web-review && node scripts/postbuild-kurocat-seo.mjs",
     "build:android-web": "vite build --config vite.android.config.ts",
     "preview": "vite preview",
     "tauri": "tauri",

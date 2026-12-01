@@ -648,6 +648,7 @@ pub struct AppState {
     pub live_creating: Arc<AtomicBool>,
     pub menu_close_gen: Arc<AtomicU64>,
     pub menu_opened_at: Arc<Mutex<Instant>>,
+    menu_file_dialog: Mutex<Option<Instant>>,
     pub dragging: Arc<AtomicBool>,
     pub mcp_enabled: Arc<AtomicBool>,
     pub update_banner_open: Arc<AtomicBool>,
@@ -672,7 +673,8 @@ fn schedule_side_menu_idle_destroy(app: AppHandle) {
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(SIDE_MENU_IDLE_DESTROY_SECS));
         let state = app.state::<AppState>();
-        if state.menu_open.load(Ordering::Acquire)
+        if menu_file_dialog_active(&state)
+            || state.menu_open.load(Ordering::Acquire)
             || state.menu_creating.load(Ordering::Acquire)
             || state.menu_close_gen.load(Ordering::Acquire) != gen
         {
@@ -742,6 +744,16 @@ struct TailPickerBounds {
 
 #[tauri::command]
 async fn get_audio_output() -> audio_output::AudioOutputInfo { audio_output::read() }
+
+#[tauri::command]
+fn set_menu_file_dialog(state: State<'_, AppState>, open: bool) {
+    *state.menu_file_dialog.lock().unwrap() = if open { Some(Instant::now()) } else { None };
+}
+
+fn menu_file_dialog_active(state: &AppState) -> bool {
+    state.menu_file_dialog.lock().unwrap().as_ref()
+        .map(|opened| opened.elapsed() < Duration::from_secs(600)).unwrap_or(false)
+}
 
 #[tauri::command]
 fn set_boy_widget_bounds(state: State<'_, AppState>, bounds: Vec<[f64; 4]>) {
@@ -1243,6 +1255,7 @@ async fn open_context_menu(app: AppHandle) -> Result<(), String> {
             created.on_window_event(move |event| match event {
                 tauri::WindowEvent::Focused(false) => {
                     let state = app_ev.state::<AppState>();
+                    if menu_file_dialog_active(&state) { return; }
                     let elapsed = state.menu_opened_at.lock().unwrap().elapsed();
                     if elapsed >= Duration::from_millis(360) {
                         if let Some(w) = app_ev.get_webview_window("menu") {
@@ -5769,6 +5782,7 @@ pub fn run() {
             live_creating: Arc::new(AtomicBool::new(false)),
             menu_close_gen: Arc::new(AtomicU64::new(0)),
             menu_opened_at,
+            menu_file_dialog: Mutex::new(None),
             dragging,
             mcp_enabled,
             update_banner_open,
@@ -5974,6 +5988,7 @@ pub fn run() {
             get_settings,
             get_audio_output,
             set_boy_widget_bounds,
+            set_menu_file_dialog,
             get_resolved_locale,
             trim_idle_memory,
             get_cats,

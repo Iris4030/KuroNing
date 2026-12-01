@@ -231,4 +231,15 @@ export const BUILTIN_WEB_CATS: CatSkinConfig[] = [
     accentSideColor: '#60a5fa',
     spots: [],
   },
+  {
+    id: 'pink-boy',
+    name: '粉色少年',
+    emoji: '🌸',
+    builtin: true,
+    furColor: '#efa8b9',
+    eyeColorTop: '#765849',
+    accentColor: '#f2a8bd',
+    accentSideColor: '#cf7895',
+    spots: [],
+  },
 ];

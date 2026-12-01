@@ -1,3 +1,4 @@
+import { isBoySkin } from '../../src/boySkins';
 import { dailyTypingCounter } from '../../src/dailyTypingCounter';
 import {
   DEFAULT_TAIL_KEY_IDS,
@@ -7,6 +8,7 @@ import {
   type TailKeyMode,
 } from '../../src/catEngine';
 import { catAudio } from '../../src/audio';
+import { boyReactionSound } from '../../src/boyReactionSound';
 import { resolveKeyByVk, type KeyboardLayoutId } from '../../src/keyboardLayout';
 import { BUILTIN_WEB_CATS } from './builtinCats';
 import {
@@ -456,6 +458,7 @@ function initPlayground(): void {
   if (!canvas || !viewport) return;
 
   const engine = new KuroCatEngine(canvas, { embedded: true });
+  engine.onBoyReaction = reaction => boyReactionSound.play(reaction);
   let engine3d: KuroCatEngine3D | null = null;
   let loading3d: Promise<void> | null = null;
   let webgl3dBlocked = false;
@@ -471,6 +474,9 @@ function initPlayground(): void {
   let currentLayout: KeyboardLayoutId = '65';
   let currentOrient: KeyboardOrientation = 'cat';
   let currentSkinId = 'black';
+  const unlockBoyVoice = () => { if (isBoySkin(currentSkinId)) boyReactionSound.unlock(); };
+  window.addEventListener('pointerdown', unlockBoyVoice, { capture: true });
+  window.addEventListener('keydown', unlockBoyVoice, { capture: true });
   let currentTailMode: TailKeyMode = 'smart';
   let currentTailKeyIds: string[] = [...DEFAULT_TAIL_KEY_IDS];
   let tailPickerOpen = false;
@@ -493,7 +499,7 @@ function initPlayground(): void {
   const wants3D = () =>
     Boolean(canvas3d) &&
     preferredRenderMode === '3d' &&
-    currentSkinId !== 'dafeiyu' &&
+    !isBoySkin(currentSkinId) &&
     !tailPickerOpen &&
     !webgl3dBlocked;
 
@@ -503,26 +509,50 @@ function initPlayground(): void {
     engine3d.setRenderStyle('3d');
     engine3d.setCatSkin(getActiveSkin());
     engine3d.setCollar(currentCollar);
-    engine3d.setHeadphones(headphonesOn && currentSkinId !== 'dafeiyu');
+    engine3d.setHeadphones(headphonesOn && !isBoySkin(currentSkinId));
     engine3d.setKeyboardConfig(currentLayout, currentOrient);
     engine3d.setTailKeyConfig(currentTailMode, currentTailKeyIds);
     engine3d.setPrivacyMode(engine.privacyMode);
   };
 
+  function syncEmotionLabels() {
+    const human: Record<Locale, [string, string, string]> = {
+      zh: ['👀 好奇', '💢 生气', '💤 闭眼休息'],
+      en: ['👀 Curious', '💢 Angry', '💤 Rest'],
+      ja: ['👀 好奇心', '💢 おこ', '💤 ひと休み'],
+      ko: ['👀 호기심', '💢 화남', '💤 쉬기'],
+      es: ['👀 Curioso', '💢 Enfadado', '💤 Descansar'],
+      pt: ['👀 Curioso', '💢 Irritado', '💤 Descansar'],
+      ru: ['👀 Любопытство', '💢 Сердится', '💤 Отдых'],
+      de: ['👀 Neugierig', '💢 Verärgert', '💤 Ausruhen'],
+    };
+    const controls = [
+      ['btn-curious-demo', 'pg.btnCurious', 'pg.curiousTitle'],
+      ['btn-cross-demo', 'pg.btnCross', 'pg.crossTitle'],
+      ['btn-sleep-demo', 'pg.btnSleep', 'pg.sleepTitle'],
+    ];
+    controls.forEach(([id, textKey, titleKey], index) => {
+      const button = document.getElementById(id);if (!button) return;
+      button.textContent = isBoySkin(currentSkinId) ? human[currentLocale][index] : i18n.text[textKey];
+      button.title = isBoySkin(currentSkinId) ? human[currentLocale][index] : i18n.titles[titleKey];
+    });
+  }
+
   const syncRenderEngine = () => {
-    if (currentSkinId === 'dafeiyu' && tailPickerOpen) {
+    if (isBoySkin(currentSkinId) && tailPickerOpen) {
       tailPickerOpen = false;
       engine.setTailPickerActive(false);
       syncTailUI();
     }
-    document.querySelector('.tail-row')?.classList.toggle('hidden', currentSkinId === 'dafeiyu');
+    document.querySelector('.tail-row')?.classList.toggle('hidden', isBoySkin(currentSkinId));
+    syncEmotionLabels();
     const use3d = wants3D();
     document.querySelectorAll<HTMLButtonElement>('[data-web-rendermode]').forEach((b) => {
       b.classList.toggle('active', b.dataset.webRendermode === preferredRenderMode);
     });
     webCollarRow?.classList.toggle('hidden', !use3d);
     btnWebOrbit?.classList.toggle('hidden', !use3d);
-    btnWebHeadphones?.classList.toggle('hidden', currentSkinId === 'dafeiyu');
+    btnWebHeadphones?.classList.toggle('hidden', isBoySkin(currentSkinId));
     if (!use3d) {
       orbitMode = false;
       orbitDragging = false;
@@ -575,7 +605,7 @@ function initPlayground(): void {
     const layoutText = i18n.fmt.layout(currentLayout);
     const orientText = i18n.fmt.orient(currentOrient);
     const modeTag = wants3D() ? '3D' : '2D';
-    statusPill.textContent = `${modeTag} · ${layoutText} · ${orientText}${currentSkinId === 'dafeiyu' ? '' : ` · ${i18n.tailModeShort[currentTailMode]}`}`;
+    statusPill.textContent = `${modeTag} · ${layoutText} · ${orientText}${isBoySkin(currentSkinId) ? '' : ` · ${i18n.tailModeShort[currentTailMode]}`}`;
   };
 
   const syncTailUI = () => {
@@ -653,7 +683,7 @@ function initPlayground(): void {
     btn.addEventListener('click', () => {
       const m = btn.dataset.webRendermode === '2d' ? '2d' : '3d';
       preferredRenderMode = m;
-      if (m === '3d' && currentSkinId === 'dafeiyu') {
+      if (m === '3d' && isBoySkin(currentSkinId)) {
         const black = BUILTIN_WEB_CATS[0];
         currentSkinId = black.id;
         engine.setCatAppearance(black.id, black);
@@ -673,8 +703,8 @@ function initPlayground(): void {
   btnWebHeadphones?.addEventListener('click', () => {
     headphonesOn = !headphonesOn;
     btnWebHeadphones.classList.toggle('active', headphonesOn);
-    engine.setHeadphones(headphonesOn && currentSkinId !== 'dafeiyu');
-    engine3d?.setHeadphones(headphonesOn && currentSkinId !== 'dafeiyu');
+    engine.setHeadphones(headphonesOn && !isBoySkin(currentSkinId));
+    engine3d?.setHeadphones(headphonesOn && !isBoySkin(currentSkinId));
   });
 
   // 3D collar switcher
@@ -704,7 +734,7 @@ function initPlayground(): void {
     }
   });
 
-  // Build 7 skin buttons (re-labeled automatically when switching language)
+  // Build skin buttons (re-labeled automatically when switching language)
   const skinHost = document.getElementById('skin-pills');
   const syncSkinLabels = () => {
     if (!skinHost) return;
@@ -727,8 +757,8 @@ function initPlayground(): void {
       btn.addEventListener('click', () => {
         currentSkinId = skin.id;
         engine.setCatAppearance(skin.id, skin);
-        engine.setHeadphones(headphonesOn && skin.id !== 'dafeiyu');
-        if (skin.id !== 'dafeiyu') {
+        engine.setHeadphones(headphonesOn && !isBoySkin(skin.id));
+        if (!isBoySkin(skin.id)) {
           engine3d?.setCatSkin(skin);
           engine3d?.setHeadphones(headphonesOn);
         }
@@ -913,6 +943,7 @@ function initPlayground(): void {
     btnPurr.addEventListener('click', () => {
       purrEnabled = !purrEnabled;
       catAudio.setEnabled(purrEnabled);
+      boyReactionSound.setEnabled(purrEnabled);
       btnPurr.classList.toggle('active', purrEnabled);
     });
   }
@@ -955,37 +986,27 @@ function initPlayground(): void {
   }
 
   // Alive cat emotion quick-test buttons (also trigger organically via fast cursor / key mash / idle!)
-  const ensureCatForEmotion = () => {
+  const prepareEmotionDemo = () => {
     if (autoDemoRunning) stopAutoDemo();
     if (manualPrivacyPinned) {
       manualPrivacyPinned = false;
       syncPrivacyState();
     }
-    if (currentSkinId === 'dafeiyu') {
-      const black = BUILTIN_WEB_CATS.find((c) => c.id === 'black');
-      if (black) {
-        currentSkinId = black.id;
-        engine.setCatAppearance(black.id, black);
-        engine3d?.setCatSkin(black);
-        syncRenderEngine();
-        skinHost?.querySelectorAll('.skin-btn').forEach((el) => {
-          el.classList.toggle('active', (el as HTMLElement).dataset.skinId === black.id);
-        });
-      }
-    }
+    // Cats and both boy skins support curious, angry and seated sleep states.
+    // Keep the user's selected character when demonstrating these reactions.
   };
   document.getElementById('btn-curious-demo')?.addEventListener('click', () => {
-    ensureCatForEmotion();
+    prepareEmotionDemo();
     engine.triggerCuriousDemo(3600);
     engine3d?.triggerCuriousDemo(3.6);
   });
   document.getElementById('btn-cross-demo')?.addEventListener('click', () => {
-    ensureCatForEmotion();
+    prepareEmotionDemo();
     engine.triggerCrossDemo();
     engine3d?.triggerCrossDemo();
   });
   document.getElementById('btn-sleep-demo')?.addEventListener('click', () => {
-    ensureCatForEmotion();
+    prepareEmotionDemo();
     engine.triggerSleepDemo();
     engine3d?.triggerSleepDemo();
   });
@@ -1072,6 +1093,7 @@ function initPlayground(): void {
 
   localeListeners.push(() => {
     syncSkinLabels();
+    syncEmotionLabels();
     syncTailUI();
     syncSoundBtn();
     syncPrivacyState();

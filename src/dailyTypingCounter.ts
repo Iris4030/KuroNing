@@ -10,17 +10,22 @@ function localDay(timestamp: number): string {
 export class DailyTypingCounter {
   private day: string;
   private count = 0;
+  private dirty = false;
   private checkedSecond = -1;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private storage: CounterStorage | null, private clock = Date.now) {
     this.day = localDay(clock());
+    this.refreshSavedCount();
+  }
+
+  private refreshSavedCount(): void {
     try {
-      const saved = JSON.parse(storage?.getItem(STORAGE_KEY) ?? 'null');
+      const saved = JSON.parse(this.storage?.getItem(STORAGE_KEY) ?? 'null');
       if (saved?.date === this.day && Number.isSafeInteger(saved.count) && saved.count >= 0) {
         this.count = saved.count;
       }
-    } catch { /* Unavailable or invalid storage starts a fresh in-memory total. */ }
+    } catch { /* Keep the in-memory total when storage is unavailable or invalid. */ }
   }
 
   public getToday(): number {
@@ -31,8 +36,11 @@ export class DailyTypingCounter {
       if (day !== this.day) {
         this.day = day;
         this.count = 0;
-        this.flush();
+        this.dirty = false;
       }
+      // Menu and OBS windows can read the total, but must never save a stale
+      // snapshot over the window that actually receives keyboard input.
+      if (!this.dirty) this.refreshSavedCount();
     }
     return this.count;
   }
@@ -41,6 +49,7 @@ export class DailyTypingCounter {
     if (repeat) return;
     this.getToday();
     this.count += 1;
+    this.dirty = true;
     // At most one save per second during continuous typing, not one per key.
     if (this.saveTimer === null) this.saveTimer = setTimeout(() => this.flush(), 1000);
   }
@@ -48,7 +57,12 @@ export class DailyTypingCounter {
   public flush(): void {
     if (this.saveTimer !== null) clearTimeout(this.saveTimer);
     this.saveTimer = null;
-    try { this.storage?.setItem(STORAGE_KEY, JSON.stringify({ date: this.day, count: this.count })); }
+    this.getToday();
+    if (!this.dirty || !this.storage) return;
+    try {
+      this.storage.setItem(STORAGE_KEY, JSON.stringify({ date: this.day, count: this.count }));
+      this.dirty = false;
+    }
     catch { /* Counting continues when browser storage is disabled or full. */ }
   }
 }
