@@ -14,7 +14,7 @@
 .boy-tools-controls .boy-tool-button.quiet{background:transparent;color:#9aa2b1}
 .boy-tools-controls button:disabled{opacity:.4;cursor:default}
 .boy-tools-duration{color:#9aa2b1;font-size:11px}
-.boy-tools-controls #clock-minutes{width:43px;min-height:26px;padding:4px 5px;border:1px solid #ffffff1c;border-radius:6px;background:#14161b;color:#e2e5ec;font:inherit;user-select:auto;-webkit-user-select:auto}
+.boy-tools-controls #clock-minutes,.boy-tools-controls #water-minutes{width:43px;min-height:26px;padding:4px 5px;border:1px solid #ffffff1c;border-radius:6px;background:#14161b;color:#e2e5ec;font:inherit;user-select:auto;-webkit-user-select:auto}
 .boy-tools-volume{width:160px;max-width:62%;display:flex;align-items:center;gap:7px}
 .boy-tools-controls #clock-volume{appearance:none;-webkit-appearance:none;width:100%;min-width:0;height:4px;border:0;border-radius:4px;background:linear-gradient(to right,#c8f538 var(--clock-volume,35%),#ffffff20 var(--clock-volume,35%));accent-color:#c8f538;margin:0;cursor:pointer}
 .boy-tools-controls #clock-volume::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:11px;height:11px;border:0;border-radius:50%;background:#c8f538}
@@ -29,3 +29,4 @@
 .boy-tools-controls .boy-tools-hint{margin:3px 0 0}
 .boy-tools-controls #clock-status{min-height:24px;border-top:1px solid #ffffff12;margin:7px 0 0;padding-top:6px}
 .boy-skin-menu .tail-section{display:none}
+.boy-tools-controls #water-settings-status{margin:4px 0 0;color:#c7c2a1;font-size:11px;font-variant-numeric:tabular-nums;line-height:1.6}

@@ -1,4 +1,11 @@
 import type { CountdownMode, CountdownPhase } from './countdownTimer';
+import type { WaterReminder } from './waterReminder';
+
+export type WaterSettingsState = ReturnType<WaterReminder['snapshot']>;
+export type WaterSettingsAction =
+  | { type: 'enabled'; value: boolean }
+  | { type: 'interval'; minutes: number }
+  | { type: 'drank' | 'snooze' | 'test' };
 
 export type ClockSettingsAction =
   | { type: 'toggle' | 'reset' | 'test' | 'stop-sound' }
@@ -10,6 +17,7 @@ export type ClockSettingsAction =
 
 export type BoyToolsAction = ClockSettingsAction
   | { type: 'get-state' }
+  | { type: 'water'; action: WaterSettingsAction }
   | { type: 'count-position'; value: 'below' | 'bubble' };
 
 export interface ClockSettingsState {
@@ -27,4 +35,5 @@ export interface ClockSettingsState {
 export interface BoyToolsState extends ClockSettingsState {
   available: boolean;
   countPosition: 'below' | 'bubble';
+  water: WaterSettingsState;
 }

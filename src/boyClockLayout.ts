@@ -2,6 +2,7 @@ interface Bounds { left: number; top: number; right: number; bottom: number }
 export interface BoyClockAnchor {
   x: number; y: number; size: number; scale: number;
   peek: 'none' | 'left' | 'right';
+  obstacles?: ReadonlyArray<Bounds>;
 }
 
 /** All coordinates are client pixels, after the same viewport/peek transform

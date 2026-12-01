@@ -1,0 +1,44 @@
+{
+  "checks": {
+    "passed": true,
+    "text": "175 项检查，0 项失败。覆盖四种配列与视角组合、状态切换、输入优先级、隐私和小猫回归。",
+    "checks": 175
+  },
+  "inputChecks": {
+    "passed": true,
+    "text": "7012 项按键与切换检查，0 项失败。两位少年覆盖两种配列、两种视角、全部按键及四种旧尾巴设置。",
+    "checks": 7012
+  },
+  "counterChecks": {
+    "checks": 13,
+    "failures": [],
+    "passed": true,
+    "text": "今日计数：13 项检查，0 项失败"
+  },
+  "clockChecks": {
+    "passed": true,
+    "checks": 5641,
+    "failures": [],
+    "text": "时钟定位：5641 项检查，0 项失败。覆盖左右贴边、过渡、缩放、两种配列和视角。"
+  },
+  "timerChecks": {
+    "checks": 24,
+    "failures": [],
+    "passed": true,
+    "text": "时钟三种状态：24 项检查，0 项失败"
+  },
+  "waterChecks": {
+    "checks": 61,
+    "failures": [],
+    "passed": true,
+    "text": "喝水提醒：61 项检查，0 项失败"
+  },
+  "waterPlacementChecks": {
+    "checks": 5200,
+    "failures": [],
+    "passed": true,
+    "text": "水杯位置：5200 项检查，0 项失败"
+  },
+  "total": 18126,
+  "passed": true
+}

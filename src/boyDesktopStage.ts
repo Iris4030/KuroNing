@@ -6,6 +6,8 @@ import { runBoyMotionChecks, runBoyInputParityChecks } from './boyMotionChecks';
 import { runDailyTypingCounterChecks } from './dailyTypingCounterChecks';
 import { runBoyClockChecks } from './boyClockChecks';
 import { runCountdownTimerChecks } from './countdownTimerChecks';
+import { runWaterReminderChecks } from './waterReminderChecks';
+import { runWaterReminderPlacementChecks } from './waterReminderPlacementChecks';
 import { isBoySkin } from './boySkins';
 import './boyTouchCursor.css';
 import { boyBrowserPreviewBuild } from './boyBrowserPreview';
@@ -155,6 +157,7 @@ if (import.meta.env.DEV) void (async () => {
   const counter = runDailyTypingCounterChecks();
   const clock = await runBoyClockChecks(canvas);
   const timer = runCountdownTimerChecks();
-  return { passed: blue.passed && pink.passed && inputs.passed && counter.passed && clock.passed && timer.passed,
-    text: `清爽少年：${blue.text}\n粉色少年：${pink.text}\n${inputs.text}\n${counter.text}\n${clock.text}\n${timer.text}` };
+  const water = runWaterReminderChecks(),waterPlacement=await runWaterReminderPlacementChecks(canvas);
+  return { passed: blue.passed && pink.passed && inputs.passed && counter.passed && clock.passed && timer.passed && water.passed && waterPlacement.passed,
+    text: `清爽少年：${blue.text}\n粉色少年：${pink.text}\n${inputs.text}\n${counter.text}\n${clock.text}\n${timer.text}\n${water.text}\n${waterPlacement.text}` };
 })().then(result => report({ type: 'boy-preview-checks', ...result })).catch(error => report({ type: 'boy-preview-checks', passed: false, text: String(error) }));

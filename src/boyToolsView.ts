@@ -1,4 +1,4 @@
-import type { ClockSettingsState } from './boyToolsState';
+import type { ClockSettingsState, WaterSettingsState } from './boyToolsState';
 
 /** The desktop owner and original menu use exactly the same selected states. */
 export function syncClockSettingsView(root: ParentNode, state: ClockSettingsState): void {
@@ -23,4 +23,17 @@ export function syncCountPositionView(root: ParentNode, position: 'below' | 'bub
     const active = button.dataset.countPosition === position;
     button.classList.toggle('active', active);button.setAttribute('aria-pressed', String(active));
   });
+}
+
+export function syncWaterSettingsView(root: ParentNode, state: WaterSettingsState): void {
+  root.querySelectorAll<HTMLButtonElement>('[data-water-enabled]').forEach(button => {
+    const active = (button.dataset.waterEnabled === 'true') === state.enabled;
+    button.classList.toggle('active', active);button.setAttribute('aria-pressed', String(active));
+  });
+  const input = root.querySelector<HTMLInputElement>('#water-minutes');
+  if (input && input.ownerDocument.activeElement !== input) input.value = String(state.minutes);
+  const status = root.querySelector('#water-settings-status');
+  if (status) status.textContent = !state.enabled ? '已关闭' : state.phase === 'due' ? '空杯 · 到点了，请在杯子旁选择' :
+    state.phase === 'snoozed' ? `空杯 · ${state.label} 后再提醒` : `满杯 · ${state.label} 后提醒`;
+  const test = root.querySelector<HTMLButtonElement>('#water-test');if (test) test.disabled = !state.enabled;
 }

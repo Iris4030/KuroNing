@@ -49,7 +49,9 @@ try {
     export { runBoyMotionChecks, runBoyInputParityChecks } from './src/boyMotionChecks';
     export { runDailyTypingCounterChecks } from './src/dailyTypingCounterChecks';
     export { runBoyClockChecks } from './src/boyClockChecks';
-    export { runCountdownTimerChecks } from './src/countdownTimerChecks';`, resolveDir: root },
+    export { runCountdownTimerChecks } from './src/countdownTimerChecks';
+    export { runWaterReminderChecks } from './src/waterReminderChecks';
+    export { runWaterReminderPlacementChecks } from './src/waterReminderPlacementChecks';`, resolveDir: root },
     outfile: path.join(temp, 'engine.cjs'), bundle: true, platform: 'node', format: 'cjs',
     loader: { '.png': 'file' }, assetNames: 'assets/[name]-[hash]', logLevel: 'error' });
   // File-loader URLs resolve relative to the generated bundle in browsers; turn
@@ -59,7 +61,7 @@ try {
   code = code.replace(/"(\.\/)?assets\/([^"\n]+\.png)"/g,
     (_, prefix, file) => JSON.stringify(path.join(temp, 'assets', file)));
   fs.writeFileSync(bundlePath, code);
-  const { KuroCatEngine, getKeyboardLayout, runBoyMotionChecks, runBoyInputParityChecks, runDailyTypingCounterChecks, runBoyClockChecks, runCountdownTimerChecks } = require(bundlePath);
+  const { KuroCatEngine, getKeyboardLayout, runBoyMotionChecks, runBoyInputParityChecks, runDailyTypingCounterChecks, runBoyClockChecks, runCountdownTimerChecks, runWaterReminderChecks, runWaterReminderPlacementChecks } = require(bundlePath);
   const labels = {}, reports = [];
   async function create(size = '65', orientation = referenceDirection) {
     const canvas = surface(size === '108' ? 540 : 420, size === '108' ? 456 : 440);
@@ -143,12 +145,13 @@ try {
     const counter = runDailyTypingCounterChecks();
     const clock = await runBoyClockChecks(surface());
     const timer = runCountdownTimerChecks();
+    const water = runWaterReminderChecks(),waterPlacement = await runWaterReminderPlacementChecks(surface());
     fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ renderer: 'KuroCatEngine / Canvas 2D (offline Skia)',
       source: skin === 'pink-boy' ? 'src/assets/pink-boy/base-v2.png' : 'src/assets/clean-boy-b/base-no-pocket.png',
       closedSource: skin === 'pink-boy' ? 'src/assets/pink-boy/closed-v2.png' : undefined, generatedAt: new Date().toISOString(),
-      checks: result, inputChecks: inputs, counterChecks: counter, clockChecks: clock, timerChecks: timer, states: reports }, null, 2));
-    console.log(`${reports.length} 张状态图 + 4 张对照图，保存至 ${out}\n${result.text}\n${inputs.text}\n${counter.text}\n${clock.text}\n${timer.text}`);
-    if (!result.passed || !inputs.passed || !counter.passed || !clock.passed || !timer.passed) process.exitCode = 1;
+      checks: result, inputChecks: inputs, counterChecks: counter, clockChecks: clock, timerChecks: timer, waterChecks:water, waterPlacementChecks:waterPlacement, states: reports }, null, 2));
+    console.log(`${reports.length} 张状态图 + 4 张对照图，保存至 ${out}\n${result.text}\n${inputs.text}\n${counter.text}\n${clock.text}\n${timer.text}\n${water.text}\n${waterPlacement.text}`);
+    if (!result.passed || !inputs.passed || !counter.passed || !clock.passed || !timer.passed || !water.passed || !waterPlacement.passed) process.exitCode = 1;
   })().catch(error => { console.error(error);process.exitCode = 1; }).finally(() => fs.rmSync(temp, { recursive: true, force: true }));
   async function sheet(name, title, ids, cols) {
     const cellW = 420, cellH = 480, header = 76, pad = 18;

@@ -528,8 +528,16 @@ export class KuroCatEngine {
       right: viewport.left + Math.max(...dog.map(p => p.x)),
       top: viewport.top + Math.min(...dog.map(p => p.y)), bottom: viewport.top + Math.max(...dog.map(p => p.y)) };
     const scale = this.getViewportTransform().uniformScale * viewport.width / this.canvas.width;
-    return positionBoyClock(viewport, this.getKeyboardClientBounds(), headBounds, scale,
-      Math.max(0, Math.min(1, this.peekAmount)), this.peekVisualEdge === 'left' ? 'left' : 'right', dogBounds);
+    const body = this.getCatHitZonesLogical().body;
+    const bodyCorners = [[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y]) =>
+      this.logicalToCssPoint(body.x + x * body.rx * 1.18, body.y + y * body.ry * 1.08)!);
+    const bodyBounds = { left: viewport.left + Math.min(...bodyCorners.map(p => p.x)),
+      right: viewport.left + Math.max(...bodyCorners.map(p => p.x)),
+      top: viewport.top + Math.min(...bodyCorners.map(p => p.y)), bottom: viewport.top + Math.max(...bodyCorners.map(p => p.y)) };
+    const keyboard = this.getKeyboardClientBounds();
+    return { ...positionBoyClock(viewport, keyboard, headBounds, scale,
+      Math.max(0, Math.min(1, this.peekAmount)), this.peekVisualEdge === 'left' ? 'left' : 'right', dogBounds),
+      obstacles: [headBounds, dogBounds, bodyBounds, keyboard] };
   }
 
   public hitTestKeyAtClientPoint(clientX: number, clientY: number): KeySpec | null {

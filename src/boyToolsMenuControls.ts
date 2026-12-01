@@ -2,7 +2,7 @@ import { CountdownSound } from './countdownSound';
 import { createBoyToolsBridge } from './boyToolsBridge';
 import type { BoyToolsAction, BoyToolsState } from './boyToolsState';
 import { isCountdownMode } from './countdownTimer';
-import { syncClockSettingsView, syncCountPositionView } from './boyToolsView';
+import { syncClockSettingsView, syncCountPositionView, syncWaterSettingsView } from './boyToolsView';
 import './boyToolsMenuControls.css';
 
 export const BOY_TOOLS_CONTROLS_HTML = `
@@ -19,6 +19,13 @@ export const BOY_TOOLS_CONTROLS_HTML = `
       <div class="setting-row boy-tools-row"><span class="setting-label">本地提示音</span><button id="boy-choose-sound" class="boy-tool-button" type="button">选择音频</button><input id="clock-audio" type="file" accept="audio/*" aria-label="选择本地提示音" hidden></div>
       <div class="boy-tools-sound-row"><span id="clock-audio-name" title="默认轻铃声">默认轻铃声</span><div class="boy-tools-text-actions"><button id="clock-preview-sound" type="button">试听</button><button id="clock-stop-sound" type="button">停止</button><button id="clock-default-sound" type="button">恢复默认</button></div></div>
       <p class="boy-tools-hint">音频仅保存在本机，最大 10 MB</p><p id="clock-status" role="status" aria-live="polite"></p>
+    </div>
+    <div class="card-divider"></div>
+    <div id="water-settings">
+      <div class="setting-row boy-tools-row"><span class="setting-label">喝水提醒</span><div class="seg-control seg-2" role="group" aria-label="喝水提醒开关"><button type="button" class="seg-btn active" data-water-enabled="true" aria-pressed="true">开启</button><button type="button" class="seg-btn" data-water-enabled="false" aria-pressed="false">关闭</button></div></div>
+      <div class="setting-row boy-tools-row"><span class="setting-label">间隔</span><div class="boy-tools-actions"><label class="boy-tools-duration"><input id="water-minutes" type="number" min="1" max="240" step="1" value="30" aria-label="喝水提醒间隔分钟"><span>分钟</span></label><button id="water-set-interval" class="boy-tool-button" type="button">设定</button><button id="water-test" class="boy-tool-button quiet" type="button">5 秒体验</button></div></div>
+      <p id="water-settings-status" role="status" aria-live="off">满杯 · 30:00 后提醒</p>
+      <p class="boy-tools-hint">喝了后满杯重新计时；稍后延后 5 分钟。</p>
     </div>
   </div>`;
 
@@ -46,6 +53,13 @@ export class BoyToolsMenuControls {
       if (input.reportValidity()) send({ type: 'duration', minutes: Number(input.value) });
     };
     find('#clock-test').onclick = () => send({ type: 'test' });
+    root.querySelectorAll<HTMLButtonElement>('[data-water-enabled]').forEach(button => button.onclick = () =>
+      send({type:'water',action:{type:'enabled',value:button.dataset.waterEnabled==='true'}}));
+    find('#water-set-interval').onclick = () => {
+      const input=find<HTMLInputElement>('#water-minutes');
+      if(input.reportValidity())send({type:'water',action:{type:'interval',minutes:Number(input.value)}});
+    };
+    find('#water-test').onclick=()=>send({type:'water',action:{type:'test'}});
     find<HTMLInputElement>('#clock-volume').oninput = event => {
       const value = Number((event.target as HTMLInputElement).value) / 100;
       this.sound.volume = value;if (value === 0) this.sound.stop();send({ type: 'volume', value });
@@ -98,6 +112,7 @@ export class BoyToolsMenuControls {
     if (state.mode === 'off') this.sound.stop();
     const find = <T extends HTMLElement>(selector: string) => this.root.querySelector<T>(selector)!;
     syncClockSettingsView(this.root, state);syncCountPositionView(this.root, state.countPosition);
+    syncWaterSettingsView(this.root, state.water);
     const minutes = find<HTMLInputElement>('#clock-minutes'), volume = find<HTMLInputElement>('#clock-volume');
     if (document.activeElement !== minutes) minutes.value = String(state.minutes);
     if (document.activeElement !== volume) volume.value = String(Math.round(state.volume * 100));
