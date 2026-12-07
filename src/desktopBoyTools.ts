@@ -11,6 +11,7 @@ import { WaterReminderWidget } from './waterReminderWidget';
 import { SunflowerWidget } from './sunflowerWidget';
 import { prepareBoyAccessoryAnchor } from './boyAccessoryLayout';
 import type { BoyClockAnchor } from './boyClockLayout';
+import { logDiagnostic } from './diagnosticsLogger';
 import './desktopBoyTools.css';
 
 /** The canvas window owns the timer; the original right-click menu edits it. */
@@ -66,7 +67,8 @@ export class DesktopBoyTools {
     });
     this.root.addEventListener('pointerdown', event => event.stopPropagation());
     window.addEventListener('resize', () => this.reposition());
-    void this.bridge?.onAction(action => { void this.apply(action); }).then(unlisten => window.addEventListener('pagehide', unlisten, { once: true })).catch(() => {});
+    void this.bridge?.onAction(action => { void this.apply(action); }).then(unlisten => window.addEventListener('pagehide', unlisten, { once: true }))
+      .catch(error => logDiagnostic('boy-tools-bridge', '无法订阅桌宠挂件设置事件', error, 'warning'));
   }
 
   public refreshAfterWake(): void {
@@ -100,6 +102,10 @@ export class DesktopBoyTools {
   private async apply(action: BoyToolsAction): Promise<void> {
     if (action.type === 'get-state') { this.publish(this.clock.getSettingsState(), true);return; }
     if (!this.active) return;
+    logDiagnostic('boy-tools', '桌宠组件设置动作', { action: action.type,
+      water: action.type === 'water' ? action.action.type : undefined,
+      clock: action.type === 'water' ? undefined : action.type,
+      character: this.engine.catBreed, scale: this.anchor?.scale, peekEdge: this.engine.getPeekEdge() }, 'info');
     if (action.type === 'count-position') {
       if (action.value !== 'below' && action.value !== 'bubble') return;
       dailyTypingDisplay.position = action.value;
@@ -129,6 +135,7 @@ export class DesktopBoyTools {
       Math.min(innerWidth, r.right + pad) / innerWidth, Math.min(innerHeight, r.bottom + pad) / innerHeight]) : [];
     const signature = JSON.stringify(bounds);
     if (signature === this.boundsSignature) return;
-    this.boundsSignature = signature;void invoke('set_boy_widget_bounds', { bounds }).catch(() => {});
+    this.boundsSignature = signature;void invoke('set_boy_widget_bounds', { bounds }).catch(error =>
+      logDiagnostic('boy-tools-bounds', '无法同步水杯/时钟交互区域到系统窗口', { bounds, error: String(error) }, 'warning'));
   }
 }

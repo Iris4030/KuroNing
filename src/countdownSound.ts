@@ -19,10 +19,39 @@ export class CountdownSound {
   private audio: HTMLAudioElement | null = null;
   private objectUrl: string | null = null;
   private stopTimer: ReturnType<typeof setTimeout> | null = null;
+  private idleSuspendTimer: ReturnType<typeof setTimeout> | null = null;
   private selection = 0;
   private playVersion = 0;
   public name = '默认轻铃声';
   public volume = 0.35;
+
+  private clearIdleSuspendTimer(): void {
+    if (this.idleSuspendTimer !== null) clearTimeout(this.idleSuspendTimer);
+    this.idleSuspendTimer = null;
+  }
+
+  private getContext(): AudioContext {
+    if (!this.context) {
+      this.context = new AudioContext();
+      watchAudioContext(this.context, 'countdown-sound');
+    }
+    return this.context;
+  }
+
+  private scheduleIdleSuspend(): void {
+    const context = this.context;
+    if (!context) return;
+    this.clearIdleSuspendTimer();
+    if (this.oscillators.length > 0) return;
+    this.idleSuspendTimer = setTimeout(() => {
+      this.idleSuspendTimer = null;
+      if (this.context === context && this.oscillators.length === 0 && context.state === 'running') {
+        void context.suspend().catch(() => {
+          // A WebView may reject suspension after its output device has disappeared.
+        });
+      }
+    }, 1400);
+  }
 
   public async restore(): Promise<void> {
     const selection = this.selection;
@@ -90,19 +119,22 @@ export class CountdownSound {
   public unlock(): void {
     if (this.volume <= 0) return;
     try {
-      if (!this.context) { this.context = new AudioContext();watchAudioContext(this.context, 'countdown-sound'); }
-      void this.context.resume().catch(() => {});
       if (this.audio) {
         const audio = this.audio;
         audio.muted = true;
         void audio.play().then(() => { audio.pause();audio.currentTime = 0;audio.muted = false; })
           .catch(() => { audio.muted = false; });
+        return;
       }
+      const context = this.getContext();
+      this.clearIdleSuspendTimer();
+      void context.resume().then(() => this.scheduleIdleSuspend()).catch(() => {});
     } catch { /* The visual reminder still works without an audio device. */ }
   }
 
   public async play(): Promise<void> {
     this.stop();
+    this.clearIdleSuspendTimer();
     const version = this.playVersion;
     if (this.volume <= 0) return;
     if (this.audio) {
@@ -112,10 +144,10 @@ export class CountdownSound {
       this.stopTimer = setTimeout(() => this.stop(), 15_000);
       return;
     }
-    if (!this.context) { this.context = new AudioContext();watchAudioContext(this.context, 'countdown-sound'); }
-    await this.context.resume();
+    const context = this.getContext();
+    await context.resume();
     if (version !== this.playVersion) return;
-    const ctx = this.context;
+    const ctx = context;
     for (const [offset, frequency] of [[0, 660], [0.38, 880], [0.76, 660]]) {
       const oscillator = ctx.createOscillator(), gain = ctx.createGain(), at = ctx.currentTime + offset;
       oscillator.type = 'sine';oscillator.frequency.value = frequency;
@@ -123,7 +155,8 @@ export class CountdownSound {
       gain.gain.exponentialRampToValueAtTime(0.001, at + 0.42);
       oscillator.connect(gain);gain.connect(ctx.destination);
       oscillator.onended = () => { oscillator.disconnect();gain.disconnect();
-        this.oscillators = this.oscillators.filter(o => o !== oscillator); };
+        this.oscillators = this.oscillators.filter(o => o !== oscillator);
+        this.scheduleIdleSuspend(); };
       this.oscillators.push(oscillator);oscillator.start(at);oscillator.stop(at + 0.44);
     }
   }
@@ -134,10 +167,11 @@ export class CountdownSound {
     this.stopTimer = null;this.audio?.pause();
     for (const oscillator of this.oscillators) { try { oscillator.stop(); } catch { /* Already ended. */ } }
     this.oscillators = [];
+    this.scheduleIdleSuspend();
   }
 
   public dispose(): void {
-    this.stop();if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
+    this.stop();this.clearIdleSuspendTimer();if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
     this.objectUrl = null;this.audio = null;void this.context?.close();this.context = null;
   }
 }

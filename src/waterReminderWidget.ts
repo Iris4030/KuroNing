@@ -71,8 +71,19 @@ export class WaterReminderWidget {
     const anchor = this.options.getAnchor(),state=this.timer.snapshot();
     if(!this.active||!state.enabled||!anchor) { this.widget.hidden=true;this.options.onLayout();return; }
     const stage = this.options.stage.getBoundingClientRect();
-    const p=positionWaterReminder(stage,anchor,this.options.isClockVisible(),this.options.getDecorations?.());
-    this.widget.hidden=!p;if(!p){this.options.onLayout();return;}
+    const decorations = this.options.getDecorations?.() ?? [];
+    const clockVisible = this.options.isClockVisible();
+    const p=positionWaterReminder(stage,anchor,clockVisible,decorations);
+    this.widget.hidden=!p;if(!p){
+      logDiagnosticThrottled('water-no-placement', 'widget-layout', '水杯没有找到可用摆放位置', {
+        stage: { left:stage.left, top:stage.top, right:stage.right, bottom:stage.bottom,
+          width:stage.width, height:stage.height },
+        anchor: { x:anchor.x, y:anchor.y, size:anchor.size, scale:anchor.scale, peek:anchor.peek,
+          obstacles:anchor.obstacles }, clockVisible, decorations, waterState:state,
+        viewport: { width:innerWidth, height:innerHeight, dpr:devicePixelRatio },
+      }, 5000, 'warning');
+      this.options.onLayout();return;
+    }
     const cupBounds = { left:p.x, top:p.y, right:p.x+p.width, bottom:p.y+p.height };
     const overlapping = (anchor.obstacles ?? []).findIndex(b => cupBounds.left < b.right && cupBounds.right > b.left &&
       cupBounds.top < b.bottom && cupBounds.bottom > b.top);
@@ -93,6 +104,14 @@ export class WaterReminderWidget {
       this.widget.style.setProperty('--water-scale', String(anchor.scale));
       this.actions.style.left=`${p.actionsX}px`;this.actions.style.top=`${p.actionsY}px`;
       this.actions.style.width=`${p.actionsWidth}px`;this.actions.style.height=`${p.actionsHeight}px`;
+      logDiagnosticThrottled('water-placement', 'widget-layout', '水杯布局位置已计算', {
+        placement: p, stage: { left:stage.left, top:stage.top, right:stage.right, bottom:stage.bottom,
+          width:stage.width, height:stage.height },
+        anchor: { x:anchor.x, y:anchor.y, size:anchor.size, scale:anchor.scale, peek:anchor.peek,
+          obstacles:anchor.obstacles }, clockVisible, decorations,
+        cup: { left:cupBounds.left, top:cupBounds.top, right:cupBounds.right, bottom:cupBounds.bottom },
+        waterState:state,
+      }, 3000, 'info');
     }
     this.options.onLayout();
   }

@@ -673,12 +673,22 @@ struct TailPickerBounds {
 async fn get_audio_output() -> audio_output::AudioOutputInfo { audio_output::read() }
 
 #[tauri::command]
-fn get_diagnostics_snapshot(app: AppHandle) -> serde_json::Value {
+fn get_diagnostics_snapshot(app: AppHandle, include_file_diagnostics: Option<bool>) -> serde_json::Value {
     let state = app.state::<AppState>();
     let settings = state.settings.lock().ok();
     let peek_edge = state.peek_edge.lock().map(|edge| edge.clone()).unwrap_or_else(|_| "unknown".into());
     let (character, scale) = settings.as_ref().map(|settings| (settings.cat_breed.clone(), settings.scale))
         .unwrap_or_else(|| ("unknown".into(), f64::NAN));
+    let settings_snapshot = settings.as_ref().map(|settings| serde_json::json!({
+        "scale": settings.scale, "opacity": settings.opacity, "character": settings.cat_breed,
+        "keyboardLayout": settings.keyboard_layout, "keyboardOrientation": settings.keyboard_orientation,
+        "renderMode": settings.render_mode, "alwaysOnTop": settings.always_on_top,
+        "clickThroughLocked": settings.click_through_locked, "showKeyBubbles": settings.show_key_bubbles,
+        "soundEnabled": settings.sound_enabled, "typingSoundEnabled": settings.typing_sound_enabled,
+        "trackpadEnabled": settings.trackpad_enabled, "tabletMode": settings.tablet_mode,
+        "hoverFadeMode": settings.hover_fade_mode, "fpsCap": settings.fps_cap,
+        "headphoneMode": settings.headphone_mode, "language": settings.language,
+    }));
 
     let window_snapshot = app.get_webview_window("main").map(|window| {
         let position = window.outer_position().ok();
@@ -693,6 +703,20 @@ fn get_diagnostics_snapshot(app: AppHandle) -> serde_json::Value {
             serde_json::json!({ "x": area.position.x, "y": area.position.y,
                 "width": area.size.width, "height": area.size.height })
         });
+        let monitor_info = monitor.as_ref().map(|monitor| {
+            let frame = monitor.size();
+            let origin = monitor.position();
+            serde_json::json!({ "name": monitor.name(), "scaleFactor": monitor.scale_factor(),
+                "position": { "x": origin.x, "y": origin.y },
+                "size": { "width": frame.width, "height": frame.height } })
+        });
+        let available_monitors = window.available_monitors().ok().map(|monitors| monitors.into_iter().map(|monitor| {
+            let position = monitor.position();
+            let size = monitor.size();
+            serde_json::json!({ "name": monitor.name(), "scaleFactor": monitor.scale_factor(),
+                "position": { "x": position.x, "y": position.y },
+                "size": { "width": size.width, "height": size.height } })
+        }).collect::<Vec<_>>());
         let bounds = position.zip(size).map(|(position, size)| serde_json::json!({
             "x": position.x, "y": position.y, "width": size.width, "height": size.height,
         }));
@@ -702,7 +726,11 @@ fn get_diagnostics_snapshot(app: AppHandle) -> serde_json::Value {
             i64::from(position.x) + i64::from(size.width) > i64::from(area.position.x) + i64::from(area.size.width) ||
             i64::from(position.y) + i64::from(size.height) > i64::from(area.position.y) + i64::from(area.size.height)
         });
-        serde_json::json!({ "bounds": bounds, "workArea": work_area, "overflowsWorkArea": overflows_work_area })
+        serde_json::json!({ "bounds": bounds, "workArea": work_area, "monitor": monitor_info,
+            "availableMonitors": available_monitors, "scaleFactor": window.scale_factor().ok(),
+            "visible": window.is_visible().ok(), "minimized": window.is_minimized().ok(),
+            "focused": window.is_focused().ok(),
+            "overflowsWorkArea": overflows_work_area })
     });
     if window_snapshot.is_none() {
         diagnostics::emit_throttled("native-main-window", "Main window was not available for diagnostics snapshot", None, Duration::from_secs(30));
@@ -710,16 +738,36 @@ fn get_diagnostics_snapshot(app: AppHandle) -> serde_json::Value {
 
     #[cfg(target_os = "macos")]
     let dock = {
-        static CACHED: std::sync::OnceLock<(String, bool, f64, f64)> = std::sync::OnceLock::new();
-        let preferences = CACHED.get_or_init(crate::peek_safe_area::dock_preferences);
+        let preferences = crate::peek_safe_area::dock_preferences();
         serde_json::json!({ "edge": preferences.0, "autoHide": preferences.1,
             "tileSize": preferences.2, "largeSize": preferences.3 })
     };
     #[cfg(not(target_os = "macos"))]
     let dock = serde_json::Value::Null;
 
+    let native_file_diagnostics = if include_file_diagnostics.unwrap_or(false) {
+        serde_json::Value::Array(diagnostics::recent_file_events(&app))
+    } else { serde_json::Value::Null };
     serde_json::json!({ "character": character, "scale": scale, "peekEdge": peek_edge,
-        "dock": dock, "window": window_snapshot, "nativeDiagnostics": diagnostics::take_pending() })
+        "settings": settings_snapshot,
+        "dock": dock, "window": window_snapshot, "nativeLogPath": diagnostics::log_file_path(&app),
+        "nativeDiagnostics": diagnostics::take_pending(),
+        "nativeFileDiagnostics": native_file_diagnostics })
+}
+
+#[tauri::command]
+fn save_diagnostics_report(app: AppHandle, report: String) -> Result<String, String> {
+    const MAX_REPORT_BYTES: usize = 5 * 1024 * 1024;
+    if report.len() > MAX_REPORT_BYTES {
+        return Err("诊断报告超过 5 MB，已取消保存".into());
+    }
+    let directory = app.path().app_log_dir().map_err(|error| format!("无法获取日志目录：{error}"))?;
+    std::fs::create_dir_all(&directory).map_err(|error| format!("无法创建日志目录：{error}"))?;
+    let timestamp = SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_secs()).unwrap_or_default();
+    let path = directory.join(format!("kuroning-diagnostics-{timestamp}.json"));
+    std::fs::write(&path, report).map_err(|error| format!("无法保存诊断报告：{error}"))?;
+    Ok(path.display().to_string())
 }
 
 #[tauri::command]
@@ -5836,6 +5884,7 @@ pub fn run() {
             get_display_sleeping,
             get_audio_output,
             get_diagnostics_snapshot,
+            save_diagnostics_report,
             set_boy_widget_bounds,
             set_menu_file_dialog,
             get_resolved_locale,

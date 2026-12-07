@@ -5,12 +5,12 @@ import { normalizeKeyboardLayout, isKeyboardLayoutId } from './keyboardLayout';
 import './previewDiagnostics';
 import { nextDesktopPresence, type DesktopPresence, type PresenceAction } from './desktopPresence';
 import { APP_VERSION, MY_RELEASES_URL } from './appRelease';
-import { clearDiagnostics, createDiagnosticReport, initDiagnosticsLogger, logDiagnostic, logNativeDiagnostic, readDiagnostics } from './diagnosticsLogger';
+import { clearDiagnostics, createDiagnosticReport, DIAGNOSTIC_MAX_ENTRIES, initDiagnosticsLogger, logDiagnostic, logNativeDiagnostic, readDiagnostics } from './diagnosticsLogger';
 import { isBoySkin, normalizeCharacterId, hasBoyTools } from './boySkins';
 import { isBoyBrowserPreview } from './boyBrowserPreview';
 import './style.css';
 import { BoyToolsMenuControls } from './boyToolsMenuControls';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke as tauriInvoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { DEFAULT_TAIL_KEY_IDS, type KeyboardOrientation, type TailKeyMode } from './catEngine';
 import { DEFAULT_BUILTIN_CATS, retainedCatCatalog, type CatSkinConfig } from './catSkins';
@@ -78,6 +78,17 @@ type MenuTabId = 'appearance' | 'interact' | 'system';
 
 let inTauri = true;
 initDiagnosticsLogger();
+
+function invoke<T = unknown>(command: string, args?: Parameters<typeof tauriInvoke>[1],
+  options?: Parameters<typeof tauriInvoke>[2]): Promise<T> {
+  return tauriInvoke<T>(command, args, options).catch(error => {
+    const detail = error instanceof Error ? { name: error.name, message: error.message, stack: error.stack } : String(error);
+    logDiagnostic('tauri-invoke', `原生调用失败：${command}`, {
+      command, argumentNames: args && typeof args === 'object' ? Object.keys(args).slice(0, 40) : [], error: detail,
+    });
+    throw error;
+  });
+}
 let desktopPresence:DesktopPresence={visible:true,paused:false};
 let presenceBusy=false;
 function syncPresenceUI() {
@@ -170,7 +181,7 @@ const diagnosticsStatusEl = document.getElementById('diagnostics-status') as HTM
 
 function renderDiagnostics(): void {
   const entries = readDiagnostics();
-  if (diagnosticsCountEl) diagnosticsCountEl.textContent = `${entries.length} / 60`;
+  if (diagnosticsCountEl) diagnosticsCountEl.textContent = `${entries.length} / ${DIAGNOSTIC_MAX_ENTRIES}`;
   if (diagnosticsListEl && !diagnosticsListEl.classList.contains('hidden')) {
     diagnosticsListEl.textContent = entries.length ? [...entries].reverse().map(entry => {
       const details = entry.details === undefined ? '' : `\n  ${JSON.stringify(entry.details)}`;
@@ -182,6 +193,7 @@ function renderDiagnostics(): void {
 function bindDiagnosticsControls(): void {
   const view = document.getElementById('diagnostics-view');
   const copy = document.getElementById('diagnostics-copy');
+  const save = document.getElementById('diagnostics-save');
   const clear = document.getElementById('diagnostics-clear');
   view?.addEventListener('click', event => {
     event.preventDefault(); event.stopPropagation();
@@ -196,12 +208,12 @@ function bindDiagnosticsControls(): void {
     try {
       let native: Record<string, unknown> = {};
       if (inTauri) {
-        try { native = await invoke<Record<string, unknown>>('get_diagnostics_snapshot'); }
+        try { native = await invoke<Record<string, unknown>>('get_diagnostics_snapshot', { includeFileDiagnostics: true }); }
         catch (error) { logDiagnostic('diagnostics-report', 'Native snapshot unavailable', String(error), 'warning'); }
       }
-      const nativeDiagnostics = native.nativeDiagnostics;
-      if (Array.isArray(nativeDiagnostics)) {
-        for (const entry of nativeDiagnostics) {
+      for (const key of ['nativeDiagnostics', 'nativeFileDiagnostics']) {
+        const nativeDiagnostics = native[key];
+        if (Array.isArray(nativeDiagnostics)) for (const entry of nativeDiagnostics) {
           if (entry && typeof entry === 'object') logNativeDiagnostic(entry as Parameters<typeof logNativeDiagnostic>[0]);
         }
       }
@@ -217,6 +229,34 @@ function bindDiagnosticsControls(): void {
     } catch (error) {
       logDiagnostic('diagnostics-report', 'Could not copy report', String(error));
       if (diagnosticsStatusEl) diagnosticsStatusEl.textContent = '复制失败，请展开日志后手动复制';
+    } finally { button.disabled = false; renderDiagnostics(); }
+  });
+  save?.addEventListener('click', async event => {
+    event.preventDefault(); event.stopPropagation();
+    const button = save as HTMLButtonElement;
+    button.disabled = true;
+    try {
+      let native: Record<string, unknown> = {};
+      if (inTauri) native = await invoke<Record<string, unknown>>('get_diagnostics_snapshot', { includeFileDiagnostics: true });
+      for (const key of ['nativeDiagnostics', 'nativeFileDiagnostics']) {
+        const entries = native[key];
+        if (Array.isArray(entries)) for (const entry of entries) {
+          if (entry && typeof entry === 'object') logNativeDiagnostic(entry as Parameters<typeof logNativeDiagnostic>[0]);
+        }
+      }
+      const report = createDiagnosticReport({ ...native, character: settings.catBreed, scale: settings.scale, activeTab });
+      if (inTauri) {
+        const path = await invoke<string>('save_diagnostics_report', { report });
+        if (diagnosticsStatusEl) diagnosticsStatusEl.textContent = `报告已保存：${path}`;
+      } else {
+        const url = URL.createObjectURL(new Blob([report], { type: 'application/json' }));
+        const link = document.createElement('a'); link.href = url; link.download = 'kuroning-diagnostics.json';
+        link.click(); URL.revokeObjectURL(url);
+        if (diagnosticsStatusEl) diagnosticsStatusEl.textContent = '诊断报告已下载';
+      }
+    } catch (error) {
+      logDiagnostic('diagnostics-report', 'Could not save report file', String(error));
+      if (diagnosticsStatusEl) diagnosticsStatusEl.textContent = '保存失败；可以尝试复制报告';
     } finally { button.disabled = false; renderDiagnostics(); }
   });
   clear?.addEventListener('click', event => {

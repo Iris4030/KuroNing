@@ -23,6 +23,8 @@ class CatAudio {
   private currentPurrTone: 'normal' | 'chin' | 'knead' = 'normal';
   private deviceWatcherAttached = false;
   private rebuildTimer: number | null = null;
+  private idleSuspendTimer: number | null = null;
+  private activeSources = new Set<AudioScheduledSourceNode>();
   private typingBuffers: Map<TypingSoundSlot, AudioBuffer> | null = null;
   private typingDecodePromise: Promise<void> | null = null;
   private typingDecodeFailedCtx: AudioContext | null = null;
@@ -52,6 +54,7 @@ class CatAudio {
       this.typingBuffers = null;
       this.typingDecodePromise = null;
       this.typingDecodeFailedCtx = null;
+      this.scheduleIdleSuspend();
     }
   }
 
@@ -84,6 +87,7 @@ class CatAudio {
   }
 
   private safeResume(ctx: AudioContext): void {
+    this.clearIdleSuspendTimer();
     if (ctx.state !== 'suspended') return;
     try {
       const res = ctx.resume();
@@ -93,6 +97,37 @@ class CatAudio {
     } catch {
       // Autoplay policy or unavailable audio hardware on macOS WKWebView / Linux WebKitGTK
     }
+  }
+
+  private clearIdleSuspendTimer(): void {
+    if (this.idleSuspendTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.idleSuspendTimer);
+    }
+    this.idleSuspendTimer = null;
+  }
+
+  private trackSource(source: AudioScheduledSourceNode, ctx: AudioContext): void {
+    this.activeSources.add(source);
+    source.addEventListener('ended', () => {
+      this.activeSources.delete(source);
+      this.scheduleIdleSuspend(ctx);
+    }, { once: true });
+  }
+
+  /** Release the WebAudio output route shortly after the final sound ends. */
+  private scheduleIdleSuspend(ctx: AudioContext | null = this.ctx): void {
+    if (!ctx || typeof window === 'undefined' || this.ctx !== ctx) return;
+    this.clearIdleSuspendTimer();
+    if (this.activeSources.size > 0 || this.purrSource || this.currentIntensity > 0.01) return;
+    this.idleSuspendTimer = window.setTimeout(() => {
+      this.idleSuspendTimer = null;
+      if (this.ctx !== ctx || this.activeSources.size > 0 || this.purrSource || this.currentIntensity > 0.01) return;
+      if (ctx.state === 'running') {
+        void ctx.suspend().catch(() => {
+          // Some WebViews do not allow suspension after the audio device was removed.
+        });
+      }
+    }, 1400);
   }
 
   private clearPurrStopTimer(): void {
@@ -107,6 +142,7 @@ class CatAudio {
     const src = this.purrSource;
     this.purrSource = null;
     if (!src) return;
+    this.activeSources.delete(src);
     try {
       src.stop();
     } catch {
@@ -121,7 +157,9 @@ class CatAudio {
 
   private teardownGraph(): void {
     const ctx = this.ctx;
+    this.clearIdleSuspendTimer();
     this.stopPurrSource();
+    this.activeSources.clear();
     if (this.purrFilter) {
       try {
         this.purrFilter.disconnect();
@@ -168,6 +206,7 @@ class CatAudio {
     this.teardownGraph();
     if (keepIntensity > 0.01 && this.ensurePurrGraph() && this.ctx && this.masterGain) {
       try {
+        this.safeResume(this.ctx);
         this.startPurrLoopIfNeeded(this.ctx, true);
         this.applyPurrParams(this.ctx, keepIntensity, tone, 0.05);
       } catch {
@@ -212,7 +251,6 @@ class CatAudio {
       this.teardownGraph();
       return null;
     }
-    this.safeResume(ctx);
     return ctx;
   }
 
@@ -344,6 +382,7 @@ class CatAudio {
         if (this.purrDecodePromise === task) {
           this.purrDecodePromise = null;
         }
+        this.scheduleIdleSuspend(targetCtx);
       });
     this.purrDecodePromise = task;
   }
@@ -364,6 +403,7 @@ class CatAudio {
     const offset =
       randomOffset && buf.duration > 0.25 ? Math.random() * (buf.duration - 0.15) : 0;
     src.start(0, offset);
+    this.trackSource(src, ctx);
     this.purrSource = src;
   }
 
@@ -436,6 +476,7 @@ class CatAudio {
     const ctx = this.ensureAudioContext();
     if (!ctx) return null;
     if (!Number.isFinite(ctx.currentTime)) return null;
+    this.safeResume(ctx);
     return ctx;
   }
 
@@ -502,6 +543,7 @@ class CatAudio {
         if (this.typingDecodePromise === decodeTask) {
           this.typingDecodePromise = null;
         }
+        this.scheduleIdleSuspend(targetCtx);
       });
 
     this.typingDecodePromise = decodeTask;
@@ -559,9 +601,11 @@ class CatAudio {
         }
       };
 
+      this.trackSource(src, ctx);
       src.start();
     } catch {
       // Never throw on macOS WKWebView / Linux WebKitGTK / missing audio hardware
+      this.scheduleIdleSuspend();
     }
   }
 
@@ -661,12 +705,17 @@ class CatAudio {
             this.purrStopTimer = null;
             if (this.currentIntensity <= 0.01) {
               this.stopPurrSource();
+              this.scheduleIdleSuspend(this.ctx);
             }
           }, 950);
         }
       }
     } catch {
       // Ignore AudioParam errors on suspended/closed WebView audio backends
+      if (!this.purrSource) {
+        this.currentIntensity = 0;
+        this.scheduleIdleSuspend();
+      }
     }
   }
 
@@ -694,6 +743,7 @@ class CatAudio {
       g.connect(ctx.destination);
       osc.start(t0);
       osc.stop(t0 + 0.14);
+      this.trackSource(osc, ctx);
       osc.onended = () => {
         try {
           osc.disconnect();
@@ -727,6 +777,7 @@ class CatAudio {
       ng.connect(ctx.destination);
       src.start(sneezeT);
       src.stop(sneezeT + 0.14);
+      this.trackSource(src, ctx);
       src.onended = () => {
         try {
           src.disconnect();
@@ -738,6 +789,7 @@ class CatAudio {
       };
     } catch {
       // Never throw on blocked autoplay or missing audio hardware
+      this.scheduleIdleSuspend();
     }
   }
 
@@ -762,6 +814,7 @@ class CatAudio {
       g.connect(ctx.destination);
       osc.start(t0);
       osc.stop(t0 + 0.12);
+      this.trackSource(osc, ctx);
       osc.onended = () => {
         try {
           osc.disconnect();
@@ -772,6 +825,7 @@ class CatAudio {
       };
     } catch {
       // Never throw on blocked autoplay or missing audio hardware
+      this.scheduleIdleSuspend();
     }
   }
 
@@ -796,6 +850,7 @@ class CatAudio {
       g.connect(ctx.destination);
       osc.start(t0);
       osc.stop(t0 + 0.125);
+      this.trackSource(osc, ctx);
       osc.onended = () => {
         try {
           osc.disconnect();
@@ -806,6 +861,7 @@ class CatAudio {
       };
     } catch {
       // Never throw on blocked autoplay or missing audio hardware
+      this.scheduleIdleSuspend();
     }
   }
 }

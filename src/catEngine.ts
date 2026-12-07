@@ -1707,8 +1707,10 @@ export class KuroCatEngine {
       }
     }
 
-    const maxDt = preTier === 'sleep' ? 0.55 : 0.05;
-    const dt = Math.min(maxDt, Math.max(0.001, (now - this.lastTime) / 1000));
+    // Keep every simulation step bounded. The sleep pacing tier can leave long gaps
+    // between frames, but feeding those gaps directly into spring integrators makes
+    // the torso spring numerically unstable after wake/low-FPS intervals.
+    const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
     this.lastTime = now;
     this.lastRenderMs = now;
     this.lastRenderPerfMs = workStart;

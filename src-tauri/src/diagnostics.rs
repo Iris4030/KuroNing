@@ -1,16 +1,24 @@
 use serde::Serialize;
 use std::collections::{HashMap, VecDeque};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::sync::OnceLock;
 use std::time::Instant;
 use std::time::{SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 static APP_HANDLE: OnceLock<AppHandle> = OnceLock::new();
 static LAST_EMIT_AT: OnceLock<Mutex<HashMap<String, Instant>>> = OnceLock::new();
 static RECENT: OnceLock<Mutex<VecDeque<DiagnosticEvent>>> = OnceLock::new();
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+static FILE_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+static PANIC_HOOK_INSTALLED: AtomicBool = AtomicBool::new(false);
+const RECENT_CAPACITY: usize = 400;
+const NATIVE_LOG_MAX_BYTES: u64 = 2 * 1024 * 1024;
+const NATIVE_FILE_EVENT_LIMIT: usize = 250;
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -25,6 +33,22 @@ pub struct DiagnosticEvent {
 
 pub fn install(app: AppHandle) {
     let _ = APP_HANDLE.set(app);
+    if !PANIC_HOOK_INSTALLED.swap(true, Ordering::AcqRel) {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            let payload = info.payload().downcast_ref::<&str>().copied()
+                .or_else(|| info.payload().downcast_ref::<String>().map(String::as_str))
+                .unwrap_or("Rust panic with non-string payload");
+            let location = info.location().map(|location| serde_json::json!({
+                "file": location.file(), "line": location.line(), "column": location.column(),
+            }));
+            let backtrace = std::backtrace::Backtrace::force_capture().to_string();
+            emit("rust-panic", payload.to_string(), Some(serde_json::json!({
+                "location": location, "backtrace": backtrace,
+            })));
+            previous(info);
+        }));
+    }
 }
 
 pub fn emit(source: impl Into<String>, message: impl Into<String>, details: Option<serde_json::Value>) {
@@ -36,10 +60,13 @@ pub fn emit(source: impl Into<String>, message: impl Into<String>, details: Opti
     };
     let recent = RECENT.get_or_init(|| Mutex::new(VecDeque::new()));
     if let Ok(mut events) = recent.lock() {
-        if events.len() == 60 { events.pop_front(); }
+        if events.len() >= RECENT_CAPACITY { events.pop_front(); }
         events.push_back(event.clone());
     }
-    if let Some(app) = APP_HANDLE.get() { let _ = app.emit("diag-log", event); }
+    if let Some(app) = APP_HANDLE.get() {
+        persist_event(app, &event);
+        let _ = app.emit("diag-log", event);
+    }
 }
 
 pub fn take_pending() -> Vec<DiagnosticEvent> {
@@ -56,4 +83,50 @@ pub fn emit_throttled(source: impl Into<String>, message: impl Into<String>, det
         last.insert(source.clone(), now);
     }
     emit(source, message, details);
+}
+
+fn log_directory(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_log_dir().ok()
+}
+
+pub fn log_file_path(app: &AppHandle) -> Option<PathBuf> {
+    log_directory(app).map(|directory| directory.join("kuroning-diagnostics.jsonl"))
+}
+
+fn persist_event(app: &AppHandle, event: &DiagnosticEvent) {
+    let Some(path) = log_file_path(app) else { return; };
+    let Some(parent) = path.parent() else { return; };
+    let guard = FILE_LOCK.get_or_init(|| Mutex::new(()));
+    let Ok(_guard) = guard.lock() else { return; };
+    if fs::create_dir_all(parent).is_err() { return; }
+    if fs::metadata(&path).map(|metadata| metadata.len() >= NATIVE_LOG_MAX_BYTES).unwrap_or(false) {
+        let backup = parent.join("kuroning-diagnostics.jsonl.1");
+        let _ = fs::remove_file(&backup);
+        let _ = fs::rename(&path, backup);
+    }
+    let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path) else { return; };
+    if serde_json::to_writer(&mut file, event).is_ok() {
+        let _ = file.write_all(b"\n");
+        let _ = file.flush();
+        if event.source == "rust-panic" { let _ = file.sync_data(); }
+    }
+}
+
+pub fn recent_file_events(app: &AppHandle) -> Vec<serde_json::Value> {
+    let Some(current) = log_file_path(app) else { return Vec::new(); };
+    let parent = current.parent().unwrap_or_else(|| std::path::Path::new("."));
+    let backup = parent.join("kuroning-diagnostics.jsonl.1");
+    let guard = FILE_LOCK.get_or_init(|| Mutex::new(()));
+    let Ok(_guard) = guard.lock() else { return Vec::new(); };
+    let mut recent = VecDeque::new();
+    for path in [backup, current] {
+        let Ok(contents) = fs::read_to_string(path) else { continue; };
+        for line in contents.lines() {
+            if let Ok(value) = serde_json::from_str::<serde_json::Value>(line) {
+                if recent.len() >= NATIVE_FILE_EVENT_LIMIT { recent.pop_front(); }
+                recent.push_back(value);
+            }
+        }
+    }
+    recent.into_iter().collect()
 }

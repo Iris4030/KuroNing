@@ -10,7 +10,7 @@ import { DesktopBoyTools } from './desktopBoyTools';
 import { boyReactionSound } from './boyReactionSound';
 import { usesHeadphoneOutput, type AudioOutputInfo } from './headphoneOutput';
 import './style.css';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke as tauriInvoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
@@ -41,6 +41,17 @@ import {
 } from './i18n';
 
 initDiagnosticsLogger({ listenForTauri: true });
+
+function invoke<T = unknown>(command: string, args?: Parameters<typeof tauriInvoke>[1],
+  options?: Parameters<typeof tauriInvoke>[2]): Promise<T> {
+  return tauriInvoke<T>(command, args, options).catch(error => {
+    const detail = error instanceof Error ? { name: error.name, message: error.message, stack: error.stack } : String(error);
+    logDiagnosticThrottled(`tauri-invoke:${command}:${String(error).slice(0, 120)}`, 'tauri-invoke',
+      `原生调用失败：${command}`, { command, argumentNames: args && typeof args === 'object' ? Object.keys(args).slice(0, 40) : [], error: detail },
+      1500, 'error');
+    throw error;
+  });
+}
 
 type DesktopRenderMode = '2d' | '3d';
 type HeadphoneMode = 'auto' | 'on' | 'off';
@@ -213,41 +224,89 @@ engine.onDeepSleep = () => {
 
 if ('__TAURI_INTERNALS__' in window) {
   window.setInterval(() => {
-    const activeCanvas = active3d ? canvas3d : canvas;
-    const rect = activeCanvas.getBoundingClientRect();
-    if (!document.hidden && !activeCanvas.classList.contains('hidden')) {
-      if (activeCanvas.width <= 0 || activeCanvas.height <= 0 || rect.width <= 0 || rect.height <= 0) {
-        logDiagnosticThrottled('canvas-zero-size', 'render-health', '主画布尺寸为 0', {
-          canvas: activeCanvas.id, bitmap: { width: activeCanvas.width, height: activeCanvas.height },
-          client: { width: rect.width, height: rect.height },
-        }, 15_000);
-      }
-      if (!Number.isFinite(settings.scale)) {
-        logDiagnosticThrottled('canvas-invalid-scale', 'render-health', '角色缩放值不是有限数字', { scale: settings.scale }, 15_000);
-      }
-    }
-    const state = engine.getStateSummary();
-    const context = {
-      character: settings.catBreed, scale: settings.scale, peekEdge: state.peekEdge,
-      canvas: { id: activeCanvas.id, width: activeCanvas.width, height: activeCanvas.height,
-        clientWidth: rect.width, clientHeight: rect.height },
-    };
-    updateDiagnosticContext(context);
-    void invoke<Record<string, unknown>>('get_diagnostics_snapshot').then(native => {
-      const snapshot = { ...context, ...native };
-      updateDiagnosticContext(snapshot);
-      const nativeDiagnostics = native.nativeDiagnostics;
-      if (Array.isArray(nativeDiagnostics)) {
-        for (const entry of nativeDiagnostics) {
-          if (entry && typeof entry === 'object') logNativeDiagnostic(entry as Parameters<typeof logNativeDiagnostic>[0]);
+    try {
+      const activeCanvas = active3d ? canvas3d : canvas;
+      const rect = activeCanvas.getBoundingClientRect();
+      const rectSnapshot = (selector: string) => {
+        const element = document.querySelector<HTMLElement>(selector);
+        if (!element) return null;
+        const bounds = element.getBoundingClientRect();
+        return { visible: !element.hidden && getComputedStyle(element).display !== 'none',
+          left: bounds.left, top: bounds.top, right: bounds.right, bottom: bounds.bottom,
+          width: bounds.width, height: bounds.height };
+      };
+      if (!document.hidden && !activeCanvas.classList.contains('hidden')) {
+        if (activeCanvas.width <= 0 || activeCanvas.height <= 0 || rect.width <= 0 || rect.height <= 0) {
+          logDiagnosticThrottled('canvas-zero-size', 'render-health', '主画布尺寸为 0', {
+            canvas: activeCanvas.id, bitmap: { width: activeCanvas.width, height: activeCanvas.height },
+            client: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+          }, 15_000);
+        }
+        if (!Number.isFinite(settings.scale) || settings.scale <= 0) {
+          logDiagnosticThrottled('canvas-invalid-scale', 'render-health', '角色缩放值不是有限正数', { scale: settings.scale }, 15_000);
         }
       }
-      const windowSnapshot = native.window as { overflowsWorkArea?: boolean } | undefined;
-      if (windowSnapshot?.overflowsWorkArea === true) {
-        logDiagnosticThrottled('window-workarea-overflow', 'layout', '窗口拖拽或缩放后超出显示器工作区', snapshot, 15_000);
-      }
-    }).catch(() => { /* The web preview has no native diagnostics command. */ });
+      const state = engine.getStateSummary();
+      const render = engine.getRenderStatus();
+      const context = {
+        character: settings.catBreed,
+        settings: { scale: settings.scale, keyboardLayout: settings.keyboardLayout,
+          keyboardOrientation: settings.keyboardOrientation, renderMode: active3d ? '3d' : '2d',
+          headphoneMode: settings.headphoneMode, privacyPasswordGuard: settings.privacyPasswordGuard,
+          showKeyBubbles: settings.showKeyBubbles, soundEnabled: settings.soundEnabled,
+          typingSoundEnabled: settings.typingSoundEnabled },
+        engine: { ...state, ...render, keyboardLayout: engine.keyboardLayout,
+          keyboardOrientation: engine.keyboardOrientation, privacyMode: engine.privacyMode,
+          isBoy: isBoySkin(settings.catBreed) },
+        audio: { outputHeadphonesDetected: audioOutputHeadphones, readingOutputInfo: audioOutputReading,
+          headphoneMode: settings.headphoneMode, output: lastAudioOutputInfo },
+        display: { hidden: document.hidden, focused: document.hasFocus(), dpr: devicePixelRatio,
+          viewport: { width: innerWidth, height: innerHeight }, screen: { width: screen.width,
+            height: screen.height, availWidth: screen.availWidth, availHeight: screen.availHeight } },
+        canvas: { id: activeCanvas.id, bitmapWidth: activeCanvas.width, bitmapHeight: activeCanvas.height,
+          left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom,
+          clientWidth: rect.width, clientHeight: rect.height },
+        widgets: { stage: rectSnapshot('#desktop-boy-tools'), clock: rectSnapshot('#clock-widget'),
+          waterCup: rectSnapshot('#water-widget'), sunflower: rectSnapshot('#sunflower-widget'),
+          dailyCount: rectSnapshot('#daily-typing-count') },
+      };
+      updateDiagnosticContext(context);
+      void invoke<Record<string, unknown>>('get_diagnostics_snapshot').then(native => {
+        const snapshot = { ...context, ...native };
+        updateDiagnosticContext(snapshot);
+        for (const key of ['nativeDiagnostics', 'nativeFileDiagnostics']) {
+          const entries = native[key];
+          if (Array.isArray(entries)) for (const entry of entries) {
+            if (entry && typeof entry === 'object') logNativeDiagnostic(entry as Parameters<typeof logNativeDiagnostic>[0]);
+          }
+        }
+        const windowSnapshot = native.window as { overflowsWorkArea?: boolean } | undefined;
+        if (windowSnapshot?.overflowsWorkArea === true) {
+          logDiagnosticThrottled('window-workarea-overflow', 'layout', '窗口拖拽或缩放后超出显示器工作区', snapshot, 15_000);
+        }
+      }).catch(() => { /* The invoke wrapper records native command failures. */ });
+    } catch (error) {
+      logDiagnosticThrottled('diagnostic-snapshot-failure', 'diagnostics', '采集运行状态快照失败',
+        error instanceof Error ? { name: error.name, message: error.message, stack: error.stack } : String(error), 5000, 'warning');
+    }
   }, 5000);
+}
+
+function captureNativeDiagnosticsSnapshot(reason: string): void {
+  if (!('__TAURI_INTERNALS__' in window)) return;
+  void invoke<Record<string, unknown>>('get_diagnostics_snapshot').then(snapshot => {
+    for (const key of ['nativeDiagnostics', 'nativeFileDiagnostics']) {
+      const entries = snapshot[key];
+      if (Array.isArray(entries)) for (const entry of entries) {
+        if (entry && typeof entry === 'object') logNativeDiagnostic(entry as Parameters<typeof logNativeDiagnostic>[0]);
+      }
+    }
+    updateDiagnosticContext({ ...snapshot, snapshotReason: reason, capturedAt: new Date().toISOString() });
+    logDiagnostic('state-snapshot', `Native state snapshot: ${reason}`, {
+      reason, character: snapshot.character, scale: snapshot.scale, peekEdge: snapshot.peekEdge,
+      dock: snapshot.dock, window: snapshot.window, nativeLogPath: snapshot.nativeLogPath,
+    }, 'info');
+  }).catch(() => { /* The invoke wrapper has already recorded the failure. */ });
 }
 
 // Lazy-loaded Three.js 3D engine (NEVER imported when user stays in 2D mode -> +0 MB overhead!)
@@ -266,6 +325,7 @@ let audioOutputHeadphones = false;
 let audioOutputTimer: ReturnType<typeof setInterval> | null = null;
 let audioOutputGeneration = 0;
 let audioOutputReading = false;
+let lastAudioOutputInfo: AudioOutputInfo | null = null;
 
 window.addEventListener('resize', () => engine3d?.resize());
 
@@ -382,6 +442,13 @@ function syncBoyAudioOutput(): void {
     try {
       const output = await invoke<AudioOutputInfo>('get_audio_output');
       if (generation !== audioOutputGeneration) return;
+      if (JSON.stringify(lastAudioOutputInfo) !== JSON.stringify(output)) {
+        logDiagnostic('audio-output', '系统默认音频输出信息发生变化', {
+          previous: lastAudioOutputInfo, current: output,
+          headphoneDetected: usesHeadphoneOutput(output), character: settings.catBreed,
+        }, 'info');
+      }
+      lastAudioOutputInfo = output;
       audioOutputHeadphones = usesHeadphoneOutput(output) === true;
     } catch { if (generation === audioOutputGeneration) audioOutputHeadphones = false; }
     finally { audioOutputReading = false; }
@@ -910,12 +977,23 @@ async function applySettingsPatch(patch: Partial<AppSettings>): Promise<void> {
     webgl3dUnavailable = false;
   }
   const seq = ++settingsPatchSeq;
+  const diagnosticValues: Record<string, unknown> = {};
+  const recordedKeys = new Set(['x', 'y', 'scale', 'opacity', 'alwaysOnTop', 'clickThroughLocked', 'showKeyBubbles',
+    'soundEnabled', 'typingSoundEnabled', 'trackpadEnabled', 'autostart', 'catBreed', 'keyboardLayout',
+    'keyboardOrientation', 'renderMode', 'headphoneMode', 'fpsCap', 'language']);
+  for (const [key, value] of Object.entries(patch)) {
+    if (recordedKeys.has(key) && (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' || value === null)) {
+      diagnosticValues[key] = value;
+    } else if (recordedKeys.has(key) && Array.isArray(value)) diagnosticValues[key] = { count: value.length };
+  }
+  logDiagnostic('settings-change', '设置更新已请求', { sequence: seq, fields: Object.keys(patch), values: diagnosticValues }, 'info');
   settings = { ...settings, ...patch };
   syncMenuUI();
   const updated = await invoke<AppSettings>('update_settings', { patch: settings });
   if (seq !== settingsPatchSeq) return;
   settings = updated;
   syncMenuUI();
+  captureNativeDiagnosticsSnapshot(`settings-updated:${Object.keys(patch).join(',')}`);
 }
 
 async function createDesktopShortcut(): Promise<void> {
@@ -1233,6 +1311,7 @@ async function bootstrap(): Promise<void> {
   if (scaleSliderEl) {
     scaleSliderEl.addEventListener('pointerdown', () => {
       sliderDragging = true;
+      captureNativeDiagnosticsSnapshot('scale-change-start');
     });
     scaleSliderEl.addEventListener('input', () => {
       sliderDragging = true;
@@ -1248,6 +1327,7 @@ async function bootstrap(): Promise<void> {
     scaleSliderEl.addEventListener('change', commitSliderScale);
     scaleSliderEl.addEventListener('pointerup', () => {
       sliderDragging = false;
+      captureNativeDiagnosticsSnapshot('scale-change-end');
     });
   }
 
@@ -1487,8 +1567,14 @@ async function bootstrap(): Promise<void> {
   await listen<string>('kuro-peek-edge', (ev) => {
     const raw = ev.payload;
     const edge: PeekEdge = raw === 'left' || raw === 'right' ? raw : 'none';
+    const previous = engine.getPeekEdge();
+    if (previous !== edge) logDiagnostic('peek-state', '角色探头边缘发生变化', {
+      previous, next: edge, scale: settings.scale, character: settings.catBreed,
+      windowFocused: document.hasFocus(), visibility: document.visibilityState,
+    }, 'info');
     engine.setPeekEdge(edge);
     engine3d?.setPeekEdge(edge);
+    if (previous !== edge) captureNativeDiagnosticsSnapshot(`peek-edge:${previous}->${edge}`);
   });
 
   await listen<string>('kuro-peek-preview', (ev) => {
@@ -1615,6 +1701,11 @@ async function bootstrap(): Promise<void> {
 
   const runPetWindowDrag = async () => {
     if (dragInFlight) return;
+    const dragStartedAt = performance.now();
+    const dragStartEdge = engine.getPeekEdge();
+    logDiagnostic('window-drag', '桌宠窗口拖动开始', { peekEdge: dragStartEdge, scale: settings.scale,
+      character: settings.catBreed, renderMode: active3d ? '3d' : '2d', native: usesNativeDrag }, 'info');
+    captureNativeDiagnosticsSnapshot('window-drag-start');
     dragInFlight = true;
     lastDragGlobalX = null;
     canvas.classList.add('pet-dragging');
@@ -1679,9 +1770,17 @@ async function bootstrap(): Promise<void> {
           const edge: PeekEdge = raw === 'left' || raw === 'right' ? raw : 'none';
           engine.setPeekEdge(edge);
           engine3d?.setPeekEdge(edge);
+          logDiagnostic('window-drag', '桌宠窗口拖动结束', { durationMs: Math.round(performance.now() - dragStartedAt),
+            startPeekEdge: dragStartEdge, endPeekEdge: edge, scale: settings.scale,
+            usedFallbackDrag, native: usesNativeDrag }, 'info');
+          captureNativeDiagnosticsSnapshot('window-drag-end');
           return invoke('save_window_pos');
         })
         .catch(() => {
+          logDiagnostic('window-drag', '拖动结束后的探头同步或位置保存失败', {
+            durationMs: Math.round(performance.now() - dragStartedAt), startPeekEdge: dragStartEdge,
+            scale: settings.scale, usedFallbackDrag, native: usesNativeDrag,
+          }, 'warning');
           void invoke('save_window_pos').catch(() => {});
         });
     }

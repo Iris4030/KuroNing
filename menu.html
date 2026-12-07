@@ -433,12 +433,14 @@
             </button>
           </section>
           <section class="menu-card diagnostics-card" id="diagnostics-card">
-            <div class="card-head"><span class="card-title">应用内诊断</span><span class="diagnostics-count" id="diagnostics-count">0 / 60</span></div>
+            <div class="card-head"><span class="card-title">应用内诊断</span><span class="diagnostics-count" id="diagnostics-count">0 / 400</span></div>
             <div class="diagnostics-actions">
               <button class="sub-action-btn" id="diagnostics-view" type="button">查看日志</button>
               <button class="sub-action-btn" id="diagnostics-copy" type="button">一键复制报告</button>
+              <button class="sub-action-btn" id="diagnostics-save" type="button">保存报告文件</button>
               <button class="sub-action-btn" id="diagnostics-clear" type="button">清空</button>
             </div>
+            <p class="diagnostics-status">记录前端与原生异常、窗口/画布/挂件状态及操作切换；不会主动采集键盘内容、截图或音频。</p>
             <p class="diagnostics-status" id="diagnostics-status" role="status" aria-live="polite"></p>
             <pre class="diagnostics-log-list hidden" id="diagnostics-log-list" aria-label="应用诊断日志"></pre>
           </section>

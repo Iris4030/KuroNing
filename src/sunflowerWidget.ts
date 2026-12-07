@@ -1,5 +1,6 @@
 import type { BoyClockAnchor } from './boyClockLayout';
 import { SUNFLOWER_PHASES, sunflowerAt, nextSunflowerUpdate, positionSunflower, type SunflowerPhaseId } from './sunflowerClock';
+import { logDiagnostic, logDiagnosticThrottled } from './diagnosticsLogger';
 import './sunflowerWidget.css';
 
 /** A passive clock decoration. It creates no audio, hit region or render loop. */
@@ -45,9 +46,14 @@ export class SunflowerWidget {
     const date = new Date();
     const phase = SUNFLOWER_PHASES.find(item => item.id === this.override) ?? sunflowerAt(date);
     if (this.element.dataset.phase !== phase.id) {
+      const previous = this.element.dataset.phase ?? null;
       this.phase = phase;this.image.src = phase.src;
       this.element.dataset.phase = phase.id;
       this.layoutSignature = '';
+      logDiagnostic('sunflower-state', '向日葵时段图片发生变化', {
+        previous, next: phase.id, label: phase.label, previewOverride: this.override,
+        localTime: date.toISOString(), active: this.active, sleeping: this.sleeping,
+      }, 'info');
     }
     this.element.setAttribute('aria-label', `向日葵 · ${phase.label}${this.override ? '（时段预览）' : '（系统时间）'}`);
     this.reposition();
@@ -68,6 +74,12 @@ export class SunflowerWidget {
     this.layoutSignature = signature;
     Object.assign(this.element.style, {left:`${box.x-clock.left}px`,top:`${box.y-clock.top}px`,width:`${box.width}px`,height:`${box.height}px`});
     Object.assign(this.image.style, {left:`${-left*factor}px`,top:`${-top*factor}px`,width:`${1080*factor}px`,height:`${1080*factor}px`});
+    logDiagnosticThrottled('sunflower-layout', 'sunflower-layout', '向日葵位置或尺寸更新', {
+      phase: this.phase.id, placement: box, clock: { left:clock.left, top:clock.top,
+        right:clock.right, bottom:clock.bottom, width:clock.width, height:clock.height },
+      anchor: { x:anchor.x, y:anchor.y, size:anchor.size, scale:anchor.scale, peek:anchor.peek },
+      viewport: { width:innerWidth, height:innerHeight, dpr:devicePixelRatio },
+    }, 5000, 'info');
   }
 
   private cancelTimer(): void { if (this.timeout !== null) clearTimeout(this.timeout);this.timeout = null; }

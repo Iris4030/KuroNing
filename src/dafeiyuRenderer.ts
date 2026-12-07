@@ -134,6 +134,8 @@ export class DaFeiYuRenderer {
   private bodyTiltVel = 0;
   private bodyTiltTarget = 0;
   private diagnosticTilt = 0;
+  private lastPhysicsScale: number | null = null;
+  private lastPhysicsPeek: string | null = null;
   private bodyDiveY = 0;
   private bodyBob = 0;
   // Source-sprite pixels: much smaller than the cat's gaze, for a calm human face.
@@ -166,7 +168,10 @@ export class DaFeiYuRenderer {
     if (this.skin === skin) return;
     this.releaseSprites();
     this.skin = skin;
-    if (this.fixedArtwork) this.bodyTilt = this.bodyTiltVel = this.bodyTiltTarget = 0;
+    this.bodyShiftX = this.bodyShiftVel = this.bodyShiftTarget = 0;
+    this.bodyTilt = this.bodyTiltVel = this.bodyTiltTarget = this.diagnosticTilt = 0;
+    this.lastPhysicsScale = null;
+    this.lastPhysicsPeek = null;
     this.moodTier = 0;this.typingHeat = 0;this.keyTimes.length = 0;
     this.blinkUntil = 0;
   }
@@ -534,10 +539,6 @@ export class DaFeiYuRenderer {
       this.bodyDiveY *= Math.exp(-9 * dt);
     }
 
-    const shiftAcc = (this.bodyShiftTarget - this.bodyShiftX) * 160 - this.bodyShiftVel * 18;
-    this.bodyShiftVel += shiftAcc * dt;
-    this.bodyShiftX += this.bodyShiftVel * dt;
-
     // Ning leans gently for keyboard/mouse input and settles upright for other
     // poses. Keep the target separate: scaling the stored key target each frame
     // would make a held key's lean fade away. Other characters retain their spring.
@@ -546,17 +547,66 @@ export class DaFeiYuRenderer {
     const tiltTarget = this.fixedArtwork
       ? ningInputTilt ? Math.max(-0.045, Math.min(0.045, this.bodyTiltTarget * 0.7)) : 0
       : this.bodyTiltTarget;
-    const tiltAcc = (tiltTarget - this.bodyTilt) * (this.fixedArtwork ? 120 : 180) -
-      this.bodyTiltVel * (this.fixedArtwork ? 22 : 17);
-    this.bodyTiltVel += tiltAcc * dt;
-    this.bodyTilt += this.bodyTiltVel * dt;
-    const angularVelocity = (this.bodyTilt - this.diagnosticTilt) / Math.max(0.001, dt);
+    const rawTarget = tiltTarget;
+    const safeTarget = Number.isFinite(rawTarget) ? Math.max(-0.35, Math.min(0.35, rawTarget)) : 0;
+    const peekState = layout.peekEdge ?? (isPeeking ? 'peek' : 'none');
+    const scaleState = typeof layout.renderScale === 'number' && Number.isFinite(layout.renderScale)
+      ? layout.renderScale : null;
+    if ((this.lastPhysicsScale !== null && scaleState !== null && Math.abs(scaleState - this.lastPhysicsScale) > 0.02) ||
+      (this.lastPhysicsPeek !== null && peekState !== this.lastPhysicsPeek)) {
+      // A changed coordinate basis must not inherit angular or shoulder momentum.
+      this.bodyTiltVel = 0;
+      this.bodyShiftVel = 0;
+    }
+    this.lastPhysicsScale = scaleState;
+    this.lastPhysicsPeek = peekState;
+
+    const previousAngle = this.bodyTilt;
+    let rawAngle = this.bodyTilt;
+    let rawAngularVelocity = this.bodyTiltVel;
+    if (!Number.isFinite(this.bodyTilt) || !Number.isFinite(this.bodyTiltVel) ||
+      !Number.isFinite(this.bodyShiftX) || !Number.isFinite(this.bodyShiftVel)) {
+      this.bodyTilt = 0;
+      this.bodyTiltVel = 0;
+      this.bodyShiftX = 0;
+      this.bodyShiftVel = 0;
+    }
+
+    // Substep the two explicit-Euler springs even when the render loop is slow.
+    // The hard bounds are a final guard against corrupt input or a bad state restore.
+    const physicsDt = Number.isFinite(dt) ? Math.max(0, Math.min(0.05, dt)) : 0;
+    const substeps = Math.max(1, Math.ceil(physicsDt / (1 / 120)));
+    const step = physicsDt / substeps;
+    const safeShiftTarget = Number.isFinite(this.bodyShiftTarget)
+      ? Math.max(-80, Math.min(80, this.bodyShiftTarget)) : 0;
+    for (let i = 0; i < substeps; i++) {
+      const shiftAcc = (safeShiftTarget - this.bodyShiftX) * 160 - this.bodyShiftVel * 18;
+      const nextShiftVel = this.bodyShiftVel + shiftAcc * step;
+      const tiltAcc = (safeTarget - this.bodyTilt) * (this.fixedArtwork ? 120 : 180) -
+        this.bodyTiltVel * (this.fixedArtwork ? 22 : 17);
+      const nextTiltVel = this.bodyTiltVel + tiltAcc * step;
+      rawAngle = this.bodyTilt + nextTiltVel * step;
+      rawAngularVelocity = nextTiltVel;
+      this.bodyShiftVel = Math.max(-400, Math.min(400, nextShiftVel));
+      this.bodyShiftX += this.bodyShiftVel * step;
+      if (this.bodyShiftX < -80 || this.bodyShiftX > 80) {
+        this.bodyShiftX = Math.max(-80, Math.min(80, this.bodyShiftX));
+        if (this.bodyShiftX * this.bodyShiftVel > 0) this.bodyShiftVel = 0;
+      }
+      this.bodyTiltVel = Math.max(-2.4, Math.min(2.4, nextTiltVel));
+      this.bodyTilt = Math.max(-0.35, Math.min(0.35, rawAngle));
+      if (this.bodyTilt !== rawAngle && this.bodyTilt * this.bodyTiltVel > 0) this.bodyTiltVel = 0;
+    }
+    const angularVelocity = (this.bodyTilt - this.diagnosticTilt) / Math.max(0.001, physicsDt);
     const angleJump = Math.abs(this.bodyTilt - this.diagnosticTilt);
-    if (!Number.isFinite(this.bodyTilt) || !Number.isFinite(angularVelocity) ||
-      Math.abs(this.bodyTilt) > 1.2 || angleJump > 0.12 || Math.abs(angularVelocity) > 3.5) {
-      logDiagnosticThrottled('boy-torso-rotation-anomaly', 'pose', '躯干旋转出现异常跳变', {
-        angle: this.bodyTilt, previousAngle: this.diagnosticTilt, dt,
-        scale: layout.renderScale, peekEdge: layout.peekEdge ?? (isPeeking ? 'peek' : 'none'), angularVelocity,
+    if (!Number.isFinite(previousAngle) || !Number.isFinite(rawTarget) || !Number.isFinite(rawAngle) ||
+      !Number.isFinite(rawAngularVelocity) || !Number.isFinite(angularVelocity) ||
+      Math.abs(rawAngle) > 0.35 || Math.abs(rawAngularVelocity) > 2.4 || angleJump > 0.12 ||
+      Math.abs(angularVelocity) > 3.5) {
+      logDiagnosticThrottled('boy-torso-rotation-anomaly', 'pose', '[DIAG_BODY_SPIN] 躯干异常已限幅并复位', {
+        dt, safeDt: physicsDt, trigger: 'body-spring', scale: layout.renderScale,
+        peekEdge: peekState, rawTargetAngle: rawTarget, rawAngle, previousAngle,
+        angle: this.bodyTilt, clampedAngularVelocity: this.bodyTiltVel, measuredAngularVelocity: angularVelocity,
       }, 1500);
     }
     this.diagnosticTilt = this.bodyTilt;
@@ -1050,8 +1100,12 @@ export class DaFeiYuRenderer {
     side: 'left' | 'right', squash: number,
     g: ReturnType<DaFeiYuRenderer['computeGeom']>,
   ): void {
+    if (![sx, sy, tx, ty, squash, g.drawW].every(Number.isFinite) ||
+      Math.max(Math.abs(sx), Math.abs(sy), Math.abs(tx), Math.abs(ty)) > 100000) return;
     const x = Math.floor(Math.min(sx, tx) - 44), y = Math.floor(Math.min(sy, ty) - 44);
     const w = Math.ceil(Math.abs(tx - sx) + 88), h = Math.ceil(Math.abs(ty - sy) + 100);
+    if (![x, y, w, h].every(Number.isFinite) || Math.max(Math.abs(x), Math.abs(y)) > 100000 ||
+      w <= 0 || h <= 0 || w > 2048 || h > 2048) return;
     const layer = this.sleeveLayer ?? (this.sleeveLayer = document.createElement('canvas'));
     // Cache a small high-resolution surface; copy only the sleeve's bounding box.
     if (layer.width < w * 2) layer.width = Math.ceil(w * 2 / 128) * 128;
@@ -1074,7 +1128,16 @@ export class DaFeiYuRenderer {
       paint.fillStyle = mask;paint.beginPath();paint.arc(sx, sy, outer, 0, Math.PI * 2);paint.fill();
       paint.restore();
     }
-    ctx.drawImage(layer, 0, 0, w * 2, h * 2, x, y, w, h);
+    if (layer.width < w * 2 || layer.height < h * 2) return;
+    try {
+      ctx.drawImage(layer, 0, 0, w * 2, h * 2, x, y, w, h);
+    } catch (error) {
+      logDiagnosticThrottled('boy-sleeve-cache-invalid', 'render-frame', '袖子缓存无效，改用即时绘制', {
+        error: error instanceof Error ? { name: error.name, message: error.message } : String(error),
+        sourceSize: { width: layer.width, height: layer.height }, crop: { width: w * 2, height: h * 2 },
+      }, 5000);
+      this.drawSleeveArm(ctx, sx, sy, tx, ty, side, squash, false, g.drawW / PINK_IMAGE.w);
+    }
   }
 
   /** Blend offset pieces of real cloth once. A large, non-mirrored cache avoids
@@ -1136,8 +1199,11 @@ export class DaFeiYuRenderer {
     withHand: boolean,
     textureScale = 1 / PINK_BOY.pixelsPerUnit,
   ): void {
+    if (![sx, sy, targetX, targetY, squash, textureScale, this.bodyTilt].every(Number.isFinite) ||
+      Math.max(Math.abs(sx), Math.abs(sy), Math.abs(targetX), Math.abs(targetY)) > 100000) return;
     const dx = targetX - sx, dy = targetY - sy;
     const length = Math.max(0.001, Math.hypot(dx, dy));
+    if (!Number.isFinite(length)) return;
     const ux = dx / length, uy = dy / length;
     const sign = side === 'left' ? -1 : 1;
     const wx = targetX - ux * 9, wy = targetY - uy * 9;
@@ -1152,6 +1218,7 @@ export class DaFeiYuRenderer {
     const root = this.isPinkGeometry ? PINK_BOY.sleeve.root : 16;
     const mid = this.isPinkGeometry ? PINK_BOY.sleeve.mid : 18, cuff = 12;
     ctx.save();
+    try {
     if (this.fixedArtwork) ctx.fillStyle =
       this.getNingSleevePattern(ctx, sx, sy, ux, uy, textureScale) ?? NING_SLEEVE.color;
     else {
@@ -1195,7 +1262,9 @@ export class DaFeiYuRenderer {
       wx - enx * (cuff - 1) - ux * 3, wy - eny * (cuff - 1) - uy * 3);
     ctx.stroke();
     if (withHand) this.drawRoundHand(ctx, targetX, targetY, squash);
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
   }
 
   private drawRoundHand(ctx: CanvasRenderingContext2D, x: number, y: number, squash = 0): void {
