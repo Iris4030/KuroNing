@@ -79,7 +79,11 @@ pub fn handle_shortcut(app:&AppHandle,id:u32,pressed:bool)->bool {
 
 pub fn start(app:AppHandle) {
     if !cfg!(target_os="macos") {return;}
-    if let Err(error)=apply_on_main(&app,false) {*app.state::<MacApplicationMode>().message.lock().unwrap()=error;}
+    // The startup path already sets `Accessory` through Tauri before creating the
+    // tray icon. Calling `NSApplication::sharedApplication` again from setup can
+    // abort during Launch Services registration on macOS, leaving an inert tray
+    // icon and a blank window. Keep startup in the already-selected accessory
+    // mode; `apply_on_main` remains for user initiated mode changes after setup.
     let state=app.state::<MacApplicationMode>();
     match app.global_shortcut().register(Shortcut::from_str(SHORTCUT).unwrap()) {
         Ok(())=>{state.registered.store(true,Ordering::Release);}
