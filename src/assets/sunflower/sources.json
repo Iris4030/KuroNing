@@ -1,0 +1,32 @@
+[
+  {
+    "file": "morning.png",
+    "original": "5点-10点.png",
+    "sha256": "6906e836ccbf9101a5bfa98abb3e70bd0e04d7050fdd13876fd7c7ecb6ee56c3"
+  },
+  {
+    "file": "daytime.png",
+    "original": "10点-12点.png",
+    "sha256": "747d8ccba6e87423641ab6a08ac962a2321a3ad6917a7987d63455535da17969"
+  },
+  {
+    "file": "noon.png",
+    "original": "13点-14点.png",
+    "sha256": "2bdac025410c9bf136262d9e75def2c9278d72046007f22f8a391e1ac175cb64"
+  },
+  {
+    "file": "afternoon.png",
+    "original": "14点到22点.png",
+    "sha256": "7d859b774b8f1a03eb4faa80227f755cb3a64b729a17ff4a3593f9cfcd66ce5c"
+  },
+  {
+    "file": "late-evening.png",
+    "original": "22点-24.png",
+    "sha256": "932588ed205d97d07edf8551f28a390af0f062d51cece662e920d6a8b0fbb5ea"
+  },
+  {
+    "file": "night.png",
+    "original": "24点-5点.png",
+    "sha256": "800a6263614ef97363bd626cfa9c959423dd1d853d5e1c040ca6b9d87b928518"
+  }
+]

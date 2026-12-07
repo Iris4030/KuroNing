@@ -1,9 +1,9 @@
-import voiceUrl from './assets/clean-boy-b/interaction-voice.m4a';
+import voiceUrl from './assets/ning/nose-click.m4a';
 
 export type BoyReactionSoundState = 'idle' | 'ready' | 'playing' | 'muted' | 'blocked' | 'error';
 type Reaction = 'angry' | 'cross-eye';
 
-/** One cached voice clip, shared by both reactions; never stack or loop it. */
+/** One nose-click voice clip; anger/hover gestures are silent. Never stack it. */
 export class BoyReactionSound {
   private audio: HTMLAudioElement | null = null;
   private enabled = true;
@@ -32,7 +32,7 @@ export class BoyReactionSound {
     if (this.audio) return this.audio;
     const audio = document.createElement('audio');
     audio.id = 'boy-reaction-audio';audio.hidden = true;audio.preload = 'auto';
-    audio.src = voiceUrl;audio.volume = 0.7;audio.loop = false;audio.dataset.playCount = '0';
+    audio.src = voiceUrl;audio.volume = 0.5;audio.loop = false;audio.dataset.playCount = '0';
     audio.addEventListener('canplay', () => {
       if (!this.playing && !this.priming) this.update(this.enabled ? 'ready' : 'muted');
     });
@@ -65,6 +65,7 @@ export class BoyReactionSound {
   }
 
   public play(reaction: Reaction): void {
+    if (reaction !== 'cross-eye') return;
     const now = performance.now();
     if (!this.enabled || this.playing || now - this.lastStarted < 1000) return;
     const audio = this.ensureAudio();if (!audio) return;

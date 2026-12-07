@@ -26,7 +26,7 @@
     <a href="https://kurocat.org/ja/"><strong>🌐 公式サイト＆3D体験</strong></a> &nbsp;·&nbsp;
     <a href="https://kurocat.org/ja/download/"><strong>📥 公式ダウンロード</strong></a> &nbsp;·&nbsp;
     <a href="https://kurocat.org/ja/vs/bongo-cat/"><strong>⚡ vs Bongo Cat</strong></a> &nbsp;·&nbsp;
-    <a href="https://kurocat.org/ja/obs/"><strong>🎥 OBS 透過配信</strong></a> &nbsp;·&nbsp;
+     &nbsp;·&nbsp;
     <a href="https://kurocat.org/ja/mcp/"><strong>🤖 AI / MCP</strong></a> &nbsp;·&nbsp;
     <a href="https://github.com/qianyiai/homebrew-tap"><strong>🍺 Homebrew</strong></a>
   </p>
@@ -135,7 +135,6 @@ brew install --cask qianyiai/tap/kurocat
 <br />
 
 - **ゲーム前面表示**：ボーダーレスウィンドウ／FSO 下でフォーカスを奪わず最前面表示（**クリック透過ロック** 推奨、`Alt` で一時移動）。管理者権限のゲームではトレイから **管理者として再起動** してください。
-- **OBS 透過ブラウザソース**：右クリック → **OBS 透過ソース URL をコピー**（`http://127.0.0.1:27421/obs`）でクロマキー不要の Alpha 透過表示に対応（**OBS のみ表示**＆パスワード目隠し同期）。
 - **カーネル級アンチチート搭載ゲーム**：起動前にトレイから **監視を一時停止して非表示** を選ぶとフックを完全解除します。
 
 </details>
@@ -173,7 +172,6 @@ brew install --cask qianyiai/tap/kurocat
 - **🎨 内蔵 7 スキン ＋ MCP で無限カスタム**：猫 6 種＋**🐳 クジラ娘（大肥魚）**。頭なでなで＆ 24.5Hz ゴロゴロ音対応。
 - **⌨️ 65% / 108 キー双視点 ＋ 独立マウス**：フルサイズ切替・しっぽキー選択・左右中クリック独立発光・3D キーバブル表示。
 - **🙈 OS レベルのパスワード保護**：Win / Mac のパスワード欄を自動検知し、キー内容を転送せず猫が目を閉じ（クジラ娘は両手で目隠し）キーを遮蔽。
-- **🎥 OBS 透過オーバーレイ＆自動更新**：クロマキー不要の透過配信、マルチディスプレイ固定、SHA-256 検証付きワンクリック更新。
 
 ---
 

@@ -3,6 +3,7 @@ export interface BoyClockAnchor {
   x: number; y: number; size: number; scale: number;
   peek: 'none' | 'left' | 'right';
   obstacles?: ReadonlyArray<Bounds>;
+  mouse?: Bounds;
 }
 
 /** All coordinates are client pixels, after the same viewport/peek transform
@@ -10,10 +11,10 @@ export interface BoyClockAnchor {
 export function positionBoyClock(viewport: Bounds, keyboard: Bounds, head: Bounds,
   scale: number, amount: number, edge: 'left' | 'right', companion?: Bounds): BoyClockAnchor {
   const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
-  const gap = clamp(scale * 7, 4, 8), pad = 5;
-  const room = viewport.right - pad - keyboard.right - gap;
-  let size = clamp(scale * 50, 26, 46);
-  if (room >= 22) size = Math.min(size, room);
+  const gap = scale * 7, pad = 5;
+  // The face follows the same client-pixel scale as the character, including
+  // side peeks. A fixed minimum here made the clock loom over small characters.
+  const size = 46 * scale;
   const fitX = (x: number) => clamp(x, viewport.left + pad, viewport.right - size - pad);
   const fitY = (y: number) => clamp(y, viewport.top + pad, viewport.bottom - size - pad);
   const normalX = fitX(keyboard.right + gap);
@@ -42,7 +43,7 @@ export function positionBoyClock(viewport: Bounds, keyboard: Bounds, head: Bound
     y = fitY(Math.max(head.bottom, companion.bottom) + gap);
   }
   // At the smallest desktop scales there may be less room beside the keyboard
-  // than a legible clock needs. Keep it above the keys instead of covering them.
+  // than the clock needs. Keep it above the keys instead of covering them.
   if (progress === 0 && x < keyboard.right && x + size > keyboard.left &&
     y < keyboard.bottom && y + size > keyboard.top) {
     y = fitY(Math.min(keyboard.top, head.top) - size - gap);

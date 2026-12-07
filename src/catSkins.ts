@@ -359,7 +359,7 @@ export function resolveCustomSkin(raw: CatSkinConfig): ResolvedSkin {
 }
 
 export const DEFAULT_BUILTIN_CATS: CatSkinConfig[] = [
-  {
+{
     id: 'black',
     name: '小黑猫',
     emoji: '🐈‍⬛',
@@ -369,34 +369,12 @@ export const DEFAULT_BUILTIN_CATS: CatSkinConfig[] = [
     accentColor: '#d2f244',
     accentSideColor: '#8cb014',
   },
-  {
-    id: 'ragdoll',
-    name: '布偶猫',
-    emoji: '🐱',
-    builtin: true,
-    furColor: '#fbf9f3',
-    eyeColorTop: '#2c5594',
-    accentColor: '#7ac7ff',
-    accentSideColor: '#4690d8',
-  },
- {
-    id: 'dafeiyu',
-    name: '清爽少年',
-    emoji: '✨',
-    builtin: true,
-    furColor: '#8ec5f8',
-    eyeColorTop: '#4a5568',
-    accentColor: '#b2d3ee',
-    accentSideColor: '#60a5fa',
-  },
-  {
-    id: 'pink-boy',
-    name: '粉色少年',
-    emoji: '🌸',
-    builtin: true,
-    furColor: '#efa8b9',
-    eyeColorTop: '#765849',
-    accentColor: '#f2a8bd',
-    accentSideColor: '#cf7895',
-  },
+{ id: 'test-boy', name: 'Ning', emoji: '✧', builtin: true, furColor: '#efa8b9', eyeColorTop: '#704c3e', accentColor: '#b68b71', accentSideColor: '#704c3e' },
+{ id: 'outline-boy', name: '线条少年', emoji: '✎', builtin: true,
+    furColor: '#efa8b9', eyeColorTop: '#bd8495', accentColor: '#e3a7b9', accentSideColor: '#bd8495' }
 ];
+
+/** Reject old catalogs/overrides even if an older native process is running. */
+export function retainedCatCatalog(cats: readonly CatSkinConfig[]): CatSkinConfig[] {
+  return DEFAULT_BUILTIN_CATS.map(fallback => cats.find(cat => cat.id === fallback.id && cat.builtin !== false) ?? fallback);
+}

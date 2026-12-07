@@ -24,8 +24,8 @@ export const BOY_TOOLS_CONTROLS_HTML = `
     <div id="water-settings">
       <div class="setting-row boy-tools-row"><span class="setting-label">喝水提醒</span><div class="seg-control seg-2" role="group" aria-label="喝水提醒开关"><button type="button" class="seg-btn active" data-water-enabled="true" aria-pressed="true">开启</button><button type="button" class="seg-btn" data-water-enabled="false" aria-pressed="false">关闭</button></div></div>
       <div class="setting-row boy-tools-row"><span class="setting-label">间隔</span><div class="boy-tools-actions"><label class="boy-tools-duration"><input id="water-minutes" type="number" min="1" max="240" step="1" value="30" aria-label="喝水提醒间隔分钟"><span>分钟</span></label><button id="water-set-interval" class="boy-tool-button" type="button">设定</button><button id="water-test" class="boy-tool-button quiet" type="button">5 秒体验</button></div></div>
-      <p id="water-settings-status" role="status" aria-live="off">满杯 · 30:00 后提醒</p>
-      <p class="boy-tools-hint">喝了后满杯重新计时；稍后延后 5 分钟。</p>
+      <p id="water-settings-status" role="status" aria-live="off">空杯 · 30:00 后提醒</p>
+      <p class="boy-tools-hint">到点满杯提醒；喝了后空杯重新计时，稍后延后 5 分钟。</p>
     </div>
   </div>`;
 

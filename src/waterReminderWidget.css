@@ -1,14 +1,16 @@
-#water-widget{position:absolute;pointer-events:none;z-index:2;font:12px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif}
+#water-widget{position:absolute;pointer-events:none;z-index:2;font:calc(12px * var(--water-scale,1))/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif}
 #water-widget[hidden],#water-actions[hidden]{display:none}
-#water-cup{width:100%;height:100%;pointer-events:auto;border-radius:8px;outline:none;cursor:context-menu}
+#water-cup{width:100%;height:100%;pointer-events:auto;border-radius:calc(8px * var(--water-scale,1));outline:none;cursor:context-menu}
 #water-cup svg{width:100%;height:100%;display:block;overflow:visible}
 #water-widget[data-cup=empty] .water-cup-fill{display:none}
 #water-cup:focus-visible{outline:2px solid #e8c77d;outline-offset:1px}
-#water-actions{position:absolute;display:flex;flex-direction:column;gap:2px;pointer-events:auto}
-#water-actions button{flex:1;min-height:24px;padding:1px 4px;border:1px solid #bda97699;border-radius:6px;background:#fff8e9f5;color:#655338;font:inherit;white-space:nowrap;cursor:pointer;box-shadow:0 1px 3px #0002}
+#water-actions{position:absolute;display:flex;flex-direction:column;gap:calc(2px * var(--water-scale,1));pointer-events:auto}
+#water-actions button{flex:1;min-height:calc(24px * var(--water-scale,1));padding:calc(1px * var(--water-scale,1)) calc(4px * var(--water-scale,1));border:1px solid #bda97699;border-radius:calc(6px * var(--water-scale,1));background:#fff8e9f5;color:#655338;font:inherit;white-space:nowrap;cursor:pointer;box-shadow:0 1px 3px #0002}
 #water-actions #water-drank{background:#f6dfa7f5;border-color:#d9b869;color:#55411e}
 #water-actions button:hover{filter:brightness(1.06)}
 #water-actions button:focus-visible{outline:2px solid #e6bd63;outline-offset:1px}
-#water-widget[data-phase=due] #water-cup{filter:drop-shadow(0 0 3px #ffe19c66);animation:water-reminder-attention .9s ease-in-out 2}
-@keyframes water-reminder-attention{50%{filter:drop-shadow(0 0 5px #ffe19caa)}}
+#water-widget[data-phase=due] #water-cup{filter:drop-shadow(0 0 calc(3px * var(--water-scale,1)) #ffe19c66);animation:water-reminder-attention .9s ease-in-out 2}
+@keyframes water-reminder-attention{50%{filter:drop-shadow(0 0 calc(5px * var(--water-scale,1)) #ffe19caa)}}
 @media(prefers-reduced-motion:reduce){#water-widget[data-phase=due] #water-cup{animation:none}}
+
+#water-cup svg{filter:drop-shadow(0 calc(1px * var(--water-scale,1)) calc(1px * var(--water-scale,1)) #20313e38)}

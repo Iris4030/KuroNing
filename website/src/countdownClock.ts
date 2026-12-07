@@ -1,3 +1,4 @@
+import { positionClockReminder } from '../../src/clockReminderLayout';
 import type { BoyClockAnchor } from '../../src/boyClockLayout';
 import { CountdownTimer, isCountdownMode, type CountdownMode } from '../../src/countdownTimer';
 import { CountdownSound } from '../../src/countdownSound';
@@ -6,6 +7,8 @@ import { syncClockSettingsView } from '../../src/boyToolsView';
 import './countdownClock.css';
 
 interface ClockOptions {
+  isAvailable?(): boolean;
+  getObstacles?(): ReadonlyArray<{left:number;top:number;right:number;bottom:number}>;
   stage?: HTMLElement;
   onLayout?(): void;
   onSettingsChange?(state: ClockSettingsState): void;
@@ -102,6 +105,8 @@ export class CountdownClock {
     this.sync();
   }
 
+  public refreshAvailability(): void { this.signature = '';this.sync(); }
+
   public getSettingsState(): ClockSettingsState {
     const state = this.timer.snapshot();
     return { mode: state.mode, visible: state.visible, enabled: state.enabled, phase: state.phase, label: state.label, minutes: state.durationMs / 60_000,
@@ -157,15 +162,25 @@ export class CountdownClock {
     this.widget.style.visibility = anchor ? 'visible' : 'hidden';
     if (!anchor || this.widget.hidden) { this.options.onLayout?.();return; }
     const stage = (this.options.stage ?? document.querySelector('#stage')!).getBoundingClientRect();
-    const size = Math.round(anchor.size * 2) / 2;
+    const size = anchor.size;
     const x = Math.round(Math.max(0, Math.min(stage.width - size, anchor.x - stage.left)) * 2) / 2;
     const y = Math.round(Math.max(0, Math.min(stage.height - size, anchor.y - stage.top)) * 2) / 2;
     const signature = `${x}/${y}/${size}/${anchor.peek}`;
     if (signature !== this.layoutSignature) {
       this.layoutSignature = signature;
       this.widget.style.setProperty('--clock-size', `${size}px`);
+      this.widget.style.setProperty('--clock-zoom', String(size / 46));
       this.widget.style.left = `${x}px`;this.widget.style.top = `${y}px`;
       this.widget.dataset.peek = anchor.peek;
+    }
+    if (!this.reminder.hidden) {
+      this.reminder.style.width = `${Math.max(1, Math.min(180, stage.width - 16))}px`;
+      this.reminder.style.maxHeight = `${Math.max(1, stage.height - 16)}px`;
+      const measured = this.reminder.getBoundingClientRect();
+      const p=positionClockReminder(stage,this.widget.getBoundingClientRect(),measured.width,measured.height,
+        anchor.peek,[...(anchor.obstacles??[]),...(this.options.getObstacles?.()??[])]);
+      this.reminder.style.left=`${p.x-stage.left-x}px`;this.reminder.style.top=`${p.y-stage.top-y}px`;
+      this.reminder.style.right='auto';this.reminder.style.bottom='auto';
     }
     this.options.onLayout?.();
   }
@@ -176,12 +191,16 @@ export class CountdownClock {
   }
 
   private async playSound(): Promise<void> {
-    if (!this.timer.snapshot().enabled) return;
+    if (!this.timer.snapshot().enabled || this.options.isAvailable?.() === false) return;
     try { await this.sound.play(); }
     catch { this.status.textContent = '声音未能播放，请点击试听或重新选择音频；文字提醒仍会显示';this.notifySettings(); }
   }
 
   private sync(): void {
+    if (this.options.isAvailable?.() === false) {
+      if (this.ticker !== null) clearInterval(this.ticker);this.ticker = null;
+      this.sound.stop();this.widget.hidden = true;this.options.onLayout?.();return;
+    }
     this.timer.tick();const state = this.timer.snapshot();
     const finished = state.phase === 'finished' && this.phase !== 'finished';
     const phaseChanged = state.phase !== this.phase;

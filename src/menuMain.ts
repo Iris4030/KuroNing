@@ -1,11 +1,18 @@
-import { isBoySkin } from './boySkins';
+import { mountVisibilityShortcut } from './visibilityShortcut';
+import { mountMacApplicationMode } from './macApplicationMode';
+import { applyDeviceSettings, syncDeviceControls, deviceSettingsPatch, type DeviceSettings } from './deviceOptions';
+import { normalizeKeyboardLayout, isKeyboardLayoutId } from './keyboardLayout';
+import './previewDiagnostics';
+import { nextDesktopPresence, type DesktopPresence, type PresenceAction } from './desktopPresence';
+import { APP_VERSION, MY_RELEASES_URL } from './appRelease';
+import { isBoySkin, normalizeCharacterId, hasBoyTools } from './boySkins';
 import { isBoyBrowserPreview } from './boyBrowserPreview';
 import './style.css';
 import { BoyToolsMenuControls } from './boyToolsMenuControls';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { DEFAULT_TAIL_KEY_IDS, type KeyboardOrientation, type TailKeyMode } from './catEngine';
-import { DEFAULT_BUILTIN_CATS, type CatSkinConfig } from './catSkins';
+import { DEFAULT_BUILTIN_CATS, retainedCatCatalog, type CatSkinConfig } from './catSkins';
 import type { KeyboardLayoutId } from './keyboardLayout';
 import {
   applyDomTranslations,
@@ -16,7 +23,7 @@ import {
   t,
 } from './i18n';
 
-interface AppSettings {
+interface AppSettings extends DeviceSettings {
   x: number | null;
   y: number | null;
   scale: number;
@@ -26,21 +33,14 @@ interface AppSettings {
   showKeyBubbles: boolean;
   soundEnabled: boolean;
   typingSoundEnabled?: boolean;
+  trackpadEnabled?: boolean;
   autostart: boolean;
   catBreed: string;
-  mcpEnabled: boolean;
-  mcpPort: number;
   keyboardLayout: KeyboardLayoutId;
   keyboardOrientation: KeyboardOrientation;
   privacyPasswordGuard: boolean;
   tailKeyMode: TailKeyMode;
   tailKeyIds: string[];
-  obsEnabled: boolean;
-  obsPort: number;
-  obsHidePet: boolean;
-  liveCaptureEnabled?: boolean;
-  liveChromaColor?: 'blue' | 'green' | 'magenta';
-  liveHidePet?: boolean;
   renderMode?: '2d' | '3d';
   collarColor?: 'none' | 'red' | 'blue' | 'pink' | 'green';
   headphoneMode?: 'auto' | 'on' | 'off';
@@ -76,6 +76,38 @@ interface AdminStatus {
 type MenuTabId = 'appearance' | 'interact' | 'system';
 
 let inTauri = true;
+let desktopPresence:DesktopPresence={visible:true,paused:false};
+let presenceBusy=false;
+function syncPresenceUI() {
+  document.querySelector('#sw-desktop-visible')?.setAttribute('aria-checked',String(desktopPresence.visible));
+  document.querySelector('#sw-desktop-paused')?.setAttribute('aria-checked',String(desktopPresence.paused));
+  document.querySelector('#desktop-recovery')?.classList.toggle('hidden',desktopPresence.visible&&!desktopPresence.paused);
+  document.querySelector('#desktop-recovery-text')!.textContent=t(desktopPresence.paused?'menu.desktop_paused':'menu.desktop_hidden');
+  document.querySelectorAll<HTMLButtonElement>('[data-action="toggle-desktop-visible"],[data-action="toggle-desktop-paused"],[data-action="restore-desktop"]')
+    .forEach(button=>button.disabled=presenceBusy);
+}
+async function refreshDesktopPresence() {
+  if(inTauri)desktopPresence=await invoke<DesktopPresence>('get_desktop_presence');
+  syncPresenceUI();
+}
+interface DisplayChoice {id:string;name:string;selected:boolean}
+async function refreshDesktopDisplays() {
+  const available=isMacPlatform()||isBoyBrowserPreview();
+  document.querySelector('#desktop-display-row')!.classList.toggle('hidden',!available);if(!available)return;
+  const choices=inTauri?await invoke<DisplayChoice[]>('get_display_choices'):[{id:'preview-main',name:t('menu.desktop_display_preview'),selected:false}];
+  const select=document.querySelector<HTMLSelectElement>('#desktop-display')!;
+  select.replaceChildren(new Option(t('menu.desktop_free'),''),...choices.map(choice=>new Option(choice.name,choice.id,false,choice.selected)));
+}
+async function changeDesktopPresence(action:PresenceAction) {
+  if(presenceBusy)return;
+  presenceBusy=true;syncPresenceUI();
+  const error=document.querySelector<HTMLElement>('#desktop-presence-error')!;error.hidden=true;
+  try {
+    desktopPresence=inTauri?await invoke<DesktopPresence>('set_desktop_presence',{action}):nextDesktopPresence(desktopPresence,action);
+    if(!inTauri&&isBoyBrowserPreview())window.parent.postMessage({type:'boy-preview-presence',state:desktopPresence},location.origin);
+  }catch {error.hidden=false;error.textContent=t('menu.desktop_error');}
+  finally {presenceBusy=false;syncPresenceUI();}
+}
 let settings: AppSettings = {
   x: null,
   y: null,
@@ -88,19 +120,11 @@ let settings: AppSettings = {
   typingSoundEnabled: false,
   autostart: false,
   catBreed: 'black',
-  mcpEnabled: true,
-  mcpPort: 27420,
   keyboardLayout: '65',
   keyboardOrientation: 'cat',
   privacyPasswordGuard: true,
   tailKeyMode: 'smart',
   tailKeyIds: [...DEFAULT_TAIL_KEY_IDS],
-  obsEnabled: false,
-  obsPort: 27421,
-  obsHidePet: false,
-  liveCaptureEnabled: false,
-  liveChromaColor: 'blue',
-  liveHidePet: false,
   renderMode: '3d',
   collarColor: 'none',
   headphoneMode: 'off',
@@ -112,7 +136,7 @@ let catList: CatSkinConfig[] = [...DEFAULT_BUILTIN_CATS];
 let resolvedBackendLocale: string | null = null;
 let sliderDragging = false;
 let opacitySliderDragging = false;
-let currentAppVersion = '5.1.3';
+let currentAppVersion = APP_VERSION;
 let cachedUpdateInfo: UpdateInfo | null = null;
 let updateBusy = false;
 let activeTab: MenuTabId = 'appearance';
@@ -136,10 +160,6 @@ const adminRestartLabelEl = document.getElementById('admin-restart-label') as HT
 const btnMacInputDiagEl = document.getElementById('btn-mac-input-diag') as HTMLButtonElement | null;
 const macInputDiagLabelEl = document.getElementById('mac-input-diag-label') as HTMLSpanElement | null;
 const btnHeaderLockEl = document.getElementById('btn-header-lock') as HTMLButtonElement | null;
-const mcpCardBodyEl = document.getElementById('mcp-card-body') as HTMLDivElement | null;
-const obsCardBodyEl = document.getElementById('obs-card-body') as HTMLDivElement | null;
-const obsPortPillEl = document.getElementById('obs-port-pill') as HTMLSpanElement | null;
-const liveCardBodyEl = document.getElementById('live-card-body') as HTMLDivElement | null;
 const btnCheckUpdateEl = document.getElementById('btn-check-update') as HTMLButtonElement | null;
 const lockKbdEl = document.getElementById('lock-kbd') as HTMLElement | null;
 
@@ -256,6 +276,8 @@ function setToggleSwitch(id: string, on: boolean): void {
 }
 
 function syncUI(): void {
+  settings.catBreed=normalizeCharacterId(settings.catBreed);
+  syncPresenceUI();
   setActiveLocale(settings.language, resolvedBackendLocale);
   applyDomTranslations();
 
@@ -270,11 +292,6 @@ function syncUI(): void {
   setToggleSwitch('sw-typing-sound', Boolean(settings.typingSoundEnabled));
   setToggleSwitch('sw-top', settings.alwaysOnTop);
   setToggleSwitch('sw-autostart', settings.autostart);
-  setToggleSwitch('sw-mcp', settings.mcpEnabled);
-  setToggleSwitch('sw-obs', Boolean(settings.obsEnabled));
-  setToggleSwitch('sw-obs-hide', Boolean(settings.obsEnabled && settings.obsHidePet));
-  setToggleSwitch('sw-live', Boolean(settings.liveCaptureEnabled));
-  setToggleSwitch('sw-live-hide', Boolean(settings.liveCaptureEnabled && settings.liveHidePet));
 
   if (btnHeaderLockEl) {
     btnHeaderLockEl.classList.toggle('is-locked', settings.clickThroughLocked);
@@ -309,37 +326,6 @@ function syncUI(): void {
   if (macInputDiagLabelEl) {
     macInputDiagLabelEl.textContent = macDiagText;
   }
-
-  // Conditionally reveal MCP, OBS & Live Capture bodies only when enabled
-  if (mcpCardBodyEl) {
-    mcpCardBodyEl.classList.toggle('hidden', !settings.mcpEnabled);
-  }
-  if (obsCardBodyEl) {
-    obsCardBodyEl.classList.toggle('hidden', !settings.obsEnabled);
-  }
-  if (obsPortPillEl) {
-    obsPortPillEl.textContent = `:${settings.obsPort || 27421}`;
-    obsPortPillEl.classList.toggle('hidden', !settings.obsEnabled);
-  }
-  if (liveCardBodyEl) {
-    liveCardBodyEl.classList.toggle('hidden', !settings.liveCaptureEnabled);
-  }
-  const liveChromaColor =
-    settings.liveChromaColor === 'green' || settings.liveChromaColor === 'magenta'
-      ? settings.liveChromaColor
-      : 'blue';
-  document.querySelectorAll<HTMLButtonElement>('[data-livechroma]').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.livechroma === liveChromaColor);
-  });
-
-  const obsHint = document.getElementById('obs-copy-hint');
-  if (obsHint && !obsHint.classList.contains('copied')) {
-    obsHint.textContent = t('menu.obs_hint');
-  }
-  const mcpHint = document.getElementById('mcp-copy-hint');
-  if (mcpHint && !mcpHint.classList.contains('copied')) {
-    mcpHint.textContent = t('menu.copy_mcp');
-  }
   const hooksHint = document.getElementById('hooks-copy-hint');
   if (hooksHint && !hooksHint.classList.contains('copied')) {
     hooksHint.textContent = t('menu.copy_hooks');
@@ -356,7 +342,7 @@ function syncUI(): void {
     updateOpacitySliderVisual(settings.opacity);
   }
 
-  const kbLayout: KeyboardLayoutId = settings.keyboardLayout === '108' ? '108' : '65';
+  const kbLayout: KeyboardLayoutId = normalizeKeyboardLayout(settings.keyboardLayout);
   const kbOrient: KeyboardOrientation = settings.keyboardOrientation === 'viewer' ? 'viewer' : 'cat';
   document.querySelectorAll<HTMLButtonElement>('[data-kblayout]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.kblayout === kbLayout);
@@ -365,7 +351,7 @@ function syncUI(): void {
     btn.classList.toggle('active', btn.dataset.kborient === kbOrient);
   });
 
-  const fpsCap = settings.fpsCap === 30 ? '30' : '0';
+  const fpsCap = settings.fpsCap === 30 ? '30' : settings.fpsCap === 60 ? '60' : '0';
   document.querySelectorAll<HTMLButtonElement>('[data-fpscap]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.fpscap === fpsCap);
   });
@@ -424,7 +410,7 @@ function syncUI(): void {
   }
   const styleCardEl = document.getElementById('style-card');
   if (styleCardEl) {
-    styleCardEl.classList.remove('hidden');
+    styleCardEl.classList.toggle('hidden', settings.catBreed === 'outline-boy');
   }
   const renderModeRowEl = document.getElementById('render-mode-row');
   if (renderModeRowEl) {
@@ -435,6 +421,11 @@ function syncUI(): void {
     collarRowEl.classList.toggle('hidden', renderMode === '2d' || isDafeiyu);
   }
 
+  document.querySelector('#pointer-card')?.classList.toggle('hidden', settings.renderMode === '3d' && !isBoySkin(settings.catBreed));
+  document.querySelectorAll<HTMLButtonElement>('[data-pointer]').forEach(btn => {
+    btn.classList.toggle('active', (btn.dataset.pointer === 'trackpad') === (settings.trackpadEnabled === true));
+  });
+  document.querySelector('#trackpad-status')?.classList.toggle('hidden', settings.trackpadEnabled !== true);
   const headphoneMode =
     settings.headphoneMode === 'auto' || settings.headphoneMode === 'on'
       ? settings.headphoneMode
@@ -446,12 +437,12 @@ function syncUI(): void {
   if (headphoneRowEl) {
     headphoneRowEl.classList.remove('hidden');
     if (isDafeiyu) {
-      headphoneRowEl.querySelector('[data-i18n]')!.textContent = '入耳式耳机';
+      headphoneRowEl.querySelector('[data-i18n]')!.textContent = '耳机';
       headphoneRowEl.querySelector('[data-headphonemode="auto"]')!.textContent = '自动（耳机输出）';
     }
   }
 
-  document.querySelectorAll<HTMLElement>('[data-boy-tools]').forEach(el => el.classList.toggle('hidden', !isDafeiyu || !isMacPlatform() && !isBoyBrowserPreview()));
+  document.querySelectorAll<HTMLElement>('[data-boy-tools]').forEach(el => el.classList.toggle('hidden', !hasBoyTools(settings.catBreed) || !isMacPlatform() && !isBoyBrowserPreview()));
 
   const headerEl = document.getElementById('menu-header');
   if (headerEl && activeCat) {
@@ -496,63 +487,6 @@ async function copyText(text: string): Promise<void> {
   document.body.removeChild(ta);
 }
 
-async function copyMcpConfig(): Promise<void> {
-  const hint = document.getElementById('mcp-copy-hint');
-  try {
-    const jsonText = await invoke<string>('get_mcp_config');
-    await copyText(jsonText);
-    if (hint) {
-      hint.textContent = t('menu.copied_hint');
-      hint.classList.add('copied');
-      setTimeout(() => {
-        hint.textContent = t('menu.copy_mcp');
-        hint.classList.remove('copied');
-      }, 1800);
-    }
-  } catch (err) {
-    console.error('Failed to copy MCP config:', err);
-  }
-}
-
-async function copyAgentHooksConfig(): Promise<void> {
-  const hint = document.getElementById('hooks-copy-hint');
-  try {
-    const jsonText = await invoke<string>('get_agent_hooks_config');
-    await copyText(jsonText);
-    if (hint) {
-      hint.textContent = t('menu.copied_hint');
-      hint.classList.add('copied');
-      setTimeout(() => {
-        hint.textContent = t('menu.copy_hooks');
-        hint.classList.remove('copied');
-      }, 1800);
-    }
-  } catch (err) {
-    console.error('Failed to copy Agent hooks config:', err);
-  }
-}
-
-async function copyObsUrl(): Promise<void> {
-  const hint = document.getElementById('obs-copy-hint');
-  try {
-    if (!settings.obsEnabled) {
-      await applySettingsPatch({ obsEnabled: true });
-    }
-    const url = await invoke<string>('get_obs_url');
-    await copyText(url);
-    if (hint) {
-      hint.textContent = t('menu.copied_hint');
-      hint.classList.add('copied');
-      setTimeout(() => {
-        hint.classList.remove('copied');
-        hint.textContent = t('menu.obs_hint');
-      }, 2000);
-    }
-  } catch (err) {
-    console.error('Failed to copy OBS url:', err);
-  }
-}
-
 async function createDesktopShortcut(): Promise<void> {
   const hint = document.getElementById('shortcut-hint');
   try {
@@ -578,6 +512,7 @@ async function createDesktopShortcut(): Promise<void> {
 
 async function triggerManualUpdateCheck(): Promise<void> {
   if (updateBusy) return;
+  if (!inTauri) { window.open(MY_RELEASES_URL, '_blank', 'noopener');return; }
   if (cachedUpdateInfo?.hasUpdate) {
     if (cachedUpdateInfo.downloadUrl) {
       updateBusy = true;
@@ -648,20 +583,22 @@ async function bootstrap(): Promise<void> {
     }
 
     const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-action], [data-breed], [data-rendermode], [data-collar], [data-headphonemode], [data-kblayout], [data-kborient], [data-tailmode], [data-fpscap], [data-livechroma]',
+      '[data-tabletmode], [data-hoverfade], [data-finish], [data-pointer], [data-action], [data-breed], [data-rendermode], [data-collar], [data-headphonemode], [data-kblayout], [data-kborient], [data-tailmode], [data-fpscap]',
     );
     if (!target) return;
+    if (target.dataset.pointer === 'mouse' || target.dataset.pointer === 'trackpad') {
+      void applySettingsPatch({ trackpadEnabled: target.dataset.pointer === 'trackpad',tabletMode:'mouse' });
+      return;
+    }
 
     void initReadyPromise.then(() => {
-      const liveChromaAttr = target.dataset.livechroma;
-      if (liveChromaAttr === 'blue' || liveChromaAttr === 'green' || liveChromaAttr === 'magenta') {
-        void applySettingsPatch({ liveChromaColor: liveChromaAttr });
-        return;
-      }
+      const devicePatch=deviceSettingsPatch(target);
+      if(devicePatch){void applySettingsPatch(devicePatch);return;}
+
 
       const fpsAttr = target.dataset.fpscap;
-      if (fpsAttr === '0' || fpsAttr === '30') {
-        void applySettingsPatch({ fpsCap: fpsAttr === '30' ? 30 : 0 });
+      if (fpsAttr === '0' || fpsAttr === '30' || fpsAttr === '60') {
+        void applySettingsPatch({ fpsCap: Number(fpsAttr) });
         return;
       }
 
@@ -690,7 +627,7 @@ async function bootstrap(): Promise<void> {
       }
 
       const kbLayoutAttr = target.dataset.kblayout;
-      if (kbLayoutAttr === '65' || kbLayoutAttr === '108') {
+      if (isKeyboardLayoutId(kbLayoutAttr)) {
         void applySettingsPatch({ keyboardLayout: kbLayoutAttr });
         return;
       }
@@ -719,6 +656,12 @@ async function bootstrap(): Promise<void> {
       }
 
       switch (target.dataset.action) {
+        case 'toggle-desktop-visible':
+          void changeDesktopPresence(desktopPresence.visible?'hide':'show');break;
+        case 'toggle-desktop-paused':
+          void changeDesktopPresence(desktopPresence.paused?'resume':'pause');break;
+        case 'restore-desktop':
+          void changeDesktopPresence('resume');break;
         case 'toggle-privacy':
           void applySettingsPatch({ privacyPasswordGuard: !(settings.privacyPasswordGuard !== false) });
           break;
@@ -740,50 +683,6 @@ async function bootstrap(): Promise<void> {
           break;
         case 'toggle-autostart':
           void applySettingsPatch({ autostart: !settings.autostart });
-          break;
-        case 'toggle-obs': {
-          const nextObs = !settings.obsEnabled;
-          void applySettingsPatch({
-            obsEnabled: nextObs,
-            obsHidePet: nextObs ? settings.obsHidePet : false,
-          });
-          break;
-        }
-        case 'copy-obs':
-          void copyObsUrl();
-          break;
-        case 'toggle-obs-hide': {
-          const nextHide = !settings.obsHidePet;
-          void applySettingsPatch({ obsHidePet: nextHide });
-          if (nextHide) {
-            closeMenu();
-          }
-          break;
-        }
-        case 'toggle-live-capture': {
-          const nextLive = !settings.liveCaptureEnabled;
-          void applySettingsPatch({
-            liveCaptureEnabled: nextLive,
-            liveHidePet: nextLive ? Boolean(settings.liveHidePet) : false,
-          });
-          break;
-        }
-        case 'toggle-live-hide': {
-          const nextHide = !settings.liveHidePet;
-          void applySettingsPatch({ liveHidePet: nextHide });
-          if (nextHide) {
-            closeMenu();
-          }
-          break;
-        }
-        case 'toggle-mcp':
-          void applySettingsPatch({ mcpEnabled: !settings.mcpEnabled });
-          break;
-        case 'copy-mcp':
-          void copyMcpConfig();
-          break;
-        case 'copy-hooks':
-          void copyAgentHooksConfig();
           break;
         case 'open-tail-picker':
           void invoke('open_tail_picker_from_menu');
@@ -837,7 +736,7 @@ async function bootstrap(): Promise<void> {
     settings = loadedSettings;
     adminStatus = loadedAdmin;
     if (Array.isArray(loadedCats) && loadedCats.length > 0) {
-      catList = loadedCats;
+      catList = retainedCatCatalog(loadedCats);
     }
     if (ver) {
       currentAppVersion = ver;
@@ -851,13 +750,10 @@ async function bootstrap(): Promise<void> {
   } catch (err) {
     inTauri = false;
     if (!import.meta.env.DEV && !isBoyBrowserPreview()) console.warn('Running menu outside Tauri IPC:', err);
-    // Allow static browser layout verification via ?lang=en-US&tab=system&obs=1&tail=custom
+    // Allow static browser layout verification via ?lang=en-US&tab=system&tail=custom
     const params = new URLSearchParams(window.location.search);
     const qLang = params.get('lang');
     if (qLang) settings.language = qLang;
-    if (params.get('obs') === '1') settings.obsEnabled = true;
-    if (params.get('live') === '1') settings.liveCaptureEnabled = true;
-    if (params.get('mcp') === '0') settings.mcpEnabled = false;
     const qTail = params.get('tail');
     if (qTail === 'smart' || qTail === 'custom' || qTail === 'edge' || qTail === 'off') {
       settings.tailKeyMode = qTail;
@@ -866,27 +762,44 @@ async function bootstrap(): Promise<void> {
     if (qBreed) settings.catBreed = qBreed;
     const qTab = params.get('tab');
     if (qTab === 'appearance' || qTab === 'interact' || qTab === 'system') activeTab = qTab;
-    // Populate all 7 built-in cats for realistic layout verification outside Tauri
-    catList = [
-      ...DEFAULT_BUILTIN_CATS.slice(0, 2),
-      { ...DEFAULT_BUILTIN_CATS[0], id: 'orange-tabby', name: '大橘猫', emoji: '🍊', accentColor: '#ff9f43' },
-      { ...DEFAULT_BUILTIN_CATS[0], id: 'calico', name: '三花猫', emoji: '🌸', accentColor: '#ff7eb3' },
-      { ...DEFAULT_BUILTIN_CATS[0], id: 'tuxedo', name: '奶牛猫', emoji: '🐄', accentColor: '#d0d7de' },
-      { ...DEFAULT_BUILTIN_CATS[0], id: 'siamese', name: '暹罗猫', emoji: '☕', accentColor: '#c9a679' },
-      ...DEFAULT_BUILTIN_CATS.slice(2),
-    ];
+    catList = [...DEFAULT_BUILTIN_CATS];
   }
+  document.querySelector<HTMLAnchorElement>('#my-release-link')!.href = MY_RELEASES_URL;
   new BoyToolsMenuControls(document.querySelector<HTMLElement>('#boy-tools-card')!);
   syncUI();
   renderFooterUpdateState();
   switchTab(activeTab);
+  if(inTauri) {
+    await refreshDesktopPresence().catch(()=>{});
+    await listen<DesktopPresence>('kuro-desktop-presence',event=>{desktopPresence=event.payload;syncPresenceUI();});
+  } else if(isBoyBrowserPreview()) {
+    window.addEventListener('message',event=>{
+      if(event.origin===location.origin&&event.source===window.parent&&event.data?.type==='boy-preview-presence-sync') {
+        desktopPresence=event.data.state;syncPresenceUI();
+      }
+    });
+  }
+  await refreshDesktopDisplays().catch(()=>{});
+  document.querySelector<HTMLSelectElement>('#desktop-display')!.addEventListener('change',async event=>{
+    if(!inTauri)return;
+    const select=event.target as HTMLSelectElement;select.disabled=true;
+    try {await invoke('select_desktop_display',{id:select.value});}
+    catch {const error=document.querySelector<HTMLElement>('#desktop-presence-error')!;error.hidden=false;error.textContent=t('menu.desktop_error');}
+    finally {select.disabled=false;}
+  });
+  await mountVisibilityShortcut(document.querySelector('#visibility-shortcut'), inTauri);
+  await mountMacApplicationMode(document.querySelector('#mac-application-mode'), inTauri);
   resolveInitReady();
 
   if (isBoyBrowserPreview()) {
     window.addEventListener('message', event => {
+      if(event.origin===location.origin&&event.source===window.parent&&event.data?.type==='boy-preview-panel-tab') {switchTab('system');return;}
       if (event.origin !== location.origin || event.source !== window.parent || event.data?.type !== 'boy-preview-sync-keyboard') return;
-      const { keyboardLayout, keyboardOrientation } = event.data;
-      if (keyboardLayout === '65' || keyboardLayout === '108') settings.keyboardLayout = keyboardLayout;
+      const { keyboardLayout, keyboardOrientation, headphoneMode, trackpadEnabled, scale } = event.data;
+      if (typeof scale === 'number' && Number.isFinite(scale)) settings.scale = Math.max(.2, Math.min(1.5, scale));
+      settings.trackpadEnabled = trackpadEnabled === true;
+      if (['auto','on','off'].includes(headphoneMode)) settings.headphoneMode=headphoneMode;
+      if (isKeyboardLayoutId(keyboardLayout)) settings.keyboardLayout = keyboardLayout;
       if (keyboardOrientation === 'cat' || keyboardOrientation === 'viewer') settings.keyboardOrientation = keyboardOrientation;
       syncUI();
     });
@@ -914,7 +827,11 @@ async function bootstrap(): Promise<void> {
       sliderDragging = true;
       const nextScale = Math.max(0.2, Math.min(1.5, Number(scaleSliderEl.value) / 100));
       updateScaleSliderVisual(nextScale);
-      void invoke('preview_scale', { scale: nextScale }).catch(() => {});
+      if (!inTauri && isBoyBrowserPreview()) {
+        window.parent.postMessage({ type: 'boy-preview-settings', patch: { scale: nextScale } }, location.origin);
+      } else {
+        void invoke('preview_scale', { scale: nextScale }).catch(() => {});
+      }
     });
     const commitSliderScale = () => {
       sliderDragging = false;
@@ -976,7 +893,7 @@ async function bootstrap(): Promise<void> {
 
   await listen<CatSkinConfig[]>('kuro-cats', (ev) => {
     if (Array.isArray(ev.payload) && ev.payload.length > 0) {
-      catList = ev.payload;
+      catList = retainedCatCatalog(ev.payload);
       syncUI();
     }
   });
@@ -1002,6 +919,7 @@ async function bootstrap(): Promise<void> {
   });
 
   await listen('kuro-menu-opened', async () => {
+    await Promise.allSettled([refreshDesktopPresence(),refreshDesktopDisplays()]);
     try {
       const [latestSettings, latestCats, cachedUpd, resolvedLoc] = await Promise.all([
         invoke<AppSettings>('get_settings'),
@@ -1011,7 +929,7 @@ async function bootstrap(): Promise<void> {
       ]);
       settings = latestSettings;
       if (Array.isArray(latestCats) && latestCats.length > 0) {
-        catList = latestCats;
+        catList = retainedCatCatalog(latestCats);
       }
       if (cachedUpd) {
         cachedUpdateInfo = cachedUpd;

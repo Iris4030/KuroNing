@@ -1,3 +1,4 @@
+import { normalizeKeyboardLayout } from '../../src/keyboardLayout';
 import { isBoySkin } from '../../src/boySkins';
 import { dailyTypingCounter } from '../../src/dailyTypingCounter';
 import {
@@ -795,7 +796,7 @@ function initPlayground(): void {
 
   document.querySelectorAll('[data-layout]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const val = (btn as HTMLElement).dataset.layout === '108' ? '108' : '65';
+      const val = normalizeKeyboardLayout((btn as HTMLElement).dataset.layout);
       setLayout(val);
     });
   });
@@ -1287,113 +1288,6 @@ function initPlayground(): void {
   startAutoDemo();
 }
 
-function initMcpCodeTabs(): void {
-  let active: 'win' | 'mac' | 'http' = 'win';
-  const codeEl = document.getElementById('mcp-code');
-  const copyBtn = document.getElementById('copy-mcp-btn');
-
-  const render = (key: 'win' | 'mac' | 'http') => {
-    active = key;
-    if (codeEl) codeEl.innerHTML = i18n.mcpSnippets[key].html;
-  };
-  render('win');
-  localeListeners.push(() => render(active));
-
-  document.querySelectorAll('[data-mcp-tab]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const raw = (btn as HTMLElement).dataset.mcpTab;
-      const key: 'win' | 'mac' | 'http' = raw === 'mac' || raw === 'http' ? raw : 'win';
-      document.querySelectorAll('[data-mcp-tab]').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      render(key);
-    });
-  });
-
-  if (copyBtn) {
-    copyBtn.addEventListener('click', () => {
-      navigator.clipboard.writeText(i18n.mcpSnippets[active].raw).then(() => {
-        copyBtn.textContent = i18n.fmt.copied();
-        window.setTimeout(() => {
-          copyBtn.textContent = i18n.fmt.copyConfig();
-        }, 1600);
-      });
-    });
-  }
-
-  // macOS xattr copy
-  const xattrBtn = document.getElementById('copy-xattr-btn');
-  if (xattrBtn) {
-    xattrBtn.addEventListener('click', () => {
-      navigator.clipboard.writeText('xattr -cr /Applications/KuroCat.app && open /Applications/KuroCat.app').then(() => {
-        xattrBtn.textContent = i18n.fmt.copied();
-        window.setTimeout(() => {
-          xattrBtn.textContent = i18n.fmt.copyCmd();
-        }, 1600);
-      });
-    });
-  }
-
-  // macOS Homebrew copy
-  const brewBtn = document.getElementById('copy-brew-btn');
-  if (brewBtn) {
-    brewBtn.addEventListener('click', () => {
-      navigator.clipboard.writeText('brew install --cask qianyiai/tap/kurocat').then(() => {
-        brewBtn.textContent = i18n.fmt.copied();
-        window.setTimeout(() => {
-          brewBtn.textContent = i18n.fmt.copyCmd();
-        }, 1600);
-      });
-    });
-  }
-
-  // Official Quark Pan share code copy
-  const QUARK_SHARE_SNIPPET =
-    '我用夸克网盘给你分享了「KuroCat 谦一_官方」，点击链接或复制整段内容，打开「夸克网盘APP」即可获取。\n/~f3813cZv6O~:/\n链接：https://pan.quark.cn/s/673684ea4103';
-  document.querySelectorAll<HTMLButtonElement>('[data-copy-quark]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const done = () => {
-        btn.textContent = i18n.fmt.copied();
-        window.setTimeout(() => {
-          btn.textContent = i18n.text['quark.copyBtn'] || i18n.fmt.copyShort();
-        }, 1800);
-      };
-      if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(QUARK_SHARE_SNIPPET).then(done).catch(() => {});
-      } else {
-        const ta = document.createElement('textarea');
-        ta.value = QUARK_SHARE_SNIPPET;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        try {
-          document.execCommand('copy');
-          done();
-        } catch {
-          // Ignore copy failure
-        }
-        document.body.removeChild(ta);
-      }
-    });
-  });
-
-  // Prompt chips copy
-  document.querySelectorAll('.prompt-chip').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      const prompt = (chip as HTMLElement).dataset.prompt || '';
-      const em = chip.querySelector('em');
-      navigator.clipboard.writeText(prompt).then(() => {
-        if (em) {
-          em.textContent = i18n.fmt.copied();
-          window.setTimeout(() => {
-            em.textContent = i18n.fmt.copyShort();
-          }, 1500);
-        }
-      });
-    });
-  });
-}
-
 function initPolish(): void {
   // Pointer specular highlight on stage cards
   document.querySelectorAll('.stage-card').forEach((card) => {
@@ -1823,7 +1717,6 @@ initOfficialAlertBar();
 applyReleaseUI(LOCAL_MIRROR_VERSION, buildDefaultAssets());
 initDownloadTracking();
 initPlayground();
-initMcpCodeTabs();
 initLanguageSwitcher();
 initGrowthChart();
 setLocale(currentLocale, false);

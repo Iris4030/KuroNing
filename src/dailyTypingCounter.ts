@@ -38,7 +38,7 @@ export class DailyTypingCounter {
         this.count = 0;
         this.dirty = false;
       }
-      // Menu and OBS windows can read the total, but must never save a stale
+      // Menu windows can read the total, but must never save a stale
       // snapshot over the window that actually receives keyboard input.
       if (!this.dirty) this.refreshSavedCount();
     }

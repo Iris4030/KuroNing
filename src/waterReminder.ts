@@ -32,7 +32,7 @@ export class WaterReminder {
     const remainingMs = this.deadline === null ? 0 : Math.max(0, this.deadline - this.now());
     const seconds = Math.ceil(remainingMs / 1000);
     return { enabled: this.enabled, minutes: this.minutes, phase: this.phase,
-      cup: this.phase === 'waiting' ? 'full' as const : 'empty' as const,
+      cup: this.phase === 'waiting' ? 'empty' as const : 'full' as const,
       remainingMs, showActions: this.enabled && this.phase === 'due',
       label: `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}` };
   }

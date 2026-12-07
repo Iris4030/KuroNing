@@ -8,6 +8,7 @@ pub struct AudioOutputInfo {
     device_name: Option<String>,
     data_source: Option<String>,
     transport: Option<String>,
+    output_terminals: Vec<String>,
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -20,7 +21,7 @@ pub fn read() -> AudioOutputInfo {
 
 #[cfg(target_os = "macos")]
 mod macos {
-    use super::AudioOutputInfo;
+    use super::{AudioOutputInfo,terminal_label};
     use std::{ffi::{c_char, c_void, CStr}, mem::{size_of, MaybeUninit}, ptr};
 
     #[repr(C)]
@@ -29,6 +30,8 @@ mod macos {
     struct Translation { input: *mut c_void, input_size: u32, output: *mut c_void, output_size: u32 }
     #[link(name = "CoreAudio", kind = "framework")]
     extern "C" {
+        fn AudioObjectGetPropertyDataSize(object: u32, address: *const Address, qualifier_size: u32,
+            qualifier: *const c_void, data_size: *mut u32) -> i32;
         fn AudioObjectGetPropertyData(object: u32, address: *const Address, qualifier_size: u32,
             qualifier: *const c_void, data_size: *mut u32, data: *mut c_void) -> i32;
     }
@@ -59,10 +62,21 @@ mod macos {
         let text = unsafe { CStr::from_ptr(buffer.as_ptr()) }.to_string_lossy().into_owned();
         if text.is_empty() { None } else { Some(text) }
     }
+    fn output_terminals(device: u32) -> Vec<String> {
+        let addr=address(b"stm#",OUTPUT);let mut bytes=0u32;
+        if unsafe { AudioObjectGetPropertyDataSize(device,&addr,0,ptr::null(),&mut bytes) } != 0 ||
+            bytes == 0 || bytes > 4096 || bytes % 4 != 0 { return Vec::new(); }
+        let mut streams=vec![0u32;(bytes/4) as usize];
+        if unsafe { AudioObjectGetPropertyData(device,&addr,0,ptr::null(),&mut bytes,streams.as_mut_ptr().cast()) } != 0 { return Vec::new(); }
+        streams.truncate((bytes/4) as usize);
+        streams.into_iter().filter_map(|stream|property::<u32>(stream,b"term",GLOBAL))
+            .filter(|code|*code!=0).map(terminal_label).collect()
+    }
     pub(super) fn read() -> AudioOutputInfo {
         let Some(device) = property::<u32>(1, b"dOut", GLOBAL).filter(|id| *id != 0) else {
             return AudioOutputInfo::default();
         };
+        if property::<u32>(device,b"livn",GLOBAL) == Some(0) { return AudioOutputInfo::default(); }
         let device_name = property::<*const c_void>(device, b"lnam", GLOBAL).and_then(owned_string);
         let data_source = property::<u32>(device, b"ssrc", OUTPUT).and_then(|mut source| {
             let mut name: *const c_void = ptr::null();
@@ -77,6 +91,35 @@ mod macos {
         });
         let transport = property::<u32>(device, b"tran", GLOBAL)
             .map(|code| String::from_utf8_lossy(&code.to_be_bytes()).into_owned());
-        AudioOutputInfo { available: true, device_name, data_source, transport }
+        let output_terminals=output_terminals(device);
+        // A route can change while querying its properties; never apply the old device to the new route.
+        if property::<u32>(1,b"dOut",GLOBAL) != Some(device) { return AudioOutputInfo::default(); }
+        AudioOutputInfo { available: true, device_name, data_source, transport, output_terminals }
+    }
+}
+
+// CoreAudio and legacy IOAudio/USB drivers expose different terminal encodings.
+#[cfg(any(target_os="macos",test))]
+fn terminal_label(code:u32)->String {
+    if code==0x0302 || code==0x0402 || code==u32::from_be_bytes(*b"hdpn") { return "hdph".into(); }
+    if code==0x0301 || (0x0304..=0x0307).contains(&code) || (0x0403..=0x0405).contains(&code) ||
+        code==u32::from_be_bytes(*b"ispk") || code==u32::from_be_bytes(*b"espk") { return "spkr".into(); }
+    let bytes=code.to_be_bytes();
+    if bytes.iter().all(|b|b.is_ascii_graphic()) {String::from_utf8_lossy(&bytes).into_owned()}
+    else {format!("0x{code:08x}")}
+}
+#[cfg(test)]
+mod tests {
+    use super::terminal_label;
+    #[test]
+    fn apple_and_usb_headphone_codes_are_normalized_without_guessing() {
+        for code in [0x0302,0x0402,u32::from_be_bytes(*b"hdpn"),u32::from_be_bytes(*b"hdph")] {
+            assert_eq!(terminal_label(code),"hdph");
+        }
+        for code in [0x0301,0x0304,0x0307,0x0403,u32::from_be_bytes(*b"ispk")] {
+            assert_eq!(terminal_label(code),"spkr");
+        }
+        assert_eq!(terminal_label(u32::from_be_bytes(*b"line")),"line");
+        assert_ne!(terminal_label(0),"hdph");
     }
 }

@@ -5,12 +5,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { buildSync } = require('esbuild');
-const { createCanvas, Image, GlobalFonts } = require('@napi-rs/canvas');
+const { createCanvas, Image, GlobalFonts, Path2D } = require('@napi-rs/canvas');
 
 const root = path.resolve(__dirname, '..');
 const out = path.resolve(process.argv[2] || path.join(root, 'docs/base-image-state-review'));
-const skin = process.argv[3] === 'pink-boy' ? 'pink-boy' : 'dafeiyu';
-const referenceDirection = skin === 'pink-boy' ? 'cat' : 'viewer';
+const skin = ['pink-boy', 'outline-boy', 'test-boy'].includes(process.argv[3]) ? process.argv[3] : 'dafeiyu';
+const referenceDirection = skin !== 'dafeiyu' ? 'cat' : 'viewer';
 fs.mkdirSync(out, { recursive: true });
 let now = 100000, seed = 42;
 Math.random = () => { seed = (seed * 1664525 + 1013904223) >>> 0;return seed / 4294967296; };
@@ -22,7 +22,7 @@ function surface(w = 420, h = 440) {
   c.getBoundingClientRect = () => ({ x: 0, y: 0, left: 0, top: 0, width: w, height: h, right: w, bottom: h });
   return c;
 }
-globalThis.Image = Image;
+globalThis.Image = Image;globalThis.Path2D = Path2D;
 globalThis.requestAnimationFrame = () => 1;
 globalThis.cancelAnimationFrame = noop;
 globalThis.window = { innerWidth: 420, innerHeight: 440, devicePixelRatio: 2,
@@ -47,21 +47,24 @@ try {
   buildSync({ stdin: { contents: `export { KuroCatEngine } from './src/catEngine';
     export { getKeyboardLayout } from './src/keyboardLayout';
     export { runBoyMotionChecks, runBoyInputParityChecks } from './src/boyMotionChecks';
+    export { runFixedViewportChecks } from './src/fixedViewportChecks';
+    export { runUpstreamCompatibilityChecks } from './src/upstreamCompatibilityChecks';
+    export { runTestingFixChecks } from './src/testingFixChecks';
     export { runDailyTypingCounterChecks } from './src/dailyTypingCounterChecks';
     export { runBoyClockChecks } from './src/boyClockChecks';
     export { runCountdownTimerChecks } from './src/countdownTimerChecks';
     export { runWaterReminderChecks } from './src/waterReminderChecks';
     export { runWaterReminderPlacementChecks } from './src/waterReminderPlacementChecks';`, resolveDir: root },
     outfile: path.join(temp, 'engine.cjs'), bundle: true, platform: 'node', format: 'cjs',
-    loader: { '.png': 'file' }, assetNames: 'assets/[name]-[hash]', logLevel: 'error' });
+    loader: { '.png': 'file', '.webp': 'file' }, assetNames: 'assets/[name]-[hash]', logLevel: 'error' });
   // File-loader URLs resolve relative to the generated bundle in browsers; turn
   // them into absolute filesystem paths for the offline Image implementation.
   const bundlePath = path.join(temp, 'engine.cjs');
   let code = fs.readFileSync(bundlePath, 'utf8');
-  code = code.replace(/"(\.\/)?assets\/([^"\n]+\.png)"/g,
+  code = code.replace(/"(\.\/)?assets\/([^"\n]+\.(?:png|webp))"/g,
     (_, prefix, file) => JSON.stringify(path.join(temp, 'assets', file)));
   fs.writeFileSync(bundlePath, code);
-  const { KuroCatEngine, getKeyboardLayout, runBoyMotionChecks, runBoyInputParityChecks, runDailyTypingCounterChecks, runBoyClockChecks, runCountdownTimerChecks, runWaterReminderChecks, runWaterReminderPlacementChecks } = require(bundlePath);
+  const { KuroCatEngine, getKeyboardLayout, runBoyMotionChecks, runBoyInputParityChecks, runDailyTypingCounterChecks, runBoyClockChecks, runCountdownTimerChecks, runWaterReminderChecks, runWaterReminderPlacementChecks, runTestingFixChecks, runUpstreamCompatibilityChecks, runFixedViewportChecks } = require(bundlePath);
   const labels = {}, reports = [];
   async function create(size = '65', orientation = referenceDirection) {
     const canvas = surface(size === '108' ? 540 : 420, size === '108' ? 456 : 440);
@@ -142,16 +145,19 @@ try {
     await sheet('04-views', '两种配列与视角', views, 2);
     const result = await runBoyMotionChecks(surface(), skin);
     const inputs = await runBoyInputParityChecks(surface());
+    const fixes=runTestingFixChecks();
+    const fixedViewport = await runFixedViewportChecks(surface());
+    const upstream = runUpstreamCompatibilityChecks(surface());
     const counter = runDailyTypingCounterChecks();
     const clock = await runBoyClockChecks(surface());
     const timer = runCountdownTimerChecks();
     const water = runWaterReminderChecks(),waterPlacement = await runWaterReminderPlacementChecks(surface());
     fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ renderer: 'KuroCatEngine / Canvas 2D (offline Skia)',
-      source: skin === 'pink-boy' ? 'src/assets/pink-boy/base-v2.png' : 'src/assets/clean-boy-b/base-no-pocket.png',
-      closedSource: skin === 'pink-boy' ? 'src/assets/pink-boy/closed-v2.png' : undefined, generatedAt: new Date().toISOString(),
-      checks: result, inputChecks: inputs, counterChecks: counter, clockChecks: clock, timerChecks: timer, waterChecks:water, waterPlacementChecks:waterPlacement, states: reports }, null, 2));
-    console.log(`${reports.length} 张状态图 + 4 张对照图，保存至 ${out}\n${result.text}\n${inputs.text}\n${counter.text}\n${clock.text}\n${timer.text}\n${water.text}\n${waterPlacement.text}`);
-    if (!result.passed || !inputs.passed || !counter.passed || !clock.passed || !timer.passed || !water.passed || !waterPlacement.passed) process.exitCode = 1;
+      source: skin === 'test-boy' ? 'src/assets/ning/body-idle.png' : skin !== 'dafeiyu' ? 'src/assets/pink-boy/base-v2.png' : 'src/assets/clean-boy-b/base-no-pocket.png',
+      closedSource: skin !== 'dafeiyu' && skin !== 'test-boy' ? 'src/assets/pink-boy/closed-v2.png' : undefined, generatedAt: new Date().toISOString(),
+      fixedViewportChecks: fixedViewport, upstreamChecks: upstream, fixChecks: fixes, checks: result, inputChecks: inputs, counterChecks: counter, clockChecks: clock, timerChecks: timer, waterChecks:water, waterPlacementChecks:waterPlacement, states: reports }, null, 2));
+    console.log(`${reports.length} 张状态图 + 4 张对照图，保存至 ${out}\n${result.text}\n${inputs.text}\n${counter.text}\n${clock.text}\n${timer.text}\n${water.text}\n${waterPlacement.text}\n${fixes.text}\n${upstream.text}\n${fixedViewport.text}`);
+    if (!fixedViewport.passed || !upstream.passed || !fixes.passed || !result.passed || !inputs.passed || !counter.passed || !clock.passed || !timer.passed || !water.passed || !waterPlacement.passed) process.exitCode = 1;
   })().catch(error => { console.error(error);process.exitCode = 1; }).finally(() => fs.rmSync(temp, { recursive: true, force: true }));
   async function sheet(name, title, ids, cols) {
     const cellW = 420, cellH = 480, header = 76, pad = 18;
@@ -159,7 +165,7 @@ try {
     const ctx = c.getContext('2d');
     ctx.fillStyle = '#14202b';ctx.fillRect(0, 0, c.width, c.height);
     ctx.fillStyle = '#ecf2f8';ctx.font = '27px "Review CJK", sans-serif';ctx.fillText(title, 28, 39);
-    ctx.fillStyle = '#a9bdcc';ctx.font = '14px "Review CJK", sans-serif';ctx.fillText(`${skin === 'pink-boy' ? '粉色少年' : '清爽少年'} · 程序圆手 / 袖子 · 实际渲染代码输出`, 28, 63);
+    ctx.fillStyle = '#a9bdcc';ctx.font = '14px "Review CJK", sans-serif';ctx.fillText(`${skin === 'test-boy' ? 'Ning' : skin === 'pink-boy' ? '粉色少年' : '清爽少年'} · 程序圆手 / 袖子 · 实际渲染代码输出`, 28, 63);
     for (let i = 0; i < ids.length; i++) {
       const x = pad + i % cols * cellW, y = header + Math.floor(i / cols) * cellH;
       ctx.fillStyle = '#1c2a36';ctx.fillRect(x + 4, y + 4, cellW - 8, cellH - 8);

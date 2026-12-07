@@ -1,3 +1,6 @@
+import { formatBubbleForVk } from './keyboardLayout';
+import type { GamepadInputState } from './gamepadTypes';
+import type { PadPoint } from './trackpad';
 import * as THREE from 'three';
 import {
   resolveCatContour,
@@ -855,6 +858,10 @@ export class KuroCatEngine3D {
   };
 
   private rafId: number | null = null;
+  private running = false;
+  private displaySleeping = false;
+  private deepSleepFrozen = false;
+  private deepSleepSinceMs = 0;
   private idleTimer: number | null = null;
   private isIdlePacing = false;
   private lastFrameMs = 0;
@@ -2228,6 +2235,10 @@ export class KuroCatEngine3D {
   }
 
   public start(): void {
+    this.running = true;
+    if (this.displaySleeping) return;
+    this.deepSleepFrozen = false;
+    this.deepSleepSinceMs = 0;
     if (this.disposed || this.rafId !== null || this.idleTimer !== null) return;
     this.lastFrameMs = performance.now();
     this.directRafPrevMs = 0;
@@ -2236,6 +2247,8 @@ export class KuroCatEngine3D {
   }
 
   public stop(): void {
+    this.running = false;
+    this.deepSleepFrozen = false;
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
@@ -2298,7 +2311,7 @@ export class KuroCatEngine3D {
   }
 
   private readonly renderFrame = (nowMs: number): void => {
-    if (this.disposed) return;
+    if (this.disposed || !this.running || this.displaySleeping) { this.rafId=null; return; }
     const frameId = this.rafId;
     const workStart = performance.now();
 
@@ -2324,6 +2337,8 @@ export class KuroCatEngine3D {
 
     // Sleep particles continue drawing at the idle rate.
     const busy =
+      this.paws.L.down || this.paws.R.down || this.tailTap.down ||
+      (this.desk.isGamepadActive() && this.gpInputLive) ||
       this.elapsed - this.lastInput < 3.0 ||
       this.elapsed - this.cursorActiveAt < 2.4 ||
       this.isCross ||
@@ -2355,13 +2370,20 @@ export class KuroCatEngine3D {
       this.sleepTrimSent = false;
     }
 
+    if (this.sleepAmt > 0.96 && !busy) {
+      if (!this.deepSleepSinceMs) this.deepSleepSinceMs=nowMs;
+    } else { this.deepSleepSinceMs=0; }
+    const asleepMs=this.deepSleepSinceMs ? nowMs-this.deepSleepSinceMs : 0;
+    if (asleepMs>=600_000 && !busy && this.popups.length===0 && !this.fxList.some(fx=>fx.kind!=='z')) {
+      this.rafId=null;this.idleTimer=null;this.deepSleepFrozen=true;this.onDeepSleep?.();return;
+    }
     // Smart adaptive frame pacing:
     // - Calibrate VSync over first 8 active frames
     // - User Eco 30 FPS or Game Eco Mode: cap cleanly at 30 FPS (cuts GPU/CPU by 2x-8x!)
     // - On 60Hz monitors in normal mode: native direct rAF (0 timer jitter)
     // - On 120-240Hz monitors in normal mode: cap cleanly at 60 FPS (cuts 240Hz GPU/CPU by 4x!)
     // - Idle awake: ~18 FPS (55ms); Deep sleep: ~12 FPS (85ms)
-    const eco30 = this.gameActive || this.fpsCap === 30;
+    const eco30 = (this.gameActive && this.fpsCap !== 60) || this.fpsCap === 30;
     if (busy && (this.vsyncSamples < 8 || (!eco30 && this.vsyncMs >= 13.5))) {
       this.isIdlePacing = false;
       this.directRafPrevMs = nowMs;
@@ -2376,7 +2398,7 @@ export class KuroCatEngine3D {
         ? 33.33
         : 16.67
       : this.sleepAmt > 0.95
-        ? 85
+        ? asleepMs>=300_000 ? 500 : asleepMs>=30_000 ? 250 : 100
         : 55;
     const sleepMs = Math.max(4, Math.round(targetMs - workMs - this.vsyncMs * 0.35));
 
@@ -2476,8 +2498,8 @@ export class KuroCatEngine3D {
     }
   }
 
-  public setKeyboardConfig(layout: KeyboardLayoutId, orient: KeyboardOrientation): void {
-    this.desk.rebuildBoard(layout, orient);
+  public setKeyboardConfig(layout: KeyboardLayoutId, orient: KeyboardOrientation, white = false): void {
+    this.desk.rebuildBoard(layout, orient, white);
     this.syncDeskFloorShadows();
     this.paws.L.keyId = null;
     this.paws.R.keyId = null;
@@ -2556,6 +2578,7 @@ export class KuroCatEngine3D {
 
   public setPrivacyMode(active: boolean): void {
     this.privacyMode = active;
+    this.wakeRendering();
     if (active) {
       this.desk.releaseAllKeys();
       this.paws.L.down = false;
@@ -2942,7 +2965,7 @@ export class KuroCatEngine3D {
           (this.desk.isRightEdgeTailKey(k.spec.id) ||
             (this.tailKeyMode === 'smart' && (k.spec.id === 'space' || k.spec.id === 'enter')));
     if (useTail) {
-      this.triggerTailKey(k.spec.id, k.spec.bubble || k.spec.label || k.spec.id);
+      this.triggerTailKey(k.spec.id, formatBubbleForVk(vk, k.spec, this.desk.getLayoutId()) || k.spec.label || k.spec.id);
       return;
     }
 
@@ -2962,7 +2985,7 @@ export class KuroCatEngine3D {
     this.sSquash.kick(0.32);
     this.sPitch.kick(0.75);
     if (this.showKeyBubbles) {
-      this.spawnKeyPopup(k.spec.id, k.spec.bubble || k.spec.label || k.spec.id, paw.side);
+      this.spawnKeyPopup(k.spec.id, formatBubbleForVk(vk, k.spec, this.desk.getLayoutId()) || k.spec.label || k.spec.id, paw.side);
     }
   }
 
@@ -3203,6 +3226,11 @@ export class KuroCatEngine3D {
   // ---- Internal helpers ----
 
   private wakeRendering(): void {
+    if (!this.running || this.displaySleeping || this.disposed) return;
+    if (this.deepSleepFrozen) {
+      this.deepSleepFrozen=false;this.deepSleepSinceMs=0;this.lastFrameMs=performance.now();
+      if(this.rafId===null)this.rafId=requestAnimationFrame(this.renderFrame);return;
+    }
     // Only interrupt idle/sleep timers so active 60 FPS / 30 FPS pacing is never defeated by high-Hz mouse storms!
     if (this.idleTimer === null || !this.isIdlePacing) return;
     window.clearTimeout(this.idleTimer);
@@ -4153,7 +4181,8 @@ export class KuroCatEngine3D {
     // 9) Sleek Unified KuroCat Arms + Cozy Tucked Idle Belly Paws + Scruff / Edge-Peek Grip / Groom / Stretch / Knead!
     this.headMount.updateMatrixWorld(false);
     const updatePaw = (paw: PawTrack3D, isLeft: boolean) => {
-      const activeForMouse = isLeft && mousing && scruff < 0.12 && peek < 0.25;
+      const activeForGamepad=this.desk.isGamepadActive() && !this.privacyMode && !paw.down && scruff<0.12 && peek<0.22;
+      const activeForMouse = !activeForGamepad && isLeft && mousing && scruff < 0.12 && peek < 0.25;
       const activeForKey =
         Boolean(paw.keyId && (paw.down || t - paw.t0 < 0.52)) &&
         !this.asleep &&
@@ -4175,6 +4204,7 @@ export class KuroCatEngine3D {
 
       const wantTuck =
         !activeForMouse &&
+        !activeForGamepad &&
         !activeForKey &&
         !activeForScruff &&
         !activeForPeek &&
@@ -4217,6 +4247,10 @@ export class KuroCatEngine3D {
         return;
       }
 
+      if(activeForGamepad && !activeForKey){
+        const pts=this.desk.gamepadLimbTargets(this.deviceHandL,this.deviceHandR,this.deviceTail);
+        void pts;paw.pos.copy(paw.spring.step(isLeft?this.deviceHandL:this.deviceHandR,dt));paw.last.copy(paw.pos);return;
+      }
       if (activeForGroom && act) {
         const s = paw.side;
         if (actU < 0.44) {
@@ -4452,4 +4486,103 @@ export class KuroCatEngine3D {
       }
     }
   }
+  public setTabletActive(active: boolean): void {
+    const next = Boolean(active);
+    if (next !== this.desk.isTabletActive()) {
+      this.desk.setTabletActive(next);
+      this.lastCamKey = '';
+      this.wakeRendering();
+    }
+  }
+  public setGamepadActive(active: boolean): void {
+    const next = Boolean(active);
+    if (next !== this.desk.isGamepadActive()) {
+      this.desk.setGamepadActive(next);
+      if (!next) {
+        this.gpInputLive = false;
+        this.gpLastButtons = 0;
+        this.gpLastLtActive = false;
+        this.gpLastRtActive = false;
+        this.gpStickX = 0;
+        this.gpStickY = 0;
+        this.gpTailReach = 0;
+        this.gpTailHasPos = false;
+      } else {
+        this.sDeskHop.kick(0.24);
+        this.sSquash.kick(0.32);
+      }
+      this.lastCamKey = '';
+      this.wakeRendering();
+    }
+  }
+  private gpInputLive = false;
+  private gpLastButtons = 0;
+  private gpLastLtActive = false;
+  private gpLastRtActive = false;
+  private gpStickX = 0;
+  private gpStickY = 0;
+  private gpTailReach = 0;
+  private gpTailHasPos = false;
+  public onGamepadState(state: GamepadInputState): void {
+    this.desk.setGamepadState(state);
+    const buttons = (Number(state.buttons) || 0) & 0xffff;
+    const lx = clamp(Number(state.lx) || 0, -1, 1);
+    const ly = clamp(Number(state.ly) || 0, -1, 1);
+    const rx = clamp(Number(state.rx) || 0, -1, 1);
+    const ry = clamp(Number(state.ry) || 0, -1, 1);
+    const lt = clamp(Number(state.lt) || 0, 0, 1);
+    const rt = clamp(Number(state.rt) || 0, 0, 1);
+    const hasInput =
+      buttons !== 0 ||
+      Math.abs(lx) >= 0.04 ||
+      Math.abs(ly) >= 0.04 ||
+      Math.abs(rx) >= 0.04 ||
+      Math.abs(ry) >= 0.04 ||
+      lt >= 0.04 ||
+      rt >= 0.04;
+    this.gpInputLive = hasInput;
+    this.gpStickX = Math.abs(lx) >= Math.abs(rx) ? lx : rx;
+    this.gpStickY = Math.abs(ly) >= Math.abs(ry) ? ly : ry;
+    const newlyPressed = buttons & ~this.gpLastButtons;
+    const ltNow = lt > 0.18;
+    const rtNow = rt > 0.18;
+    const triggerNewlyPressed = (ltNow && !this.gpLastLtActive) || (rtNow && !this.gpLastRtActive);
+    this.gpLastButtons = buttons;
+    this.gpLastLtActive = ltNow;
+    this.gpLastRtActive = rtNow;
+    if (hasInput) {
+      this.wake('gentle');
+      this.lastGamepadInput = this.elapsed;
+      if (newlyPressed !== 0 || triggerNewlyPressed) {
+        this.strokes.push(this.elapsed);
+        this.sSquash.kick(0.18);
+      }
+      this.wakeRendering();
+    }
+  }
+  private lastGamepadInput = -100;
+  public setTrackpad(enabled: boolean): void {
+    this.desk.setTrackpad(enabled);
+    this.lastCamKey = '';
+    this.wakeRendering();
+  }
+  public onTrackpad(points: readonly PadPoint[]): void {
+    if (this.externalRenderHook) return;
+    if (!this.desk.pad.enabled) return;
+    this.desk.setContacts(points);
+    if (points.length) {
+      this.wake('abrupt');
+      this.lastMouse = this.elapsed;
+      this.paws.L.lastActive = this.elapsed;
+    }
+    this.wakeRendering();
+  }
+  private externalRenderHook: ((dt: number) => void) | null = null;
+  private deviceHandL=new THREE.Vector3();private deviceHandR=new THREE.Vector3();private deviceTail=new THREE.Vector3();
+  public setDisplaySleeping(sleeping: boolean): void {
+    if(this.displaySleeping===sleeping)return;this.displaySleeping=sleeping;
+    if(sleeping){if(this.rafId!==null)cancelAnimationFrame(this.rafId);if(this.idleTimer!==null)clearTimeout(this.idleTimer);this.rafId=null;this.idleTimer=null;}
+    else if(this.running){this.lastFrameMs=performance.now();this.deepSleepFrozen=false;this.deepSleepSinceMs=0;if(this.rafId===null)this.rafId=requestAnimationFrame(this.renderFrame);}
+  }
+  public getRenderStatus(){return {running:this.running,displaySleeping:this.displaySleeping,frozen:this.deepSleepFrozen};}
 }

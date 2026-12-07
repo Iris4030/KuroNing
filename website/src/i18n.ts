@@ -94,7 +94,6 @@ export interface KuroCatI18nBundle {
   prompts: Record<string, string>;
   skins: Record<string, string>;
   tailModeShort: Record<TailKeyMode, string>;
-  mcpSnippets: Record<'win' | 'mac' | 'http', { raw: string; html: string }>;
   fmt: {
     latestVersion: (tag: string) => string;
     heroDownloadWin: (size: string) => string;
@@ -104,7 +103,7 @@ export interface KuroCatI18nBundle {
     heroDownloadAndroid: (size: string) => string;
     heroDownloadIos: () => string;
     heroOsHint: (os: VisitorOS, size: string) => string;
-    layout: (id: '65' | '108') => string;
+    layout: (id: '65' | '98' | '108' | 'macbook') => string;
     orient: (o: 'cat' | 'viewer') => string;
     tailPickerBtn: (open: boolean, count: number) => string;
     tailPickerTitleDefault: (count: number) => string;
@@ -129,7 +128,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
     htmlLang: 'zh-CN',
     docTitle: 'KuroCat 官网 — 免费开源 3D 桌面打字小黑猫与 AI 伴侣 (Win/Mac/Linux/Android)',
     metaDesc:
-      'KuroCat 官方网站（kurocat.org · github.com/qianyiai/KuroCat）— 免费开源 3D/2D 透明置顶桌面打字小黑猫与 AI 编程伴侣（Bongo Cat 开源替代）。支持 Windows/macOS(Homebrew)/Linux/Android，6 款猫咪 + 大肥鱼、Claude/Codex/DeepSeek/豆包状态联动、OBS 免抠像透明源、输密码自动闭眼防偷窥与 MCP AI 捏猫。',
+      "KuroNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
     text: {
       'nav.back': '← 谦一',
       'nav.playground': '在线试玩',
@@ -137,12 +136,11 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'nav.download': '立即下载',
       'nav.quark': '☁️ 夸克网盘',
       'nav.features': '核心特性',
-      'nav.mcp': 'AI 捏猫',
       'hero.eyebrow': 'Windows · macOS · Linux · Android · Open Source',
       'hero.allPlatforms': '全部平台与版本',
       'hero.ghSource': 'GitHub 源码 ›',
       'hero.spec1Lbl': '原生 Rust 安装包体积',
-      'hero.spec2Val': '7 款 + MCP',
+      'hero.spec2Val': '3 款角色',
       'hero.spec2Lbl': '猫咪 & 鲸鱼娘 · AI 定制',
       'hero.spec3Val': 'Win / Mac / Linux / Android',
       'hero.spec3Lbl': 'Apple Silicon · Win7 · 麒麟 · Android 8+',
@@ -225,7 +223,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'dl.linuxArmDeb': 'ARM64 飞腾/麒麟 .deb（2.62 MB）',
       'dl.linuxX64AppImage': 'x86_64 AppImage（77.8 MB）›',
       'dl.linuxArmAppImage': 'ARM64 AppImage（76.0 MB）›',
-      'dl.tipGameTitle': '🎮 游戏全屏 / OBS 直播怎么显示小黑猫？（含反作弊安全提示）',
+      'dl.tipGameTitle': '🎮 游戏全屏怎么显示小黑猫？（含反作弊安全提示）',
       'feat.title': '把桌宠，做到强迫症级别的丝滑',
       'feat.whaleEyebrow': 'New Skin · 🐳 BigFish (鲸鱼娘) · 14s Video',
       'feat.whaleSpec1Val': '三线同动',
@@ -249,20 +247,13 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'feat.mouseSpec3Val': '一键升级',
       'feat.mouseSpec3Lbl': 'Win / Mac 静默重启',
       'bento.1Title': '双标签免滚动菜单 & 记忆穿透',
-      'bento.1Body': '右键浮窗拆分为「外观与互动 / 键盘·OBS·系统」双标签一屏看完，20%–150% 无级缩放不裁切；重启自动记住鼠标穿透锁定并带启动一键解锁防误锁。',
+      'bento.1Body': '右键浮窗拆分为「外观与互动 / 键盘·系统」双标签一屏看完，20%–150% 无级缩放不裁切；重启自动记住鼠标穿透锁定并带启动一键解锁防误锁。',
       'bento.2Title': '摸头眯眼 & 合成呼噜声',
       'bento.2Body': '鼠标移到猫头自动变身小手光标，来回抚摸触发慵懒眯眼与 Web Audio 24.5Hz 实时合成的温柔猫咪呼噜声。',
       'bento.3Title': '输密码自动闭眼防偷窥',
       'bento.3Body': '系统级自动识别 Windows / macOS 密码输入框：底层钩子拦截不外传按键，猫咪温柔闭眼、大肥鱼双手捂眼并遮蔽键帽与气泡。',
       'bento.4Title': 'GPU 合批重构 & 游戏自动省电',
       'bento.4Body': '3D 键帽图集合批与全 GPU 顶点变形，活跃态显卡占用直降 75%；检测到游戏自动切换 30 FPS 省电模式（最高降 88.5%），双显卡优先核显零负担。',
-      'mcp.p1Text': '💬 “帮我用 KuroCat MCP 捏一只英短蓝猫并切过去”',
-      'mcp.p2Text': '📸 “按这张我家猫的照片，给我定制一只专属桌宠！”',
-      'mcp.p3Text': '⚙️ “把桌宠缩放到 85%，切到 108 键面向观众”',
-      'mcp.copyShort': '复制',
-      'mcp.tabHttp': '本机 HTTP',
-      'mcp.footerMeta': '支持 7 个内置工具 · 0.4s 热重载',
-      'mcp.copyCfg': '复制配置',
       'growth.eyebrow': 'Live Growth · Real-Time Telemetry',
       'growth.title': '实时增长曲线',
       'growth.sub': '实时追踪全渠道累计下载量与 GitHub Stars 增长轨迹，移动鼠标查看各时段精确数据。',
@@ -278,8 +269,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'footer.releases': '所有版本 (Releases)',
       'footer.download': '全平台下载与校验',
       'footer.vsBongo': '对比 Bongo Cat',
-      'footer.obs': 'OBS 免抠像教程',
-      'footer.mcp': 'AI 捏猫 & MCP',
       'footer.security': '防伪安全公告',
       'alert.badge': '官方唯一主页',
       'alert.cta': '防伪公告与校验 →',
@@ -289,7 +278,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
         '<strong>kurocat.org</strong> 是 KuroCat 唯一官方网站（源码 <code>github.com/qianyiai/KuroCat</code>）。⚠️ 警惕假冒站 <strong>kurocat.net</strong>（其 64 MB <code>KuroCat.v5.1.0.zip</code> 含非官方 36 MB 程序与 50 MB 异常填充，高度疑似木马，切勿下载）！',
       'hero.title': 'KuroCat · 敲键盘的小黑猫<br /><span>住进你的桌面</span>',
       'hero.sub':
-        '免费开源的透明置顶桌面键鼠伴侣，支持 <strong>3D 手办 / 2D 经典</strong> 一键切换，超低占用不卡游戏。内置 <strong>6 款猫咪 + 大肥鱼</strong>，支持摸头呼噜、输密码自动闭眼、OBS 直播与 <strong>AI 捏猫</strong>。',
+        '免费开源的透明置顶桌面键鼠伴侣，支持 <strong>3D 手办 / 2D 经典</strong> 一键切换，超低占用不卡游戏。内置 <strong>6 款猫咪 + 大肥鱼</strong>，支持摸头呼噜、输密码自动闭眼、<strong>AI 捏猫</strong>。',
       'dl.sub':
         '所有安装包均内置 <strong>20%–150% 无级缩放</strong>、<strong>65% / 108 键随时切换</strong>、<strong>自定义尾巴拍键</strong> 与 <strong>App 内自动更新</strong>。<br />默认提供 <code>kurocat.org</code> 官方高速直链，同时保留 GitHub Releases 官方原链与 SHA-256 校验。',
       'quark.heroDesc':
@@ -315,7 +304,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'dl.linuxBody':
         '原生支持 X11 全局键鼠监听（免 root）与 Wayland <code>evdev</code> 降级、透明无边框置顶、鼠标穿透（按住 <code>Alt</code> 临时拖动）及开机自启。需要 <strong><code>glibc &gt;= 2.34</code></strong>（基于 Ubuntu 22.04+ / Debian 12+ / 银河麒麟 V11+，暂不支持基于 Ubuntu 20.04 / <code>glibc 2.31</code> 的银河麒麟 V10 SP1）。优先推荐下载轻量 <strong>.deb 安装包（2.7 MB）</strong>（需 <code>libwebkit2gtk-4.1-0</code>，双击或 <code>sudo apt install ./KuroCat-*.deb</code>）；无管理员权限可直接运行 <strong>.AppImage 绿色版</strong>（<code>chmod +x</code> 后双击）。',
       'dl.tipGameBody':
-        '<strong>① 单机与常规游戏</strong>：在 Win10/11 全屏优化（FSO）或「无边框窗口化」下内置持续 Z 序置顶守卫且绝不抢焦点；建议开启「锁定鼠标穿透」（按住 <code>Alt</code> 键随时临时拖动或右键解锁）。若游戏以管理员权限运行导致无法捕获键鼠，右键系统托盘点<strong>「以管理员身份重启（捕获游戏键鼠）」</strong>即可。<br /><strong>② OBS 直播 / 录屏（原生免抠像）</strong>：右键小猫或系统托盘点<strong>「复制 OBS 透明源地址」</strong>（自动开启本机 <code>http://127.0.0.1:27421/obs</code>，默认关闭零开销），在 OBS 添加「浏览器」来源即可直接获得原生 Alpha 透明通道（无需绿幕抠像，支持「仅 OBS 显示」隐藏桌面猫，密码防偷窥同步生效）。<br /><strong>③ 强内核反作弊网游</strong>（无畏契约、三角洲行动等）：建议游玩前右键系统托盘点一下<strong>「暂停监听并隐藏（游戏反作弊护航）」</strong>，彻底卸载钩子保护账号安全。',
+        '<strong>① 单机与常规游戏</strong>：在 Win10/11 全屏优化（FSO）或「无边框窗口化」下内置持续 Z 序置顶守卫且绝不抢焦点；建议开启「锁定鼠标穿透」（按住 <code>Alt</code> 键随时临时拖动或右键解锁）。若游戏以管理员权限运行导致无法捕获键鼠，右键系统托盘点<strong>「以管理员身份重启（捕获游戏键鼠）」</strong>即可。<br /><strong>③ 强内核反作弊网游</strong>（无畏契约、三角洲行动等）：建议游玩前右键系统托盘点一下<strong>「暂停监听并隐藏（游戏反作弊护航）」</strong>，彻底卸载钩子保护账号安全。',
       'feat.whaleHeadline': '新皮肤「大肥鱼」登场<br />鲸尾拍键 · 脸红大笑 · 密码捂眼',
       'feat.whaleBody':
         '内置全新 <strong>🐳 大肥鱼（鲸鱼娘）</strong> 桌宠皮肤：支持<strong>左手点鼠标 + 右手敲键盘 + 大鲸尾甩拍自定义按键</strong>三线同时开工；打字手速越快越害羞脸红，飙到高能连打直接笑开花；检测到系统密码输入框时自动<strong>乖巧闭眼、双手捂眼</strong>并隐藏所有键帽与气泡。',
@@ -325,9 +314,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'feat.mouseHeadline': '左右键独立分色按压<br />还有无感自升级',
       'feat.mouseBody':
         '鼠标左键（<code>L</code>）、右键（<code>R</code>）与中键滚轮彻底独立分区：左键亮起猫咪主强调色，右键呈现高对比珊瑚橙或天蓝色，带 3D 按下内阴影与 <code>LMB</code>/<code>RMB</code> 迷你气泡，支持双键同时按住！内置<strong>国内高速直连优先</strong>的自动更新检测（失败自动回退 GitHub），发现新版本时在猫头上方弹出小巧可关闭的更新胶囊（点 <code>×</code> 永久忽略当前版，下次发版自动再弹），一键完成 SHA-256 校验与静默升级。',
-      'mcp.headline': '发张自家猫的照片<br />让 AI 0.4 秒捏进你的桌面',
-      'mcp.body':
-        'KuroCat 原生内置 <strong>Stdio</strong> 与 <strong>本机 Streamable HTTP（<code>127.0.0.1:27420</code>）</strong> 双模式 MCP 服务端，无需安装 Node.js 或 Python。右键猫咪点「复制 MCP 配置」粘贴进 <strong>Claude Desktop / Cursor / Antigravity / Windsurf</strong>，即可用自然语言捏出任何毛色、虎斑、三花、胎记斑块与主题高亮，实时热更新无需重启。',
       'footer.credit': 'KuroCat 官方唯一主页 (<code>kurocat.org</code>) · MIT Open Source · Built by <a class="footer-home" href="https://qianyi.one/" rel="me noopener">谦一 (Qianyi)</a>',
     },
     placeholders: {
@@ -378,9 +364,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'feat.whaleDlFile': 'KuroCat-鲸鱼娘-14s竖屏演示.mp4',
     },
     prompts: {
-      'mcp.p1': '帮我用 KuroCat MCP 新增一只英短蓝猫，琥珀色大眼睛、浅灰蓝键盘高亮，并立刻切过去',
-      'mcp.p2': '看这张我家猫的照片，用 KuroCat MCP 按它的花色、耳尖和斑块位置给我定制一只专属桌宠！',
-      'mcp.p3': '把 KuroCat 缩放到 85%，切换为 108 键全尺寸键盘和面向观众视角',
     },
     skins: {
       black: '小黑猫',
@@ -396,20 +379,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       custom: '尾巴：自定义',
       edge: '尾巴：边缘',
       off: '尾巴：仅摆动',
-    },
-    mcpSnippets: {
-      win: {
-        raw: `{\n  "mcpServers": {\n    "kurocat": {\n      "command": "C:\\\\Users\\\\<你的用户名>\\\\AppData\\\\Local\\\\KuroCat\\\\KuroCat.exe",\n      "args": ["--mcp"]\n    }\n  }\n}`,
-        html: `<span class="c-dim">// Windows Stdio 模式（Claude / Cursor / Antigravity 通用）</span>\n{\n  <span class="c-key">"mcpServers"</span>: {\n    <span class="c-key">"kurocat"</span>: {\n      <span class="c-key">"command"</span>: <span class="c-str">"C:\\\\Users\\\\&lt;你的用户名&gt;\\\\AppData\\\\Local\\\\KuroCat\\\\KuroCat.exe"</span>,\n      <span class="c-key">"args"</span>: [<span class="c-str">"--mcp"</span>]\n    }\n  }\n}`,
-      },
-      mac: {
-        raw: `{\n  "mcpServers": {\n    "kurocat": {\n      "command": "/Applications/KuroCat.app/Contents/MacOS/KuroCat",\n      "args": ["--mcp"]\n    }\n  }\n}`,
-        html: `<span class="c-dim">// macOS Stdio 模式（零依赖直连 App 内置二进制）</span>\n{\n  <span class="c-key">"mcpServers"</span>: {\n    <span class="c-key">"kurocat"</span>: {\n      <span class="c-key">"command"</span>: <span class="c-str">"/Applications/KuroCat.app/Contents/MacOS/KuroCat"</span>,\n      <span class="c-key">"args"</span>: [<span class="c-str">"--mcp"</span>]\n    }\n  }\n}`,
-      },
-      http: {
-        raw: `{\n  "mcpServers": {\n    "kurocat": {\n      "url": "http://127.0.0.1:27420/mcp"\n    }\n  }\n}`,
-        html: `<span class="c-dim">// 本机 Streamable HTTP 模式（桌宠运行时直接连接）</span>\n{\n  <span class="c-key">"mcpServers"</span>: {\n    <span class="c-key">"kurocat"</span>: {\n      <span class="c-key">"url"</span>: <span class="c-str">"http://127.0.0.1:27420/mcp"</span>\n    }\n  }\n}`,
-      },
     },
     fmt: {
       latestVersion: (tag) => `最新版本 ${tag}`,
@@ -431,7 +400,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
         if (os === 'ios') return '已识别当前设备：<strong>iOS / iPadOS</strong> · 暂仅支持电脑端与 Android，请在电脑或安卓手机下载';
         return '已识别当前系统：<strong>Windows 10 / 11 (x64)</strong> · 同样提供 macOS / Linux / Android 版';
       },
-      layout: (id) => (id === '108' ? '108 全尺寸' : '65% 紧凑'),
+      layout: (id) => id === 'macbook' ? 'MacBook' : id === '98' ? '98' : (id === '108' ? '108 全尺寸' : '65% 紧凑'),
       orient: (o) => (o === 'viewer' ? '面向观众' : '面向猫咪'),
       tailPickerBtn: (open, count) =>
         open ? `✓ 正在点选（已选 ${count} 键）` : `🐾 点选尾巴按键（${count}）`,
@@ -457,9 +426,9 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
 
   en: {
     htmlLang: 'en',
-    docTitle: 'KuroCat Official — Free Open-Source 3D Desktop Typing Cat & AI Companion (Win/Mac/Linux/Android)',
+    docTitle: "KuroNing · Desktop Companion",
     metaDesc:
-      'KuroCat Official Website (kurocat.org · github.com/qianyiai/KuroCat) — Free open-source 3D/2D transparent desktop typing cat & AI coding companion (Bongo Cat alternative) for Windows, macOS (Homebrew), Linux & Android: 6 cats + BigFish, Claude/Codex/DeepSeek status sync, OBS transparent source, password privacy guard & built-in MCP AI studio.',
+      "KuroNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
     text: {
       'nav.back': '← Qianyi',
       'nav.playground': 'Playground',
@@ -467,12 +436,11 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'nav.download': 'Download',
       'nav.quark': '☁️ Quark Drive',
       'nav.features': 'Features',
-      'nav.mcp': 'AI MCP',
       'hero.eyebrow': 'Windows · macOS · Linux · Android · Open Source',
       'hero.allPlatforms': 'All Platforms',
       'hero.ghSource': 'GitHub Source ›',
       'hero.spec1Lbl': 'Native Rust Installer Size',
-      'hero.spec2Val': '7 Skins + MCP',
+      'hero.spec2Val': "3",
       'hero.spec2Lbl': 'Cats & Whale-Girl · AI Studio',
       'hero.spec3Val': 'Win / Mac / Linux / Android',
       'hero.spec3Lbl': 'Apple Silicon · Win7 · Android 8+',
@@ -555,7 +523,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'dl.linuxArmDeb': 'ARM64 .deb (2.62 MB)',
       'dl.linuxX64AppImage': 'x86_64 AppImage (77.8 MB) ›',
       'dl.linuxArmAppImage': 'ARM64 AppImage (76.0 MB) ›',
-      'dl.tipGameTitle': '🎮 Fullscreen Games, OBS Streaming & Anti-Cheat Guide',
+      'dl.tipGameTitle': '🎮 Fullscreen Games & Anti-Cheat Guide',
       'feat.title': 'Desktop Pet Engineering, Polished to Every Pixel',
       'feat.whaleEyebrow': 'New Skin · 🐳 BigFish (Whale-Girl) · 14s Video',
       'feat.whaleSpec1Val': '3-Limb Sync',
@@ -579,20 +547,13 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'feat.mouseSpec3Val': '1-Click Update',
       'feat.mouseSpec3Lbl': 'Silent Win & Mac Upgrade',
       'bento.1Title': '2-Tab Zero-Scroll Menu & Persistent Lock',
-      'bento.1Body': 'Split into Appearance and Keyboard/OBS/System tabs so everything fits on one screen—plus 20%–150% scaling and persistent click-through lock with a one-click startup Unlock pill.',
+      'bento.1Body': 'Split into Appearance and Keyboard/System tabs so everything fits on one screen—plus 20%–150% scaling and persistent click-through lock with a one-click startup Unlock pill.',
       'bento.2Title': 'Head Petting & Synthesized Purr',
       'bento.2Body': 'Hover over the cat’s head and pet back-and-forth to trigger happy squinting eyes and gentle 24.5Hz Web Audio purring.',
       'bento.3Title': 'Auto Password Privacy Guard',
       'bento.3Body': 'Detects Windows & macOS password fields at the OS level—intercepting keystrokes in Rust while cats close their eyes and BigFish covers hers.',
       'bento.4Title': 'Instanced GPU & Game Auto-Eco Mode',
       'bento.4Body': 'Instanced 3D keycap batching and GPU vertex deformation cut active GPU usage by 75%; auto 30 FPS Game Eco Mode cuts it by up to 88.5% while favoring iGPU on laptops.',
-      'mcp.p1Text': '💬 "Create a British Shorthair blue cat via KuroCat MCP and switch to it"',
-      'mcp.p2Text': '📸 "Look at this photo of my cat and design a matching KuroCat skin!"',
-      'mcp.p3Text': '⚙️ "Scale KuroCat to 85% and switch to 108-key viewer perspective"',
-      'mcp.copyShort': 'Copy',
-      'mcp.tabHttp': 'Local HTTP',
-      'mcp.footerMeta': '7 Built-in Tools · 0.4s Live Hot-Reload',
-      'mcp.copyCfg': 'Copy Config',
       'growth.eyebrow': 'Live Growth · Real-Time Telemetry',
       'growth.title': 'Live Growth Curve',
       'growth.sub': 'Real-time trajectory of cumulative downloads across all mirrors and GitHub Stars—hover to inspect any timestamp.',
@@ -608,8 +569,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'footer.releases': 'All Releases',
       'footer.download': 'All-Platform Downloads',
       'footer.vsBongo': 'KuroCat vs Bongo Cat',
-      'footer.obs': 'OBS Transparent Guide',
-      'footer.mcp': 'AI MCP Studio',
       'footer.security': 'Security Advisory',
       'alert.badge': 'ONLY OFFICIAL SITE',
       'alert.cta': 'Security Advisory →',
@@ -619,7 +578,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
         '<strong>kurocat.org</strong> is the ONLY official KuroCat website (<code>github.com/qianyiai/KuroCat</code>). ⚠️ WARNING: Impersonator <strong>kurocat.net</strong> distributes an unauthorized 64 MB <code>KuroCat.v5.1.0.zip</code> padded with 50 MiB junk &amp; a fake 36 MB binary — do NOT download or run it!',
       'hero.title': 'KuroCat — A Typing Black Cat<br /><span>Living on Your Desktop</span>',
       'hero.sub':
-        'A free, open-source transparent desktop typing companion with instant <strong>3D / 2D</strong> switching and ultra-low GPU overhead. Includes <strong>6 cats + BigFish</strong>, head-pat purring, password privacy guard, OBS overlay, and <strong>AI cat studio</strong>.',
+        'A free, open-source transparent desktop typing companion with instant <strong>3D / 2D</strong> switching and ultra-low GPU overhead. Includes <strong>6 cats + BigFish</strong>, head-pat purring, password privacy guard, and <strong>AI cat studio</strong>.',
       'dl.sub':
         'Every build includes <strong>20%–150% smooth scaling</strong>, <strong>65% / 108-key switching</strong>, <strong>customizable tail keys</strong>, and <strong>in-app auto-updates</strong>.<br />Fast official CDN mirrors on <code>kurocat.org</code> alongside official GitHub Releases with SHA-256 verification.',
       'quark.heroDesc':
@@ -627,7 +586,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'quark.dlBody':
         'Official folder synced with Windows, macOS &amp; Android builds — fast direct access in China, and opening via Quark Drive also supports free open-source maintenance. In Quark Drive App, copy code <code>/~f3813cZv6O~:/</code>.',
       'dl.winDesc':
-        'Starts with the 65% compact layout and adds Desktop, Start Menu & Uninstaller shortcuts. Right-click anytime for <strong>108-key full-size</strong>, <strong>custom tail keys</strong>, OBS source & one-click updates.',
+        'Starts with the 65% compact layout and adds Desktop, Start Menu & Uninstaller shortcuts. Right-click anytime for <strong>108-key full-size</strong>, <strong>custom tail keys</strong>, one-click updates.',
       'dl.macDesc':
         'Native ARM64 + x86_64 Universal DMG supporting Apple Silicon M1–M4 and Intel Macs (macOS 10.15 Catalina+). Includes 65%/108-key layouts, all 6 cats & BigFish. Open <code>.dmg</code> and drag to Applications.',
             'dl.androidDesc':
@@ -645,7 +604,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'dl.linuxBody':
         'Native rootless X11 <code>XRecord</code> global hooks with Wayland <code>evdev</code> fallback, borderless transparency, click-through (hold <code>Alt</code> to drag) & autostart. Requires <strong><code>glibc &gt;= 2.34</code></strong> (Ubuntu 22.04+ / Debian 12+ / KylinOS V11+; not compatible with Ubuntu 20.04 / <code>glibc 2.31</code>). Use lightweight <strong>.deb (2.7 MB)</strong> (requires <code>libwebkit2gtk-4.1-0</code>) or portable <strong>.AppImage</strong>.',
       'dl.tipGameBody':
-        '<strong>① Fullscreen &amp; Borderless Games</strong>: Built-in non-focus-stealing topmost guard for FSO &amp; borderless windows; enable Click-Through Lock (hold <code>Alt</code> anytime to move). For admin games, use tray → <strong>Restart as Administrator</strong>.<br /><strong>② OBS Streaming (Zero Chroma-Key)</strong>: Right-click pet or tray → <strong>Copy OBS Transparent Source URL</strong> (starts local <code>http://127.0.0.1:27421/obs</code>, off by default with zero overhead) and add as an OBS Browser Source for native Alpha transparency + OBS-Only mode + synced password guard.<br /><strong>③ Kernel Anti-Cheat Games</strong> (Valorant, etc.): Use tray → <strong>Pause Hook &amp; Hide (Anti-Cheat Safe Mode)</strong> before launching to fully unload global hooks.',
+        '<strong>① Fullscreen &amp; Borderless Games</strong>: Built-in non-focus-stealing topmost guard for FSO &amp; borderless windows; enable Click-Through Lock (hold <code>Alt</code> anytime to move). For admin games, use tray → <strong>Restart as Administrator</strong>.<br /><strong>③ Kernel Anti-Cheat Games</strong> (Valorant, etc.): Use tray → <strong>Pause Hook &amp; Hide (Anti-Cheat Safe Mode)</strong> before launching to fully unload global hooks.',
       'feat.whaleHeadline': 'Meet "BigFish" Whale-Girl<br />Tail Slaps · Speed Blush · Privacy Shield',
       'feat.whaleBody':
         'Our built-in <strong>🐳 BigFish (whale-girl)</strong> skin supports simultaneous <strong>left-hand mouse + right-hand typing + splashing whale-tail key slaps</strong>. Type faster to make her blush and burst into a happy smile; focus any password field and she covers her eyes with both hands while hiding every keycap.',
@@ -655,9 +614,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'feat.mouseHeadline': 'Independent L / R Click Colors<br />&amp; Seamless In-App Auto-Updater',
       'feat.mouseBody':
         'Left (<code>L</code>), Right (<code>R</code>), and scroll/middle clicks glow independently with contrasting accent colors, 3D pressed shadows, and mini <code>LMB</code>/<code>RMB</code> badges—supporting dual-button holds. Fast CDN-first update checks (with GitHub fallback) pop a compact dismissible update pill above the pet for SHA-256 verified one-click upgrades.',
-      'mcp.headline': 'Share a Photo of Your Cat<br />AI Sculpts It in 0.4 Seconds',
-      'mcp.body':
-        'KuroCat ships with both <strong>Stdio</strong> and <strong>Local Streamable HTTP (<code>127.0.0.1:27420</code>)</strong> MCP servers inside the single binary—no Node.js or Python needed. Click "Copy MCP Config" and paste into <strong>Claude Desktop / Cursor / Antigravity / Windsurf</strong> to design any coat, tabby stripes, calico patches, or eye colors with instant hot-reload.',
       'footer.credit': 'KuroCat Official Website (<code>kurocat.org</code>) · MIT Open Source · Built by <a class="footer-home" href="https://qianyi.one/?lang=en" rel="me noopener">Qianyi</a>',
     },
     placeholders: {
@@ -708,9 +664,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'feat.whaleDlFile': 'KuroCat-BigFish-14s-Vertical-Demo.mp4',
     },
     prompts: {
-      'mcp.p1': 'Use KuroCat MCP to create a British Shorthair blue cat with amber eyes and ice-blue keycaps, and switch to it now',
-      'mcp.p2': 'Look at this photo of my cat and design a custom KuroCat desktop pet matching its fur pattern and markings!',
-      'mcp.p3': 'Scale KuroCat to 85% and switch to the 108-key full-size viewer-facing keyboard',
     },
     skins: {
       black: 'Black Cat',
@@ -726,20 +679,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       custom: 'Tail: Custom',
       edge: 'Tail: Edge',
       off: 'Tail: Wag Only',
-    },
-    mcpSnippets: {
-      win: {
-        raw: `{\n  "mcpServers": {\n    "kurocat": {\n      "command": "C:\\\\Users\\\\<YourUsername>\\\\AppData\\\\Local\\\\KuroCat\\\\KuroCat.exe",\n      "args": ["--mcp"]\n    }\n  }\n}`,
-        html: `<span class="c-dim">// Windows Stdio Mode (Claude / Cursor / Antigravity)</span>\n{\n  <span class="c-key">"mcpServers"</span>: {\n    <span class="c-key">"kurocat"</span>: {\n      <span class="c-key">"command"</span>: <span class="c-str">"C:\\\\Users\\\\&lt;YourUsername&gt;\\\\AppData\\\\Local\\\\KuroCat\\\\KuroCat.exe"</span>,\n      <span class="c-key">"args"</span>: [<span class="c-str">"--mcp"</span>]\n    }\n  }\n}`,
-      },
-      mac: {
-        raw: `{\n  "mcpServers": {\n    "kurocat": {\n      "command": "/Applications/KuroCat.app/Contents/MacOS/KuroCat",\n      "args": ["--mcp"]\n    }\n  }\n}`,
-        html: `<span class="c-dim">// macOS Stdio Mode (zero dependencies, built into app binary)</span>\n{\n  <span class="c-key">"mcpServers"</span>: {\n    <span class="c-key">"kurocat"</span>: {\n      <span class="c-key">"command"</span>: <span class="c-str">"/Applications/KuroCat.app/Contents/MacOS/KuroCat"</span>,\n      <span class="c-key">"args"</span>: [<span class="c-str">"--mcp"</span>]\n    }\n  }\n}`,
-      },
-      http: {
-        raw: `{\n  "mcpServers": {\n    "kurocat": {\n      "url": "http://127.0.0.1:27420/mcp"\n    }\n  }\n}`,
-        html: `<span class="c-dim">// Local Streamable HTTP Mode (connect while KuroCat is running)</span>\n{\n  <span class="c-key">"mcpServers"</span>: {\n    <span class="c-key">"kurocat"</span>: {\n      <span class="c-key">"url"</span>: <span class="c-str">"http://127.0.0.1:27420/mcp"</span>\n    }\n  }\n}`,
-      },
     },
     fmt: {
       latestVersion: (tag) => `Latest ${tag}`,
@@ -761,7 +700,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
         if (os === 'ios') return 'Detected your device: <strong>iOS / iPadOS</strong> · Available for Windows, macOS, Linux &amp; Android below';
         return 'Detected your OS: <strong>Windows 10 / 11 (x64)</strong> · Also available for macOS / Linux / Android';
       },
-      layout: (id) => (id === '108' ? '108 Full-Size' : '65% Compact'),
+      layout: (id) => id === 'macbook' ? 'MacBook' : id === '98' ? '98' : (id === '108' ? '108 Full-Size' : '65% Compact'),
       orient: (o) => (o === 'viewer' ? 'Viewer View' : 'Cat View'),
       tailPickerBtn: (open, count) =>
         open ? `✓ Picking (${count} selected)` : `🐾 Pick Tail Keys (${count})`,
@@ -789,7 +728,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
     htmlLang: 'ja',
     docTitle: 'KuroCat 公式サイト — 無料オープンソース 3D デスクトップタイピング黒猫 & AI コンパニオン (Win/Mac/Linux/Android)',
     metaDesc:
-      'KuroCat 公式サイト（kurocat.org · github.com/qianyiai/KuroCat）— Windows / macOS (Homebrew) / Linux / Android 対応の無料オープンソース 3D/2D 透過デスクトップタイピング黒猫＆AI コーディングコンパニオン（Bongo Cat 代替）。猫 6 種＋クジラ娘、Claude/Codex/DeepSeek 連携、OBS 透過ソース、パスワード保護、内蔵 MCP AI カスタム対応。',
+      "KuroNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
     text: {
       'nav.back': '← 謙一',
       'nav.playground': '体験版',
@@ -797,12 +736,11 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'nav.download': 'ダウンロード',
       'nav.quark': '☁️ Quark クラウド',
       'nav.features': '主な機能',
-      'nav.mcp': 'AI カスタム',
       'hero.eyebrow': 'Windows · macOS · Linux · Android · Open Source',
       'hero.allPlatforms': '全プラットフォーム',
       'hero.ghSource': 'GitHub ソース ›',
       'hero.spec1Lbl': 'Rust ネイティブ導入サイズ',
-      'hero.spec2Val': '7 種 + MCP',
+      'hero.spec2Val': "3",
       'hero.spec2Lbl': '猫 & クジラ娘 · AI 制作',
       'hero.spec3Val': 'Win / Mac / Linux / Android',
       'hero.spec3Lbl': 'Apple Silicon · Win7 · Android 8+',
@@ -885,7 +823,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'dl.linuxArmDeb': 'ARM64 .deb（2.62 MB）',
       'dl.linuxX64AppImage': 'x86_64 AppImage（77.8 MB）›',
       'dl.linuxArmAppImage': 'ARM64 AppImage（76.0 MB）›',
-      'dl.tipGameTitle': '🎮 フルスクリーンゲーム・OBS 配信・アンチチート案内',
+      'dl.tipGameTitle': '🎮 フルスクリーンゲーム・アンチチート案内',
       'feat.title': '1 ピクセルまでこだわり抜いた滑らかさ',
       'feat.whaleEyebrow': 'New Skin · 🐳 クジラ娘（BigFish）· 14s Video',
       'feat.whaleSpec1Val': '3 系統同時動作',
@@ -909,20 +847,13 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'feat.mouseSpec3Val': '1 クリック更新',
       'feat.mouseSpec3Lbl': 'Win / Mac 自動再起動アップデート',
       'bento.1Title': '2 タブ式スクロール不要メニュー & 透過ロック記憶',
-      'bento.1Body': '「外観と操作 / キーボード・OBS・システム」の 2 タブで 1 画面完結。20%–150% ズーム対応＆再起動後もクリック透過を維持し、起動時ワンクリック解除バー付き。',
+      'bento.1Body': '「外観と操作 / キーボード・システム」の 2 タブで 1 画面完結。20%–150% ズーム対応＆再起動後もクリック透過を維持し、起動時ワンクリック解除バー付き。',
       'bento.2Title': 'なでなで細目 & 合成ゴロゴロ音',
       'bento.2Body': '猫の頭を往復でなでると気持ちよさそうに目を細め、Web Audio 24.5Hz 合成のやさしいゴロゴロ音が鳴ります。',
       'bento.3Title': 'パスワード自動目隠し保護',
       'bento.3Body': 'Windows / macOS のパスワード欄を自動検知し Rust 層で打鍵を遮断。猫は目を閉じ、クジラ娘は両手で目を覆います。',
       'bento.4Title': 'GPU インスタンス描画 & ゲーム自動省電力',
       'bento.4Body': '3D キーキャップのインスタンス統合と GPU 頂点変形でアクティブ時 GPU 負荷 75% 削減。ゲーム起動中は自動で 30 FPS 省電力（最大 88.5% 削減）へ切替。',
-      'mcp.p1Text': '💬 「KuroCat MCP でブリティッシュショートヘアを作って切り替えて」',
-      'mcp.p2Text': '📸 「うちの猫の写真に合わせて専用ペットを作って！」',
-      'mcp.p3Text': '⚙️ 「85% に縮小して 108 キー・視聴者目線に切り替えて」',
-      'mcp.copyShort': 'コピー',
-      'mcp.tabHttp': 'ローカル HTTP',
-      'mcp.footerMeta': '内蔵 7 ツール対応 · 0.4 秒ホットリロード',
-      'mcp.copyCfg': '設定をコピー',
       'growth.eyebrow': 'Live Growth · Real-Time Telemetry',
       'growth.title': 'リアルタイム成長グラフ',
       'growth.sub': '全チャネル累計ダウンロード数と GitHub Stars の推移をリアルタイム表示。グラフ上でカーソルを動かすと詳細を確認できます。',
@@ -938,8 +869,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'footer.releases': '全リリース (Releases)',
       'footer.download': '全プラットフォーム DL',
       'footer.vsBongo': 'Bongo Cat 比較',
-      'footer.obs': 'OBS 透過配信ガイド',
-      'footer.mcp': 'AI MCP カスタム',
       'footer.security': '偽サイト注意・セキュリティ',
       'alert.badge': '唯一の公式サイト',
       'alert.cta': '偽サイト警告・検証 →',
@@ -949,7 +878,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
         '<strong>kurocat.org</strong> が KuroCat 唯一の公式サイトです（<code>github.com/qianyiai/KuroCat</code>）。⚠️ 偽サイト <strong>kurocat.net</strong> の 64 MB <code>KuroCat.v5.1.0.zip</code> は 50 MiB の異常パディングと非公式 36 MB 実行ファイルを含む危険な偽ビルドのため絶対に実行しないでください！',
       'hero.title': 'KuroCat · キーボードを叩く黒猫が<br /><span>あなたのデスクトップに</span>',
       'hero.sub':
-        '無料・オープンソースの透過デスクトップ相棒。<strong>3D / 2D</strong> をワンクリックで切替でき、ゲーム中も超低負荷で動作します。<strong>猫 6 種 + クジラ娘</strong>、なでなでゴロゴロ、パスワード自動保護、OBS 透過配信、<strong>AI カスタム猫</strong> に対応。',
+        '無料・オープンソースの透過デスクトップ相棒。<strong>3D / 2D</strong> をワンクリックで切替でき、ゲーム中も超低負荷で動作します。<strong>猫 6 種 + クジラ娘</strong>、なでなでゴロゴロ、パスワード自動保護、<strong>AI カスタム猫</strong> に対応。',
       'dl.sub':
         '全パッケージに <strong>20%–150% 無段階ズーム</strong>・<strong>65% / 108 キー切替</strong>・<strong>しっぽキー選択</strong>・<strong>アプリ内自動更新</strong> を内蔵。<br /><code>kurocat.org</code> 公式高速ミラーと GitHub Releases 公式リンク（SHA-256 検証対応）を用意しています。',
       'quark.heroDesc':
@@ -957,7 +886,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'quark.dlBody':
         'Windows・macOS・Android 最新パッケージを公式同期中。リンクを開くだけで無料オープンソース開発の応援になります。Quark アプリではコード <code>/~f3813cZv6O~:/</code> をコピーして開けます。',
       'dl.winDesc':
-        '初期配列は 65% コンパクト。デスクトップアイコンやアンインストーラーを自動作成し、右クリックから <strong>108 フルサイズ</strong>・<strong>しっぽキー指定</strong>・OBS 透過ソース・自動更新へいつでも切替できます。',
+        '初期配列は 65% コンパクト。デスクトップアイコンやアンインストーラーを自動作成し、右クリックから <strong>108 フルサイズ</strong>・<strong>しっぽキー指定</strong>・自動更新へいつでも切替できます。',
       'dl.macDesc':
         'Apple Silicon (M1–M4) と Intel Mac（macOS 10.15 Catalina 以降）両対応の Universal DMG。65%/108 キーと全 7 スキンを内蔵。<code>.dmg</code> を開いて「アプリケーション」へドラッグするだけです。',
             'dl.androidDesc':
@@ -975,7 +904,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'dl.linuxBody':
         'root 不要の X11 <code>XRecord</code> 監視と Wayland <code>evdev</code> フォールバック、透過最前面・クリック透過（<code>Alt</code> ドラッグ）・自動起動に対応。<strong><code>glibc &gt;= 2.34</code></strong>（Ubuntu 22.04+ / Debian 12+ / KylinOS V11+）が必要です。軽量な <strong>.deb（2.7 MB）</strong>（要 <code>libwebkit2gtk-4.1-0</code>）または <strong>.AppImage</strong> をお選びください。',
       'dl.tipGameBody':
-        '<strong>① フルスクリーン＆ボーダレスゲーム</strong>：フォーカスを奪わない最前面ガードを内蔵（マウス透過ロック＋<code>Alt</code> 一時解除推奨）。管理者権限ゲームではトレイから <strong>管理者として再起動</strong> できます。<br /><strong>② OBS 透過配信（クロマキー不要）</strong>：右クリックまたはトレイから <strong>OBS 透過ソース URL をコピー</strong>（<code>http://127.0.0.1:27421/obs</code>、初期 OFF で負荷ゼロ）。OBS のブラウザソースに追加するだけで透過表示＆「OBS のみ表示」＆パスワード保護連動に対応します。<br /><strong>③ カーネル型アンチチート搭載ゲーム</strong>（VALORANT 等）：プレイ前にトレイの <strong>監視を一時停止して非表示</strong> をオンにすると安全にフックを解除できます。',
+        '<strong>① フルスクリーン＆ボーダレスゲーム</strong>：フォーカスを奪わない最前面ガードを内蔵（マウス透過ロック＋<code>Alt</code> 一時解除推奨）。管理者権限ゲームではトレイから <strong>管理者として再起動</strong> できます。<br /><strong>③ カーネル型アンチチート搭載ゲーム</strong>（VALORANT 等）：プレイ前にトレイの <strong>監視を一時停止して非表示</strong> をオンにすると安全にフックを解除できます。',
       'feat.whaleHeadline': '新スキン「クジラ娘」登場<br />クジラ尾打鍵・照れ笑顔・パスワード目隠し',
       'feat.whaleBody':
         '標準搭載の <strong>🐳 クジラ娘（BigFish）</strong> は <strong>左手マウス + 右手タイピング + 水しぶき付きクジラ尾打鍵</strong> の 3 系統同時動作に対応。高速タイピングで頬が染まり満面の笑顔に、パスワード入力時は両手で目を覆って入力を隠します。',
@@ -985,9 +914,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'feat.mouseHeadline': '左右クリックを別カラーで発光<br />アプリ内ワンクリック自動更新',
       'feat.mouseBody':
         '左（<code>L</code>）・右（<code>R</code>）・中/ホイールをコントラスト配色と 3D 影、ミニ <code>LMB</code>/<code>RMB</code> バッジで明確に識別（同時押し対応）。高速 CDN 優先（GitHub フォールバック）の自動更新チェックにより、新バージョン配信時はペット頭上に閉じられる小型更新ピルを表示し、SHA-256 検証付きでシームレスに更新できます。',
-      'mcp.headline': '愛猫の写真から<br />AI が 0.4 秒でデスクトップへ再現',
-      'mcp.body':
-        'Node.js も Python も不要。単体アプリに <strong>Stdio</strong> と <strong>ローカル Streamable HTTP（<code>127.0.0.1:27420</code>）</strong> MCP サーバーを内蔵しています。右クリック「MCP 設定をコピー」を <strong>Claude Desktop / Cursor / Antigravity / Windsurf</strong> に貼るだけで、毛色や柄・瞳の色を自然言語で自由作成できます。',
       'footer.credit': 'KuroCat 公式サイト (<code>kurocat.org</code>) · MIT Open Source · Built by <a class="footer-home" href="https://qianyi.one/?lang=ja" rel="me noopener">謙一 (Qianyi)</a>',
     },
     placeholders: {
@@ -1038,9 +964,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'feat.whaleDlFile': 'KuroCat-クジラ娘-14秒縦型デモ.mp4',
     },
     prompts: {
-      'mcp.p1': 'KuroCat MCP を使って、琥珀色の瞳とアイスブルーのキーハイライトを持つブリティッシュショートヘアを作ってすぐ切り替えて',
-      'mcp.p2': 'このうちの猫の写真を見て、KuroCat MCP で毛色と模様を再現した専用デスクトップペットを作って！',
-      'mcp.p3': 'KuroCat を 85% に縮小して、108 キー・視聴者目線に切り替えて',
     },
     skins: {
       black: '黒猫',
@@ -1056,20 +979,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       custom: 'しっぽ：カスタム',
       edge: 'しっぽ：端のみ',
       off: 'しっぽ：揺れのみ',
-    },
-    mcpSnippets: {
-      win: {
-        raw: `{\n  "mcpServers": {\n    "kurocat": {\n      "command": "C:\\\\Users\\\\<ユーザー名>\\\\AppData\\\\Local\\\\KuroCat\\\\KuroCat.exe",\n      "args": ["--mcp"]\n    }\n  }\n}`,
-        html: `<span class="c-dim">// Windows Stdio モード（Claude / Cursor / Antigravity 共通）</span>\n{\n  <span class="c-key">"mcpServers"</span>: {\n    <span class="c-key">"kurocat"</span>: {\n      <span class="c-key">"command"</span>: <span class="c-str">"C:\\\\Users\\\\&lt;ユーザー名&gt;\\\\AppData\\\\Local\\\\KuroCat\\\\KuroCat.exe"</span>,\n      <span class="c-key">"args"</span>: [<span class="c-str">"--mcp"</span>]\n    }\n  }\n}`,
-      },
-      mac: {
-        raw: `{\n  "mcpServers": {\n    "kurocat": {\n      "command": "/Applications/KuroCat.app/Contents/MacOS/KuroCat",\n      "args": ["--mcp"]\n    }\n  }\n}`,
-        html: `<span class="c-dim">// macOS Stdio モード（外部依存なし・アプリ内蔵バイナリ直結）</span>\n{\n  <span class="c-key">"mcpServers"</span>: {\n    <span class="c-key">"kurocat"</span>: {\n      <span class="c-key">"command"</span>: <span class="c-str">"/Applications/KuroCat.app/Contents/MacOS/KuroCat"</span>,\n      <span class="c-key">"args"</span>: [<span class="c-str">"--mcp"</span>]\n    }\n  }\n}`,
-      },
-      http: {
-        raw: `{\n  "mcpServers": {\n    "kurocat": {\n      "url": "http://127.0.0.1:27420/mcp"\n    }\n  }\n}`,
-        html: `<span class="c-dim">// ローカル Streamable HTTP モード（KuroCat 起動中に直接接続）</span>\n{\n  <span class="c-key">"mcpServers"</span>: {\n    <span class="c-key">"kurocat"</span>: {\n      <span class="c-key">"url"</span>: <span class="c-str">"http://127.0.0.1:27420/mcp"</span>\n    }\n  }\n}`,
-      },
     },
     fmt: {
       latestVersion: (tag) => `最新版 ${tag}`,
@@ -1091,7 +1000,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
         if (os === 'ios') return '端末を自動検出：<strong>iOS / iPadOS</strong> · 現在は PC（Win/Mac/Linux）と Android 向けを提供中';
         return 'OS を自動検出：<strong>Windows 10 / 11 (x64)</strong> · macOS / Linux / Android 版もあり';
       },
-      layout: (id) => (id === '108' ? '108 フルサイズ' : '65% コンパクト'),
+      layout: (id) => id === 'macbook' ? 'MacBook' : id === '98' ? '98' : (id === '108' ? '108 フルサイズ' : '65% コンパクト'),
       orient: (o) => (o === 'viewer' ? '視聴者目線' : '猫目線'),
       tailPickerBtn: (open, count) =>
         open ? `✓ 選択中（${count} キー）` : `🐾 しっぽキー選択（${count}）`,
@@ -1119,7 +1028,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
     htmlLang: 'ko',
     docTitle: 'KuroCat 공식 사이트 — 무료 오픈소스 3D 바탕화면 타이핑 검은 고양이 & AI 컴패니언 (Win/Mac/Linux/Android)',
     metaDesc:
-      'KuroCat 공식 웹사이트(kurocat.org · github.com/qianyiai/KuroCat) — Windows, macOS (Homebrew), Linux, Android를 지원하는 무료 오픈소스 3D/2D 투명 바탕화면 타이핑 검은 고양이 & AI 코딩 컴패니언(Bongo Cat 대안). 고양이 6종 + 고래소녀, Claude/Codex/DeepSeek 연동, OBS 투명 소스, 비밀번호 자동 눈 가리기, 내장 MCP AI 커스텀 지원.',
+      "KuroNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
     text: {
       'nav.back': '← Qianyi',
       'nav.playground': '체험판',
@@ -1127,12 +1036,11 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'nav.download': '다운로드',
       'nav.quark': '☁️ Quark 클라우드',
       'nav.features': '핵심 기능',
-      'nav.mcp': 'AI 커스텀',
       'hero.eyebrow': 'Windows · macOS · Linux · Android · Open Source',
       'hero.allPlatforms': '전체 플랫폼',
       'hero.ghSource': 'GitHub 소스 ›',
       'hero.spec1Lbl': '네이티브 Rust 설치 용량',
-      'hero.spec2Val': '7종 + MCP',
+      'hero.spec2Val': "3",
       'hero.spec2Lbl': '고양이 & 고래소녀 · AI 제작',
       'hero.spec3Val': 'Win / Mac / Linux / Android',
       'hero.spec3Lbl': 'Apple Silicon · Win7 · Android 8+',
@@ -1215,7 +1123,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'dl.linuxArmDeb': 'ARM64 .deb (2.62 MB)',
       'dl.linuxX64AppImage': 'x86_64 AppImage (77.8 MB) ›',
       'dl.linuxArmAppImage': 'ARM64 AppImage (76.0 MB) ›',
-      'dl.tipGameTitle': '🎮 전체화면 게임 · OBS 방송 · 안티치트 안전 가이드',
+      'dl.tipGameTitle': '🎮 전체화면 게임 · 안티치트 안전 가이드',
       'feat.title': '한 픽셀까지 집요하게 다듬은 부드러움',
       'feat.whaleEyebrow': 'New Skin · 🐳 고래소녀 (BigFish) · 14초 영상',
       'feat.whaleSpec1Val': '3부위 동시',
@@ -1239,20 +1147,13 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'feat.mouseSpec3Val': '원클릭 업뎃',
       'feat.mouseSpec3Lbl': 'Win / Mac 무중단 자동 재시작',
       'bento.1Title': '스크롤 없는 2탭 메뉴 & 클릭 통과 기억',
-      'bento.1Body': '「외형·반응 / 키보드·OBS·설정」 2탭으로 한 화면에 깔끔하게 정리. 20%–150% 자유 조절과 재시작 후 클릭 통과 잠금 유지 및 시작 시 원클릭 해제 바를 제공합니다.',
+      'bento.1Body': '「외형·반응 / 키보드·설정」 2탭으로 한 화면에 깔끔하게 정리. 20%–150% 자유 조절과 재시작 후 클릭 통과 잠금 유지 및 시작 시 원클릭 해제 바를 제공합니다.',
       'bento.2Title': '머리 쓰다듬기 & 실시간 합성 골골송',
       'bento.2Body': '고양이 머리 위로 커서를 올려 좌우로 쓰다듬으면 나른하게 눈을 가늘게 뜨며 Web Audio 24.5Hz로 실시간 합성한 부드러운 골골송을 들려줍니다.',
       'bento.3Title': '비밀번호 입력 시 자동 눈 가리기',
       'bento.3Body': 'Windows·macOS 비밀번호 입력창을 OS 수준에서 자동 감지해 Rust 계층에서 키 입력을 차단합니다. 고양이는 눈을 감고, 고래소녀는 두 손으로 눈을 가립니다.',
       'bento.4Title': 'GPU 인스턴싱 최적화 & 게임 자동 절전',
       'bento.4Body': '3D 키캡 인스턴스 배칭과 GPU 정점 변형으로 활성 GPU 사용량을 75% 절감. 게임 실행 감지 시 자동으로 30 FPS 절전 모드(최대 88.5% 절감)로 전환됩니다.',
-      'mcp.p1Text': '💬 "KuroCat MCP로 브리티시 숏헤어 블루 고양이를 만들어 바로 적용해 줘"',
-      'mcp.p2Text': '📸 "우리 집 고양이 사진을 보고 꼭 닮은 전용 펫을 만들어 줘!"',
-      'mcp.p3Text': '⚙️ "펫 크기를 85%로 줄이고 108키 시청자 시점으로 바꿔 줘"',
-      'mcp.copyShort': '복사',
-      'mcp.tabHttp': '로컬 HTTP',
-      'mcp.footerMeta': '내장 도구 7종 지원 · 0.4초 핫 리로드',
-      'mcp.copyCfg': '설정 복사',
       'growth.eyebrow': 'Live Growth · Real-Time Telemetry',
       'growth.title': '실시간 성장 그래프',
       'growth.sub': '전체 채널 누적 다운로드 수와 GitHub Stars 추이를 실시간으로 추적합니다. 그래프에 마우스를 올려 시점별 상세 수치를 확인하세요.',
@@ -1268,8 +1169,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'footer.releases': '모든 릴리스 (Releases)',
       'footer.download': '전체 플랫폼 다운로드',
       'footer.vsBongo': 'Bongo Cat 비교',
-      'footer.obs': 'OBS 투명 방송 가이드',
-      'footer.mcp': 'AI MCP 커스텀',
       'footer.security': '사칭 주의·보안 공지',
       'alert.badge': '유일한 공식 사이트',
       'alert.cta': '보안 공지·검증 →',
@@ -1279,7 +1178,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
         '<strong>kurocat.org</strong>는 KuroCat의 유일한 공식 사이트입니다 (<code>github.com/qianyiai/KuroCat</code>). ⚠️ 사칭 사이트 <strong>kurocat.net</strong>의 64 MB <code>KuroCat.v5.1.0.zip</code>에는 비공식 36 MB 실행 파일과 50 MiB 패딩이 포함되어 있어 악성코드 위험이 높으니 절대 실행하지 마세요!',
       'hero.title': 'KuroCat · 키보드를 치는 검은 고양이<br /><span>내 바탕화면에 살아요</span>',
       'hero.sub':
-        '무료 오픈소스 투명 바탕화면 키보드·마우스 펫. <strong>3D 피규어 / 2D 클래식</strong> 원클릭 전환과 초저사양 GPU 최적화로 게임 중에도 가볍게 동작합니다. <strong>고양이 6종 + 고래소녀</strong>, 쓰다듬기 골골송, 비밀번호 눈 가리기, OBS 투명 방송, <strong>AI 펫 커스텀</strong>을 지원합니다.',
+        '무료 오픈소스 투명 바탕화면 키보드·마우스 펫. <strong>3D 피규어 / 2D 클래식</strong> 원클릭 전환과 초저사양 GPU 최적화로 게임 중에도 가볍게 동작합니다. <strong>고양이 6종 + 고래소녀</strong>, 쓰다듬기 골골송, 비밀번호 눈 가리기, <strong>AI 펫 커스텀</strong>을 지원합니다.',
       'dl.sub':
         '모든 패키지에 <strong>20%–150% 자유 크기 조절</strong>, <strong>65% / 108키 즉시 전환</strong>, <strong>커스텀 꼬리 타건</strong>, <strong>앱 내 자동 업데이트</strong>가 기본 포함됩니다.<br /><code>kurocat.org</code> 공식 고속 CDN 미러와 SHA-256 검증을 지원하는 GitHub Releases 공식 링크를 함께 제공합니다.',
       'quark.heroDesc':
@@ -1287,7 +1186,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'quark.dlBody':
         'Windows, macOS, Android 최신 설치 파일이 공식 동기화되어 있습니다. Quark 클라우드로 열면 무료 오픈소스 유지보수에도 도움이 됩니다. 앱에서는 코드 <code>/~f3813cZv6O~:/</code>를 복사해 바로 열 수 있습니다.',
       'dl.winDesc':
-        '기본 65% 콤팩트 배열로 시작하며 바탕화면·시작 메뉴·제거 항목을 자동 생성합니다. 우클릭 메뉴에서 <strong>108 풀배열</strong>, <strong>커스텀 꼬리 키</strong>, OBS 투명 소스, 원클릭 업데이트를 언제든 사용할 수 있습니다.',
+        '기본 65% 콤팩트 배열로 시작하며 바탕화면·시작 메뉴·제거 항목을 자동 생성합니다. 우클릭 메뉴에서 <strong>108 풀배열</strong>, <strong>커스텀 꼬리 키</strong>, 원클릭 업데이트를 언제든 사용할 수 있습니다.',
       'dl.macDesc':
         'Apple Silicon(M1–M4)과 Intel Mac(macOS 10.15 Catalina 이상)을 모두 지원하는 네이티브 Universal DMG. 65%/108키와 고양이 6종 및 고래소녀 스킨이 모두 포함됩니다. <code>.dmg</code>를 열어 「응용 프로그램」에 드래그하세요.',
             'dl.androidDesc':
@@ -1305,7 +1204,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'dl.linuxBody':
         '루트 권한 없는 X11 <code>XRecord</code> 전역 입력 감지 및 Wayland <code>evdev</code> 폴백, 투명 최상단 창, 클릭 통과(<code>Alt</code> 드래그) 및 자동 실행을 지원합니다. <strong><code>glibc &gt;= 2.34</code></strong>(Ubuntu 22.04+ / Debian 12+ / KylinOS V11+)가 필요합니다. 가벼운 <strong>.deb (2.7 MB)</strong>(<code>libwebkit2gtk-4.1-0</code> 필요) 또는 포터블 <strong>.AppImage</strong>를 선택하세요.',
       'dl.tipGameBody':
-        '<strong>① 전체화면 &amp; 테두리 없는 창 게임</strong>: 포커스를 빼앗지 않는 최상단 가드를 내장(클릭 통과 잠금 + <code>Alt</code> 임시 이동 권장). 관리자 권한 게임은 트레이에서 <strong>관리자 권한으로 다시 시작</strong>을 사용하세요.<br /><strong>② OBS 투명 방송 (크로마키 불필요)</strong>: 우클릭 또는 트레이에서 <strong>OBS 소스 주소 복사</strong>(로컬 <code>http://127.0.0.1:27421/obs</code>, 기본 꺼짐으로 부하 0)를 누르고 OBS 브라우저 소스에 추가하면 알파 투명 채널, OBS 전용 표시 및 비밀번호 눈 가리기가 모두 연동됩니다.<br /><strong>③ 커널 안티치트 온라인 게임</strong>(발로란트 등): 플레이 전 트레이에서 <strong>입력 감지 일시정지 및 숨기기</strong>를 선택하면 훅을 완전히 해제할 수 있습니다.',
+        '<strong>① 전체화면 &amp; 테두리 없는 창 게임</strong>: 포커스를 빼앗지 않는 최상단 가드를 내장(클릭 통과 잠금 + <code>Alt</code> 임시 이동 권장). 관리자 권한 게임은 트레이에서 <strong>관리자 권한으로 다시 시작</strong>을 사용하세요.<br /><strong>③ 커널 안티치트 온라인 게임</strong>(발로란트 등): 플레이 전 트레이에서 <strong>입력 감지 일시정지 및 숨기기</strong>를 선택하면 훅을 완전히 해제할 수 있습니다.',
       'feat.whaleHeadline': '신규 스킨 「고래소녀」 등장<br />고래꼬리 타건 · 발그레 웃음 · 비밀번호 가리기',
       'feat.whaleBody':
         '기본 탑재된 <strong>🐳 고래소녀(BigFish)</strong> 스킨은 <strong>왼손 마우스 + 오른손 타이핑 + 물보라 고래꼬리 키 타건</strong> 3부위 동시 동작을 지원합니다. 빠르게 타이핑할수록 수줍게 볼이 붉어지다 환하게 웃고, 비밀번호 입력창에서는 두 손으로 눈을 가리며 모든 키캡을 숨깁니다.',
@@ -1315,9 +1214,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'feat.mouseHeadline': '좌/우 클릭 독립 컬러 발광<br />&amp; 원클릭 앱 내 자동 업데이트',
       'feat.mouseBody':
         '좌클릭(<code>L</code>), 우클릭(<code>R</code>), 휠/중간 클릭을 선명한 대비 색상과 3D 눌림 음영, <code>LMB</code>/<code>RMB</code> 미니 말풍선으로 완벽히 구분합니다(동시 누름 지원). 고속 CDN 우선(GitHub 폴백) 업데이트 감지로 새 버전이 출시되면 펫 머리 위에 닫을 수 있는 알림 바가 뜨며 SHA-256 검증 후 원클릭 업그레이드를 지원합니다.',
-      'mcp.headline': '반려묘 사진 한 장이면<br />AI가 0.4초 만에 바탕화면에 제작',
-      'mcp.body':
-        'Node.js나 Python 설치가 필요 없습니다. 단일 실행 파일에 <strong>Stdio</strong>와 <strong>로컬 Streamable HTTP(<code>127.0.0.1:27420</code>)</strong> MCP 서버를 모두 내장했습니다. 우클릭「MCP 설정 복사」를 <strong>Claude Desktop / Cursor / Antigravity / Windsurf</strong>에 붙여넣고 원하는 털색, 줄무늬, 삼색 얼룩, 눈동자 색을 말로 주문하세요.',
       'footer.credit': 'KuroCat 공식 사이트 (<code>kurocat.org</code>) · MIT Open Source · Built by <a class="footer-home" href="https://qianyi.one/?lang=ko" rel="me noopener">Qianyi</a>',
     },
     placeholders: {
@@ -1368,9 +1264,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'feat.whaleDlFile': 'KuroCat-고래소녀-14초-세로데모.mp4',
     },
     prompts: {
-      'mcp.p1': 'KuroCat MCP로 호박색 눈동자와 아이스블루 키 하이라이트를 가진 브리티시 숏헤어 블루 고양이를 만들어 바로 적용해 줘',
-      'mcp.p2': '우리 집 고양이 사진을 보고 KuroCat MCP로 털 무늬와 반점 위치가 꼭 닮은 나만의 바탕화면 펫을 만들어 줘!',
-      'mcp.p3': 'KuroCat 크기를 85%로 줄이고 108 풀배열 시청자 시점으로 바꿔 줘',
     },
     skins: {
       black: '검은 고양이',
@@ -1386,20 +1279,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       custom: '꼬리: 커스텀',
       edge: '꼬리: 가장자리',
       off: '꼬리: 흔들기만',
-    },
-    mcpSnippets: {
-      win: {
-        raw: `{\n  "mcpServers": {\n    "kurocat": {\n      "command": "C:\\\\Users\\\\<사용자명>\\\\AppData\\\\Local\\\\KuroCat\\\\KuroCat.exe",\n      "args": ["--mcp"]\n    }\n  }\n}`,
-        html: `<span class="c-dim">// Windows Stdio 모드 (Claude / Cursor / Antigravity 공통)</span>\n{\n  <span class="c-key">"mcpServers"</span>: {\n    <span class="c-key">"kurocat"</span>: {\n      <span class="c-key">"command"</span>: <span class="c-str">"C:\\\\Users\\\\&lt;사용자명&gt;\\\\AppData\\\\Local\\\\KuroCat\\\\KuroCat.exe"</span>,\n      <span class="c-key">"args"</span>: [<span class="c-str">"--mcp"</span>]\n    }\n  }\n}`,
-      },
-      mac: {
-        raw: `{\n  "mcpServers": {\n    "kurocat": {\n      "command": "/Applications/KuroCat.app/Contents/MacOS/KuroCat",\n      "args": ["--mcp"]\n    }\n  }\n}`,
-        html: `<span class="c-dim">// macOS Stdio 모드 (외부 의존성 없음 · 앱 내장 바이너리 직접 연결)</span>\n{\n  <span class="c-key">"mcpServers"</span>: {\n    <span class="c-key">"kurocat"</span>: {\n      <span class="c-key">"command"</span>: <span class="c-str">"/Applications/KuroCat.app/Contents/MacOS/KuroCat"</span>,\n      <span class="c-key">"args"</span>: [<span class="c-str">"--mcp"</span>]\n    }\n  }\n}`,
-      },
-      http: {
-        raw: `{\n  "mcpServers": {\n    "kurocat": {\n      "url": "http://127.0.0.1:27420/mcp"\n    }\n  }\n}`,
-        html: `<span class="c-dim">// 로컬 Streamable HTTP 모드 (KuroCat 실행 중 직접 연결)</span>\n{\n  <span class="c-key">"mcpServers"</span>: {\n    <span class="c-key">"kurocat"</span>: {\n      <span class="c-key">"url"</span>: <span class="c-str">"http://127.0.0.1:27420/mcp"</span>\n    }\n  }\n}`,
-      },
     },
     fmt: {
       latestVersion: (tag) => `최신 버전 ${tag}`,
@@ -1421,7 +1300,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
         if (os === 'ios') return '기기 자동 감지: <strong>iOS / iPadOS</strong> · 현재 PC(Win/Mac/Linux)와 Android 버전을 제공합니다';
         return 'OS 자동 감지: <strong>Windows 10 / 11 (x64)</strong> · macOS / Linux / Android 버전도 제공';
       },
-      layout: (id) => (id === '108' ? '108 풀배열' : '65% 콤팩트'),
+      layout: (id) => id === 'macbook' ? 'MacBook' : id === '98' ? '98' : (id === '108' ? '108 풀배열' : '65% 콤팩트'),
       orient: (o) => (o === 'viewer' ? '시청자 시점' : '고양이 시점'),
       tailPickerBtn: (open, count) =>
         open ? `✓ 선택 중 (${count}개)` : `🐾 꼬리 키 선택 (${count})`,
@@ -1449,7 +1328,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
     htmlLang: 'es',
     docTitle: 'KuroCat Oficial — Gato Negro 3D Open-Source para Escritorio y Compañero IA (Win/Mac/Linux/Android)',
     metaDesc:
-      'Sitio web oficial de KuroCat (kurocat.org · github.com/qianyiai/KuroCat) — Gato negro 3D/2D transparente de escritorio gratuito y de código abierto y compañero IA de programación (alternativa a Bongo Cat) para Windows, macOS (Homebrew), Linux y Android: 6 gatos + BigFish, sincronización de estado Claude/Codex/DeepSeek, fuente transparente para OBS, protección de contraseñas y estudio IA MCP integrado.',
+      "KuroNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
     text: {
       'nav.back': '← Qianyi',
       'nav.playground': 'Probar',
@@ -1457,12 +1336,11 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'nav.download': 'Descargar',
       'nav.quark': '☁️ Quark Drive',
       'nav.features': 'Funciones',
-      'nav.mcp': 'IA MCP',
       'hero.eyebrow': 'Windows · macOS · Linux · Android · Código Abierto',
       'hero.allPlatforms': 'Todas las plataformas',
       'hero.ghSource': 'Código en GitHub ›',
       'hero.spec1Lbl': 'Instalador nativo en Rust',
-      'hero.spec2Val': '7 skins + MCP',
+      'hero.spec2Val': "3",
       'hero.spec2Lbl': 'Gatos y Chica Ballena · Estudio IA',
       'hero.spec3Val': 'Win / Mac / Linux / Android',
       'hero.spec3Lbl': 'Apple Silicon · Win7 · Android 8+',
@@ -1545,7 +1423,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'dl.linuxArmDeb': 'ARM64 .deb (2.62 MB)',
       'dl.linuxX64AppImage': 'x86_64 AppImage (77.8 MB) ›',
       'dl.linuxArmAppImage': 'ARM64 AppImage (76.0 MB) ›',
-      'dl.tipGameTitle': '🎮 Juegos en pantalla completa, OBS y guía antitrampas',
+      'dl.tipGameTitle': '🎮 Juegos en pantalla completaguía antitrampas',
       'feat.title': 'Ingeniería de mascota de escritorio, pulida al píxel',
       'feat.whaleEyebrow': 'Nueva skin · 🐳 BigFish (Chica Ballena) · Video 14s',
       'feat.whaleSpec1Val': '3 acciones',
@@ -1569,20 +1447,13 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'feat.mouseSpec3Val': '1 clic',
       'feat.mouseSpec3Lbl': 'Actualización silenciosa en Win y Mac',
       'bento.1Title': 'Menú de 2 pestañas sin scroll y bloqueo persistente',
-      'bento.1Body': 'Dividido en Apariencia y Teclado/OBS/Sistema para verlo todo en una sola pantalla, con escala fluida 20%–150% y bloqueo click-through persistente con píldora de desbloqueo al iniciar.',
+      'bento.1Body': 'Dividido en Apariencia y Teclado/Sistema para verlo todo en una sola pantalla, con escala fluida 20%–150% y bloqueo click-through persistente con píldora de desbloqueo al iniciar.',
       'bento.2Title': 'Caricias en la cabeza y ronroneo sintetizado',
       'bento.2Body': 'Pasa el cursor sobre la cabeza del gato y acaricia de lado a lado para que entrecierre los ojos feliz con un suave ronroneo Web Audio de 24.5Hz en tiempo real.',
       'bento.3Title': 'Escudo automático de contraseñas',
       'bento.3Body': 'Detecta campos de contraseña en Windows y macOS a nivel del sistema: intercepta pulsaciones en Rust mientras los gatos cierran los ojos y BigFish se los tapa con las manos.',
       'bento.4Title': 'GPU instanciada y modo ahorro en juegos',
       'bento.4Body': 'El instanciado de teclas 3D y la deformación de vértices en GPU reducen un 75% el uso activo de GPU; el modo Eco automático a 30 FPS en juegos ahorra hasta 88.5% y prioriza la iGPU.',
-      'mcp.p1Text': '💬 "Crea un gato British Shorthair azul con KuroCat MCP y cámbialo ahora"',
-      'mcp.p2Text': '📸 "Mira esta foto de mi gato y diseña una skin de KuroCat igual a él"',
-      'mcp.p3Text': '⚙️ "Escala KuroCat al 85% y cambia al teclado de 108 teclas vista espectador"',
-      'mcp.copyShort': 'Copiar',
-      'mcp.tabHttp': 'HTTP local',
-      'mcp.footerMeta': '7 herramientas integradas · Recarga en vivo 0.4s',
-      'mcp.copyCfg': 'Copiar config',
       'growth.eyebrow': 'Crecimiento en vivo · Telemetría en tiempo real',
       'growth.title': 'Curva de crecimiento en vivo',
       'growth.sub': 'Trayectoria en tiempo real de descargas acumuladas en todos los espejos y GitHub Stars; pasa el cursor para inspeccionar cada instante.',
@@ -1598,8 +1469,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'footer.releases': 'Todas las versiones',
       'footer.download': 'Descargas multiplataforma',
       'footer.vsBongo': 'KuroCat vs Bongo Cat',
-      'footer.obs': 'Guía OBS transparente',
-      'footer.mcp': 'Estudio IA MCP',
       'footer.security': 'Aviso de seguridad',
       'alert.badge': 'ÚNICO SITIO OFICIAL',
       'alert.cta': 'Aviso de seguridad →',
@@ -1609,7 +1478,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
         '<strong>kurocat.org</strong> es el ÚNICO sitio oficial de KuroCat (<code>github.com/qianyiai/KuroCat</code>). ⚠️ ALERTA: El sitio suplantador <strong>kurocat.net</strong> distribuye un archivo no autorizado de 64 MB <code>KuroCat.v5.1.0.zip</code> relleno con 50 MiB de basura y un binario falso de 36 MB — ¡NO lo descargues ni ejecutes!',
       'hero.title': 'KuroCat — Un gato negro tecleador<br /><span>viviendo en tu escritorio</span>',
       'hero.sub':
-        'Compañero de teclado y ratón transparente, gratuito y de código abierto con cambio instantáneo <strong>3D / 2D</strong> y consumo mínimo de GPU. Incluye <strong>6 gatos + BigFish</strong>, ronroneo al acariciarlo, escudo de contraseñas, overlay para OBS y <strong>estudio IA de gatos</strong>.',
+        'Compañero de teclado y ratón transparente, gratuito y de código abierto con cambio instantáneo <strong>3D / 2D</strong> y consumo mínimo de GPU. Incluye <strong>6 gatos + BigFish</strong>, ronroneo al acariciarlo, escudo de contraseñas, <strong>estudio IA de gatos</strong>.',
       'dl.sub':
         'Cada compilación incluye <strong>escala fluida 20%–150%</strong>, <strong>cambio 65% / 108 teclas</strong>, <strong>teclas de cola personalizables</strong> y <strong>actualización automática integrada</strong>.<br />Espejos CDN oficiales y rápidos en <code>kurocat.org</code> junto con GitHub Releases oficiales y verificación SHA-256.',
       'quark.heroDesc':
@@ -1617,7 +1486,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'quark.dlBody':
         'Carpeta oficial sincronizada con instaladores de Windows, macOS y Android; abrir desde Quark Drive también apoya gratuitamente el mantenimiento open source. En la app Quark usa el código <code>/~f3813cZv6O~:/</code>.',
       'dl.winDesc':
-        'Inicia con teclado compacto 65% y crea accesos directos en Escritorio, Menú Inicio y desinstalador. Haz clic derecho cuando quieras para <strong>108 teclas completo</strong>, <strong>teclas de cola personalizadas</strong>, fuente OBS y actualización en un clic.',
+        'Inicia con teclado compacto 65% y crea accesos directos en Escritorio, Menú Inicio y desinstalador. Haz clic derecho cuando quieras para <strong>108 teclas completo</strong>, <strong>teclas de cola personalizadas</strong>, actualización en un clic.',
       'dl.macDesc':
         'DMG Universal nativo ARM64 + x86_64 compatible con Apple Silicon M1–M4 y Mac Intel (macOS 10.15 Catalina o superior). Incluye distribuciones 65%/108 teclas, los 6 gatos y BigFish. Abre el <code>.dmg</code> y arrástralo a Aplicaciones.',
             'dl.androidDesc':
@@ -1635,7 +1504,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'dl.linuxBody':
         'Hooks globales nativos X11 <code>XRecord</code> sin root con respaldo <code>evdev</code> en Wayland, transparencia sin bordes, click-through (mantén <code>Alt</code> para arrastrar) e inicio automático. Requiere <strong><code>glibc &gt;= 2.34</code></strong> (Ubuntu 22.04+ / Debian 12+ / KylinOS V11+; no compatible con Ubuntu 20.04 / <code>glibc 2.31</code>). Usa el ligero <strong>.deb (2.7 MB)</strong> (requiere <code>libwebkit2gtk-4.1-0</code>) o el portable <strong>.AppImage</strong>.',
       'dl.tipGameBody':
-        '<strong>① Juegos en pantalla completa y sin bordes</strong>: Guardia topmost integrada que no roba el foco en FSO y ventana sin bordes; activa Bloqueo click-through (mantén <code>Alt</code> para mover cuando quieras). En juegos con privilegios elevados, usa bandeja → <strong>Reiniciar como administrador</strong>.<br /><strong>② Streaming en OBS (sin croma)</strong>: Clic derecho en la mascota o bandeja → <strong>Copiar URL de fuente transparente OBS</strong> (inicia <code>http://127.0.0.1:27421/obs</code> localmente, desactivado por defecto con cero consumo) y añádelo como Fuente de Navegador en OBS con canal Alpha nativo, modo Solo OBS y escudo de contraseñas sincronizado.<br /><strong>③ Juegos con antitrampas a nivel de kernel</strong> (Valorant, etc.): Usa bandeja → <strong>Pausar captura y ocultar (Modo seguro antitrampas)</strong> antes de jugar para descargar por completo los hooks globales.',
+        '<strong>① Juegos en pantalla completa y sin bordes</strong>: Guardia topmost integrada que no roba el foco en FSO y ventana sin bordes; activa Bloqueo click-through (mantén <code>Alt</code> para mover cuando quieras). En juegos con privilegios elevados, usa bandeja → <strong>Reiniciar como administrador</strong>.<br /><strong>③ Juegos con antitrampas a nivel de kernel</strong> (Valorant, etc.): Usa bandeja → <strong>Pausar captura y ocultar (Modo seguro antitrampas)</strong> antes de jugar para descargar por completo los hooks globales.',
       'feat.whaleHeadline': 'Conoce a «BigFish» (Chica Ballena)<br />Golpes de cola · Rubor veloz · Escudo de privacidad',
       'feat.whaleBody':
         'Nuestra skin integrada <strong>🐳 BigFish (chica ballena)</strong> admite en simultáneo <strong>ratón con mano izquierda + teclado con mano derecha + golpes de cola de ballena con salpicadura</strong>. Teclea más rápido para hacerla sonrojar y reír alegremente; al enfocar cualquier campo de contraseña se tapa los ojos con ambas manos y oculta todas las teclas.',
@@ -1645,9 +1514,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'feat.mouseHeadline': 'Colores independientes izq. / der.<br />y actualización automática integrada',
       'feat.mouseBody':
         'Clic izquierdo (<code>L</code>), derecho (<code>R</code>) y rueda/central se iluminan por separado con colores de acento en contraste, sombras 3D al pulsar y mini burbujas <code>LMB</code>/<code>RMB</code>, admitiendo pulsación simultánea. Comprobación rápida con prioridad CDN (y respaldo en GitHub) que muestra una cápsula discreta sobre la mascota para actualizar en un clic con verificación SHA-256.',
-      'mcp.headline': 'Envía una foto de tu gato<br />La IA lo esculpe en 0.4 segundos',
-      'mcp.body':
-        'KuroCat incluye servidores MCP <strong>Stdio</strong> y <strong>Streamable HTTP local (<code>127.0.0.1:27420</code>)</strong> dentro del mismo binario, sin Node.js ni Python. Haz clic en «Copiar config MCP» y pégalo en <strong>Claude Desktop / Cursor / Antigravity / Windsurf</strong> para crear cualquier pelaje, rayas atigradas, manchas calicó o color de ojos con recarga instantánea.',
       'footer.credit': 'Sitio oficial de KuroCat (<code>kurocat.org</code>) · MIT Open Source · Creado por <a class="footer-home" href="https://qianyi.one/?lang=en" rel="me noopener">Qianyi</a>',
     },
     placeholders: {
@@ -1698,9 +1564,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'feat.whaleDlFile': 'KuroCat-BigFish-Demo-Vertical-14s-ES.mp4',
     },
     prompts: {
-      'mcp.p1': 'Usa KuroCat MCP para crear un gato British Shorthair azul con ojos ámbar y teclas azul hielo, y cámbiate a él ahora',
-      'mcp.p2': 'Mira esta foto de mi gato y diseña una mascota de escritorio KuroCat personalizada con su mismo pelaje y manchas.',
-      'mcp.p3': 'Escala KuroCat al 85% y cambia al teclado completo de 108 teclas con vista espectador',
     },
     skins: {
       black: 'Gato Negro',
@@ -1716,20 +1579,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       custom: 'Cola: Custom',
       edge: 'Cola: Borde',
       off: 'Cola: Solo mover',
-    },
-    mcpSnippets: {
-      win: {
-        raw: `{\n  "mcpServers": {\n    "kurocat": {\n      "command": "C:\\\\Users\\\\<TuUsuario>\\\\AppData\\\\Local\\\\KuroCat\\\\KuroCat.exe",\n      "args": ["--mcp"]\n    }\n  }\n}`,
-        html: `<span class="c-dim">// Modo Windows Stdio (Claude / Cursor / Antigravity)</span>\n{\n  <span class="c-key">"mcpServers"</span>: {\n    <span class="c-key">"kurocat"</span>: {\n      <span class="c-key">"command"</span>: <span class="c-str">"C:\\\\Users\\\\&lt;TuUsuario&gt;\\\\AppData\\\\Local\\\\KuroCat\\\\KuroCat.exe"</span>,\n      <span class="c-key">"args"</span>: [<span class="c-str">"--mcp"</span>]\n    }\n  }\n}`,
-      },
-      mac: {
-        raw: `{\n  "mcpServers": {\n    "kurocat": {\n      "command": "/Applications/KuroCat.app/Contents/MacOS/KuroCat",\n      "args": ["--mcp"]\n    }\n  }\n}`,
-        html: `<span class="c-dim">// Modo macOS Stdio (sin dependencias, integrado en el binario)</span>\n{\n  <span class="c-key">"mcpServers"</span>: {\n    <span class="c-key">"kurocat"</span>: {\n      <span class="c-key">"command"</span>: <span class="c-str">"/Applications/KuroCat.app/Contents/MacOS/KuroCat"</span>,\n      <span class="c-key">"args"</span>: [<span class="c-str">"--mcp"</span>]\n    }\n  }\n}`,
-      },
-      http: {
-        raw: `{\n  "mcpServers": {\n    "kurocat": {\n      "url": "http://127.0.0.1:27420/mcp"\n    }\n  }\n}`,
-        html: `<span class="c-dim">// Modo Streamable HTTP local (conectar con KuroCat abierto)</span>\n{\n  <span class="c-key">"mcpServers"</span>: {\n    <span class="c-key">"kurocat"</span>: {\n      <span class="c-key">"url"</span>: <span class="c-str">"http://127.0.0.1:27420/mcp"</span>\n    }\n  }\n}`,
-      },
     },
     fmt: {
       latestVersion: (tag) => `Última versión ${tag}`,
@@ -1751,7 +1600,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
         if (os === 'ios') return 'Dispositivo detectado: <strong>iOS / iPadOS</strong> · Disponible para Windows, macOS, Linux y Android abajo';
         return 'Sistema detectado: <strong>Windows 10 / 11 (x64)</strong> · También para macOS / Linux / Android';
       },
-      layout: (id) => (id === '108' ? '108 Completo' : '65% Compacto'),
+      layout: (id) => id === 'macbook' ? 'MacBook' : id === '98' ? '98' : (id === '108' ? '108 Completo' : '65% Compacto'),
       orient: (o) => (o === 'viewer' ? 'Vista espectador' : 'Vista gato'),
       tailPickerBtn: (open, count) =>
         open ? `✓ Eligiendo (${count} selec.)` : `🐾 Elegir teclas cola (${count})`,
@@ -1779,7 +1628,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
     htmlLang: 'pt-BR',
     docTitle: 'KuroCat Oficial — Gato Preto 3D Open-Source na Área de Trabalho e Companheiro IA (Win/Mac/Linux/Android)',
     metaDesc:
-      'Site oficial do KuroCat (kurocat.org · github.com/qianyiai/KuroCat) — Gato preto 3D/2D transparente open-source para área de trabalho e companheiro IA de programação (alternativa ao Bongo Cat) para Windows, macOS (Homebrew), Linux e Android: 6 gatos + BigFish, sincronização Claude/Codex/DeepSeek, fonte transparente para OBS, proteção de senha e estúdio IA MCP integrado.',
+      "KuroNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
     text: {
       'nav.back': '← Qianyi',
       'nav.playground': 'Testar',
@@ -1787,12 +1636,11 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'nav.download': 'Baixar',
       'nav.quark': '☁️ Quark Drive',
       'nav.features': 'Recursos',
-      'nav.mcp': 'IA MCP',
       'hero.eyebrow': 'Windows · macOS · Linux · Android · Open Source',
       'hero.allPlatforms': 'Todas as plataformas',
       'hero.ghSource': 'Código no GitHub ›',
       'hero.spec1Lbl': 'Instalador nativo em Rust',
-      'hero.spec2Val': '7 skins + MCP',
+      'hero.spec2Val': "3",
       'hero.spec2Lbl': 'Gatos & Garota-Baleia · Estúdio IA',
       'hero.spec3Val': 'Win / Mac / Linux / Android',
       'hero.spec3Lbl': 'Apple Silicon · Win7 · Android 8+',
@@ -1875,7 +1723,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'dl.linuxArmDeb': 'ARM64 .deb (2.62 MB)',
       'dl.linuxX64AppImage': 'x86_64 AppImage (77.8 MB) ›',
       'dl.linuxArmAppImage': 'ARM64 AppImage (76.0 MB) ›',
-      'dl.tipGameTitle': '🎮 Jogos em tela cheia, OBS e guia anti-cheat',
+      'dl.tipGameTitle': '🎮 Jogos em tela cheiaguia anti-cheat',
       'feat.title': 'Engenharia de desktop pet, lapidada pixel a pixel',
       'feat.whaleEyebrow': 'Nova skin · 🐳 BigFish (Garota-Baleia) · Vídeo 14s',
       'feat.whaleSpec1Val': '3 ações',
@@ -1899,20 +1747,13 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'feat.mouseSpec3Val': '1 clique',
       'feat.mouseSpec3Lbl': 'Atualização silenciosa no Win e Mac',
       'bento.1Title': 'Menu de 2 abas sem rolagem e trava persistente',
-      'bento.1Body': 'Dividido nas abas Aparência e Teclado/OBS/Sistema para caber tudo em uma tela, com escala suave de 20%–150% e trava click-through persistente com botão de desbloqueio ao iniciar.',
+      'bento.1Body': 'Dividido nas abas Aparência e Teclado/Sistema para caber tudo em uma tela, com escala suave de 20%–150% e trava click-through persistente com botão de desbloqueio ao iniciar.',
       'bento.2Title': 'Carinho na cabeça e ronronado sintetizado',
       'bento.2Body': 'Passe o cursor pela cabeça do gato e faça carinho de um lado para o outro para fazê-lo fechar os olhos satisfeito com um ronronado Web Audio de 24.5Hz em tempo real.',
       'bento.3Title': 'Proteção automática de senhas',
       'bento.3Body': 'Detecta campos de senha no Windows e macOS em nível de sistema: intercepta teclas no Rust enquanto os gatos fecham os olhos e BigFish cobre os dela com as mãos.',
       'bento.4Title': 'GPU instanciada e modo Eco em jogos',
       'bento.4Body': 'Batching instanciado de teclas 3D e deformação de vértices na GPU cortam o uso ativo de GPU em 75%; o modo Eco automático a 30 FPS em jogos reduz até 88.5% e prioriza a iGPU.',
-      'mcp.p1Text': '💬 "Crie um gato British Shorthair azul via KuroCat MCP e troque para ele agora"',
-      'mcp.p2Text': '📸 "Veja esta foto do meu gato e crie uma skin KuroCat igualzinha a ele!"',
-      'mcp.p3Text': '⚙️ "Ajuste o KuroCat para 85% e mude para teclado 108 teclas na visão do público"',
-      'mcp.copyShort': 'Copiar',
-      'mcp.tabHttp': 'HTTP local',
-      'mcp.footerMeta': '7 ferramentas nativas · Recarga ao vivo 0.4s',
-      'mcp.copyCfg': 'Copiar config',
       'growth.eyebrow': 'Crescimento ao vivo · Telemetria em tempo real',
       'growth.title': 'Curva de crescimento ao vivo',
       'growth.sub': 'Trajetória em tempo real dos downloads acumulados em todos os espelhos e GitHub Stars — passe o mouse para conferir cada horário.',
@@ -1928,8 +1769,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'footer.releases': 'Todas as versões',
       'footer.download': 'Downloads multiplataforma',
       'footer.vsBongo': 'KuroCat vs Bongo Cat',
-      'footer.obs': 'Guia OBS transparente',
-      'footer.mcp': 'Estúdio IA MCP',
       'footer.security': 'Aviso de segurança',
       'alert.badge': 'ÚNICO SITE OFICIAL',
       'alert.cta': 'Aviso de segurança →',
@@ -1939,7 +1778,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
         '<strong>kurocat.org</strong> é o ÚNICO site oficial do KuroCat (<code>github.com/qianyiai/KuroCat</code>). ⚠️ ALERTA: O site falso <strong>kurocat.net</strong> distribui um arquivo não autorizado de 64 MB <code>KuroCat.v5.1.0.zip</code> preenchido com 50 MiB de lixo e um binário falso de 36 MB — NÃO baixe nem execute!',
       'hero.title': 'KuroCat — Um gato preto digitando<br /><span>morando na sua área de trabalho</span>',
       'hero.sub':
-        'Companheiro de teclado e mouse transparente, gratuito e open-source com troca instantânea <strong>3D / 2D</strong> e uso mínimo de GPU. Inclui <strong>6 gatos + BigFish</strong>, ronronado ao fazer carinho, proteção de senhas, overlay para OBS e <strong>estúdio IA de gatos</strong>.',
+        'Companheiro de teclado e mouse transparente, gratuito e open-source com troca instantânea <strong>3D / 2D</strong> e uso mínimo de GPU. Inclui <strong>6 gatos + BigFish</strong>, ronronado ao fazer carinho, proteção de senhas, <strong>estúdio IA de gatos</strong>.',
       'dl.sub':
         'Todas as versões incluem <strong>escala suave 20%–150%</strong>, <strong>troca 65% / 108 teclas</strong>, <strong>teclas de cauda personalizáveis</strong> e <strong>atualização automática no app</strong>.<br />Espelhos CDN oficiais rápidos em <code>kurocat.org</code> junto aos GitHub Releases oficiais com verificação SHA-256.',
       'quark.heroDesc':
@@ -1947,7 +1786,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'quark.dlBody':
         'Pasta oficial sincronizada com instaladores de Windows, macOS e Android; abrir pelo Quark Drive também apoia gratuitamente a manutenção open source. No app Quark use o código <code>/~f3813cZv6O~:/</code>.',
       'dl.winDesc':
-        'Começa com o layout compacto 65% e cria atalhos na Área de Trabalho, Menu Iniciar e desinstalador. Clique com o botão direito quando quiser para <strong>108 teclas completo</strong>, <strong>teclas de cauda</strong>, fonte OBS e atualização em um clique.',
+        'Começa com o layout compacto 65% e cria atalhos na Área de Trabalho, Menu Iniciar e desinstalador. Clique com o botão direito quando quiser para <strong>108 teclas completo</strong>, <strong>teclas de cauda</strong>, atualização em um clique.',
       'dl.macDesc':
         'DMG Universal nativo ARM64 + x86_64 compatível com Apple Silicon M1–M4 e Macs Intel (macOS 10.15 Catalina+). Inclui layouts 65%/108 teclas, os 6 gatos e BigFish. Abra o <code>.dmg</code> e arraste para Aplicativos.',
             'dl.androidDesc':
@@ -1965,7 +1804,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'dl.linuxBody':
         'Hooks globais nativos X11 <code>XRecord</code> sem root com fallback <code>evdev</code> no Wayland, transparência sem bordas, click-through (segure <code>Alt</code> para arrastar) e início automático. Requer <strong><code>glibc &gt;= 2.34</code></strong> (Ubuntu 22.04+ / Debian 12+ / KylinOS V11+; incompatível com Ubuntu 20.04 / <code>glibc 2.31</code>). Use o pacote leve <strong>.deb (2.7 MB)</strong> (requer <code>libwebkit2gtk-4.1-0</code>) ou o portátil <strong>.AppImage</strong>.',
       'dl.tipGameBody':
-        '<strong>① Jogos em tela cheia e sem bordas</strong>: Guarda topmost integrada que nunca rouba foco em FSO e janela sem bordas; ative a Trava Click-Through (segure <code>Alt</code> para mover). Para jogos como administrador, use a bandeja → <strong>Reiniciar como Administrador</strong>.<br /><strong>② Lives no OBS (sem chroma key)</strong>: Clique direito no pet ou na bandeja → <strong>Copiar URL de fonte transparente OBS</strong> (abre <code>http://127.0.0.1:27421/obs</code> localmente, desligado por padrão com consumo zero) e adicione como Fonte de Navegador no OBS com canal Alpha nativo, modo Somente OBS e proteção de senha sincronizada.<br /><strong>③ Jogos com anti-cheat de kernel</strong> (Valorant, etc.): Use a bandeja → <strong>Pausar captura e ocultar (Modo seguro anti-cheat)</strong> antes de abrir o jogo para descarregar totalmente os hooks globais.',
+        '<strong>① Jogos em tela cheia e sem bordas</strong>: Guarda topmost integrada que nunca rouba foco em FSO e janela sem bordas; ative a Trava Click-Through (segure <code>Alt</code> para mover). Para jogos como administrador, use a bandeja → <strong>Reiniciar como Administrador</strong>.<br /><strong>③ Jogos com anti-cheat de kernel</strong> (Valorant, etc.): Use a bandeja → <strong>Pausar captura e ocultar (Modo seguro anti-cheat)</strong> antes de abrir o jogo para descarregar totalmente os hooks globais.',
       'feat.whaleHeadline': 'Conheça a «BigFish» (Garota-Baleia)<br />Cauda nas teclas · Rubor veloz · Escudo de privacidade',
       'feat.whaleBody':
         'Nossa skin integrada <strong>🐳 BigFish (garota-baleia)</strong> faz tudo ao mesmo tempo: <strong>mouse na mão esquerda + digitação na direita + batidas de cauda com respingo</strong>. Digite mais rápido para deixá-la corada e sorrindo de orelha a orelha; ao focar qualquer campo de senha, ela cobre os olhos com as duas mãos e oculta todas as teclas.',
@@ -1975,9 +1814,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'feat.mouseHeadline': 'Cores independentes nos cliques E / D<br />e atualização automática no app',
       'feat.mouseBody':
         'Clique esquerdo (<code>L</code>), direito (<code>R</code>) e scroll/meio acendem de forma independente com cores de contraste, sombras 3D ao pressionar e mini balões <code>LMB</code>/<code>RMB</code> — suportando cliques simultâneos. Checagem rápida priorizando CDN (com fallback no GitHub) exibe um selo discreto acima do pet para atualizar em um clique com verificação SHA-256.',
-      'mcp.headline': 'Envie uma foto do seu gato<br />A IA esculpe no desktop em 0.4s',
-      'mcp.body':
-        'O KuroCat traz servidores MCP <strong>Stdio</strong> e <strong>Streamable HTTP local (<code>127.0.0.1:27420</code>)</strong> dentro do próprio binário, sem precisar de Node.js ou Python. Clique em «Copiar config MCP» e cole no <strong>Claude Desktop / Cursor / Antigravity / Windsurf</strong> para criar qualquer pelagem, listras, manchas tricolor ou cor de olhos com hot-reload imediato.',
       'footer.credit': 'Site oficial do KuroCat (<code>kurocat.org</code>) · MIT Open Source · Criado por <a class="footer-home" href="https://qianyi.one/?lang=en" rel="me noopener">Qianyi</a>',
     },
     placeholders: {
@@ -2028,9 +1864,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'feat.whaleDlFile': 'KuroCat-BigFish-Demo-Vertical-14s-PT.mp4',
     },
     prompts: {
-      'mcp.p1': 'Use o KuroCat MCP para criar um gato British Shorthair azul com olhos âmbar e teclas azul-gelo e já trocar para ele',
-      'mcp.p2': 'Veja esta foto do meu gato e crie um desktop pet KuroCat sob medida com a mesma pelagem e manchas dele!',
-      'mcp.p3': 'Ajuste o KuroCat para 85% e mude para o teclado completo de 108 teclas na visão do público',
     },
     skins: {
       black: 'Gato Preto',
@@ -2046,20 +1879,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       custom: 'Cauda: Custom',
       edge: 'Cauda: Borda',
       off: 'Cauda: Só abanar',
-    },
-    mcpSnippets: {
-      win: {
-        raw: `{\n  "mcpServers": {\n    "kurocat": {\n      "command": "C:\\\\Users\\\\<SeuUsuario>\\\\AppData\\\\Local\\\\KuroCat\\\\KuroCat.exe",\n      "args": ["--mcp"]\n    }\n  }\n}`,
-        html: `<span class="c-dim">// Modo Windows Stdio (Claude / Cursor / Antigravity)</span>\n{\n  <span class="c-key">"mcpServers"</span>: {\n    <span class="c-key">"kurocat"</span>: {\n      <span class="c-key">"command"</span>: <span class="c-str">"C:\\\\Users\\\\&lt;SeuUsuario&gt;\\\\AppData\\\\Local\\\\KuroCat\\\\KuroCat.exe"</span>,\n      <span class="c-key">"args"</span>: [<span class="c-str">"--mcp"</span>]\n    }\n  }\n}`,
-      },
-      mac: {
-        raw: `{\n  "mcpServers": {\n    "kurocat": {\n      "command": "/Applications/KuroCat.app/Contents/MacOS/KuroCat",\n      "args": ["--mcp"]\n    }\n  }\n}`,
-        html: `<span class="c-dim">// Modo macOS Stdio (zero dependências, embutido no binário)</span>\n{\n  <span class="c-key">"mcpServers"</span>: {\n    <span class="c-key">"kurocat"</span>: {\n      <span class="c-key">"command"</span>: <span class="c-str">"/Applications/KuroCat.app/Contents/MacOS/KuroCat"</span>,\n      <span class="c-key">"args"</span>: [<span class="c-str">"--mcp"</span>]\n    }\n  }\n}`,
-      },
-      http: {
-        raw: `{\n  "mcpServers": {\n    "kurocat": {\n      "url": "http://127.0.0.1:27420/mcp"\n    }\n  }\n}`,
-        html: `<span class="c-dim">// Modo Streamable HTTP local (conecte com o KuroCat aberto)</span>\n{\n  <span class="c-key">"mcpServers"</span>: {\n    <span class="c-key">"kurocat"</span>: {\n      <span class="c-key">"url"</span>: <span class="c-str">"http://127.0.0.1:27420/mcp"</span>\n    }\n  }\n}`,
-      },
     },
     fmt: {
       latestVersion: (tag) => `Versão mais recente ${tag}`,
@@ -2081,7 +1900,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
         if (os === 'ios') return 'Dispositivo detectado: <strong>iOS / iPadOS</strong> · Disponível para Windows, macOS, Linux e Android abaixo';
         return 'Sistema detectado: <strong>Windows 10 / 11 (x64)</strong> · Também para macOS / Linux / Android';
       },
-      layout: (id) => (id === '108' ? '108 Completo' : '65% Compacto'),
+      layout: (id) => id === 'macbook' ? 'MacBook' : id === '98' ? '98' : (id === '108' ? '108 Completo' : '65% Compacto'),
       orient: (o) => (o === 'viewer' ? 'Visão do público' : 'Visão do gato'),
       tailPickerBtn: (open, count) =>
         open ? `✓ Escolhendo (${count} selec.)` : `🐾 Escolher teclas cauda (${count})`,
@@ -2107,9 +1926,9 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
 
   ru: {
     htmlLang: 'ru',
-    docTitle: 'KuroCat — Бесплатный Open-Source 3D-кот на рабочий стол и ИИ-компаньон (Win/Mac/Linux/Android)',
+    docTitle: "KuroNing · Desktop Companion",
     metaDesc:
-      'Официальный сайт KuroCat (kurocat.org · github.com/qianyiai/KuroCat) — бесплатный 3D/2D прозрачный питомец-кот с открытым исходным кодом для рабочего стола и ИИ-компаньон для кода (альтернатива Bongo Cat) для Windows, macOS (Homebrew), Linux и Android: 6 котов + BigFish, синхронизация статусов Claude/Codex/DeepSeek, прозрачный источник для OBS, защита паролей и встроенная ИИ-студия MCP.',
+      "KuroNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
     text: {
       'nav.back': '← Qianyi',
       'nav.playground': 'Демо',
@@ -2117,12 +1936,11 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'nav.download': 'Скачать',
       'nav.quark': '☁️ Quark Drive',
       'nav.features': 'Функции',
-      'nav.mcp': 'ИИ MCP',
       'hero.eyebrow': 'Windows · macOS · Linux · Android · Open Source',
       'hero.allPlatforms': 'Все платформы',
       'hero.ghSource': 'Код на GitHub ›',
       'hero.spec1Lbl': 'Нативный установщик на Rust',
-      'hero.spec2Val': '7 скинов + MCP',
+      'hero.spec2Val': "3",
       'hero.spec2Lbl': 'Коты и девушка-кит · ИИ-студия',
       'hero.spec3Val': 'Win / Mac / Linux / Android',
       'hero.spec3Lbl': 'Apple Silicon · Win7 · Android 8+',
@@ -2205,7 +2023,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'dl.linuxArmDeb': 'ARM64 .deb (2.62 MB)',
       'dl.linuxX64AppImage': 'x86_64 AppImage (77.8 MB) ›',
       'dl.linuxArmAppImage': 'ARM64 AppImage (76.0 MB) ›',
-      'dl.tipGameTitle': '🎮 Полноэкранные игры, стримы в OBS и античиты',
+      'dl.tipGameTitle': '🎮 Полноэкранные игры, античиты',
       'feat.title': 'Десктопный питомец, отточенный до каждого пикселя',
       'feat.whaleEyebrow': 'Новый скин · 🐳 BigFish (девушка-кит) · Видео 14с',
       'feat.whaleSpec1Val': '3 линии',
@@ -2229,20 +2047,13 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'feat.mouseSpec3Val': 'В 1 клик',
       'feat.mouseSpec3Lbl': 'Тихое обновление на Win и Mac',
       'bento.1Title': 'Меню на 2 вкладки без прокрутки и память кликов',
-      'bento.1Body': 'Вкладки «Внешность» и «Клавиатура / OBS / Система» умещаются на одном экране. Плавный масштаб 20%–150% и запоминание прозрачности для кликов с кнопкой разблокировки при запуске.',
+      'bento.1Body': 'Вкладки «Внешность» и «Клавиатура / Система» умещаются на одном экране. Плавный масштаб 20%–150% и запоминание прозрачности для кликов с кнопкой разблокировки при запуске.',
       'bento.2Title': 'Поглаживание головы и синтез мурчания',
       'bento.2Body': 'Наведите курсор на голову кота и погладьте из стороны в сторону — он сладко прищурится под мягкое мурчание 24.5Hz, синтезируемое в реальном времени через Web Audio.',
       'bento.3Title': 'Автоматическая защита паролей',
       'bento.3Body': 'Определяет поля паролей в Windows и macOS на уровне ОС: перехватывает ввод в Rust, пока коты закрывают глаза, а BigFish прикрывает их ладонями и скрывает клавиши.',
       'bento.4Title': 'GPU-инстансинг и авто-экорежим в играх',
       'bento.4Body': 'Инстансинг 3D-кейкапов и деформация вершин на GPU снижают активную нагрузку на видеокарту на 75%; игровой Эко-режим 30 FPS снижает её до 88.5% и предпочитает встроенную графику.',
-      'mcp.p1Text': '💬 «Создай через KuroCat MCP британского голубого кота и сразу переключись на него»',
-      'mcp.p2Text': '📸 «Посмотри на фото моего кота и сделай такой же скин для KuroCat!»',
-      'mcp.p3Text': '⚙️ «Поставь масштаб KuroCat 85% и включи 108 клавиш в ракурсе для зрителя»',
-      'mcp.copyShort': 'Копировать',
-      'mcp.tabHttp': 'Локальный HTTP',
-      'mcp.footerMeta': '7 встроенных инструментов · Горячая перезагрузка 0.4с',
-      'mcp.copyCfg': 'Копировать конфиг',
       'growth.eyebrow': 'Живой рост · Телеметрия в реальном времени',
       'growth.title': 'График роста в реальном времени',
       'growth.sub': 'Актуальная динамика суммарных загрузок со всех зеркал и GitHub Stars — наведите курсор, чтобы увидеть значения на любой момент.',
@@ -2258,8 +2069,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'footer.releases': 'Все релизы',
       'footer.download': 'Загрузки для всех ОС',
       'footer.vsBongo': 'KuroCat vs Bongo Cat',
-      'footer.obs': 'Гайд по OBS без хромакея',
-      'footer.mcp': 'ИИ-студия MCP',
       'footer.security': 'Безопасность и фейки',
       'alert.badge': 'ЕДИНСТВЕННЫЙ ОФИЦИАЛЬНЫЙ САЙТ',
       'alert.cta': 'Предупреждение и проверка →',
@@ -2269,7 +2078,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
         '<strong>kurocat.org</strong> — ЕДИНСТВЕННЫЙ официальный сайт KuroCat (<code>github.com/qianyiai/KuroCat</code>). ⚠️ ВНИМАНИЕ: Фейковый сайт <strong>kurocat.net</strong> распространяет неофициальный 64 МБ архив <code>KuroCat.v5.1.0.zip</code> с 50 МиБ мусорного наполнителя и поддельным 36 МБ бинарником — НЕ скачивайте и не запускайте его!',
       'hero.title': 'KuroCat — Чёрный кот за клавиатурой<br /><span>живёт на вашем рабочем столе</span>',
       'hero.sub':
-        'Бесплатный прозрачный десктоп-компаньон с открытым кодом, мгновенным переключением <strong>3D / 2D</strong> и минимальной нагрузкой на GPU. В комплекте <strong>6 котов + BigFish</strong>, мурчание при поглаживании, защита паролей, оверлей для OBS и <strong>ИИ-студия скинов</strong>.',
+        'Бесплатный прозрачный десктоп-компаньон с открытым кодом, мгновенным переключением <strong>3D / 2D</strong> и минимальной нагрузкой на GPU. В комплекте <strong>6 котов + BigFish</strong>, мурчание при поглаживании, защита паролей, <strong>ИИ-студия скинов</strong>.',
       'dl.sub':
         'Каждая сборка включает <strong>плавный масштаб 20%–150%</strong>, <strong>переключение 65% / 108 клавиш</strong>, <strong>настройку клавиш для хвоста</strong> и <strong>автообновление внутри приложения</strong>.<br />Быстрые официальные CDN-зеркала на <code>kurocat.org</code> вместе с официальными GitHub Releases и проверкой SHA-256.',
       'quark.heroDesc':
@@ -2277,7 +2086,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'quark.dlBody':
         'Официальная папка со сборками для Windows, macOS и Android — переход через Quark Drive также бесплатно поддерживает разработку KuroCat. В приложении Quark используйте код <code>/~f3813cZv6O~:/</code>.',
       'dl.winDesc':
-        'По умолчанию запускается компактная 65%-клавиатура, создаются ярлыки на рабочем столе, в меню «Пуск» и деинсталлятор. По правому клику доступны <strong>полные 108 клавиш</strong>, <strong>свои клавиши хвоста</strong>, источник OBS и обновление в один клик.',
+        'По умолчанию запускается компактная 65%-клавиатура, создаются ярлыки на рабочем столе, в меню «Пуск» и деинсталлятор. По правому клику доступны <strong>полные 108 клавиш</strong>, <strong>свои клавиши хвоста</strong>, обновление в один клик.',
       'dl.macDesc':
         'Нативный универсальный DMG (ARM64 + x86_64) для Apple Silicon M1–M4 и Intel Mac (macOS 10.15 Catalina+). Включает раскладки 65%/108 клавиш, всех 6 котов и BigFish. Откройте <code>.dmg</code> и перетащите в «Программы».',
             'dl.androidDesc':
@@ -2295,7 +2104,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'dl.linuxBody':
         'Нативный глобальный перехват X11 <code>XRecord</code> без root и резервный режим <code>evdev</code> для Wayland, прозрачность без рамок, пропуск кликов (удерживайте <code>Alt</code> для перетаскивания) и автозапуск. Требуется <strong><code>glibc &gt;= 2.34</code></strong> (Ubuntu 22.04+ / Debian 12+ / KylinOS V11+; несовместимо с Ubuntu 20.04 / <code>glibc 2.31</code>). Выбирайте лёгкий <strong>.deb (2.7 MB)</strong> (нужен <code>libwebkit2gtk-4.1-0</code>) или портативный <strong>.AppImage</strong>.',
       'dl.tipGameBody':
-        '<strong>① Полноэкранные и безрамочные игры</strong>: Встроенная защита «поверх окон» без перехвата фокуса для FSO и Borderless; включите «Пропуск кликов» (зажмите <code>Alt</code> для перемещения). Для игр от администратора выберите в трее → <strong>Перезапустить от имени администратора</strong>.<br /><strong>② Стримы в OBS (без хромакея)</strong>: ПКМ по питомцу или трею → <strong>Копировать URL прозрачного источника OBS</strong> (запускает локальный <code>http://127.0.0.1:27421/obs</code>, по умолчанию выключен с нулевой нагрузкой) и добавьте как Источник браузера в OBS: нативный Alpha-канал, режим «Только OBS» и синхронная защита паролей.<br /><strong>③ Игры с ядерными античитами</strong> (Valorant и др.): Перед запуском нажмите в трее → <strong>Приостановить перехват и скрыть (Безопасный режим)</strong>, чтобы полностью выгрузить глобальные хуки.',
+        '<strong>① Полноэкранные и безрамочные игры</strong>: Встроенная защита «поверх окон» без перехвата фокуса для FSO и Borderless; включите «Пропуск кликов» (зажмите <code>Alt</code> для перемещения). Для игр от администратора выберите в трее → <strong>Перезапустить от имени администратора</strong>.<br /><strong>③ Игры с ядерными античитами</strong> (Valorant и др.): Перед запуском нажмите в трее → <strong>Приостановить перехват и скрыть (Безопасный режим)</strong>, чтобы полностью выгрузить глобальные хуки.',
       'feat.whaleHeadline': 'Знакомьтесь: «BigFish» (девушка-кит)<br />Удары хвостом · Румянец · Защита паролей',
       'feat.whaleBody':
         'Встроенный скин <strong>🐳 BigFish (девушка-кит)</strong> одновременно управляет <strong>мышью левой рукой + клавиатурой правой рукой + брызгами ударов китового хвоста</strong>. Печатайте быстрее — она смущённо краснеет и радостно смеётся; при фокусе в поле пароля закрывает глаза обеими руками и прячет все клавиши.',
@@ -2305,9 +2114,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'feat.mouseHeadline': 'Раздельная подсветка ЛКМ / ПКМ<br />и бесшовное автообновление',
       'feat.mouseBody':
         'Левая (<code>L</code>), правая (<code>R</code>) кнопки и колесо/СКМ подсвечиваются независимо контрастными цветами, с 3D-тенью нажатия и мини-бейджами <code>LMB</code>/<code>RMB</code> — поддерживается одновременное удержание. Быстрая проверка через CDN (с резервом GitHub) показывает компактную плашку над питомцем для обновления в один клик с проверкой SHA-256.',
-      'mcp.headline': 'Отправьте фото своего кота<br />ИИ создаст его на рабочем столе за 0.4 с',
-      'mcp.body':
-        'В единый бинарник KuroCat встроены MCP-серверы <strong>Stdio</strong> и <strong>локальный Streamable HTTP (<code>127.0.0.1:27420</code>)</strong> — Node.js и Python не нужны. Нажмите «Копировать конфиг MCP» и вставьте в <strong>Claude Desktop / Cursor / Antigravity / Windsurf</strong>, чтобы задать любой окрас, полоски, пятна и цвет глаз с мгновенным обновлением.',
       'footer.credit': 'Официальный сайт KuroCat (<code>kurocat.org</code>) · MIT Open Source · Создано <a class="footer-home" href="https://qianyi.one/?lang=en" rel="me noopener">Qianyi</a>',
     },
     placeholders: {
@@ -2358,9 +2164,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'feat.whaleDlFile': 'KuroCat-BigFish-Demo-Vertical-14s-RU.mp4',
     },
     prompts: {
-      'mcp.p1': 'Создай через KuroCat MCP британского голубого кота с янтарными глазами и ледяно-голубой подсветкой клавиш и сразу переключись на него',
-      'mcp.p2': 'Посмотри на эту фотографию моего кота и сделай через KuroCat MCP персонального питомца с таким же окрасом и пятнами!',
-      'mcp.p3': 'Уменьши масштаб KuroCat до 85% и переключись на полноразмерную 108-клавишную клавиатуру в ракурсе для зрителя',
     },
     skins: {
       black: 'Чёрный кот',
@@ -2376,20 +2179,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       custom: 'Хвост: Свои',
       edge: 'Хвост: Край',
       off: 'Хвост: Вилять',
-    },
-    mcpSnippets: {
-      win: {
-        raw: `{\n  "mcpServers": {\n    "kurocat": {\n      "command": "C:\\\\Users\\\\<ИмяПользователя>\\\\AppData\\\\Local\\\\KuroCat\\\\KuroCat.exe",\n      "args": ["--mcp"]\n    }\n  }\n}`,
-        html: `<span class="c-dim">// Режим Windows Stdio (Claude / Cursor / Antigravity)</span>\n{\n  <span class="c-key">"mcpServers"</span>: {\n    <span class="c-key">"kurocat"</span>: {\n      <span class="c-key">"command"</span>: <span class="c-str">"C:\\\\Users\\\\&lt;ИмяПользователя&gt;\\\\AppData\\\\Local\\\\KuroCat\\\\KuroCat.exe"</span>,\n      <span class="c-key">"args"</span>: [<span class="c-str">"--mcp"</span>]\n    }\n  }\n}`,
-      },
-      mac: {
-        raw: `{\n  "mcpServers": {\n    "kurocat": {\n      "command": "/Applications/KuroCat.app/Contents/MacOS/KuroCat",\n      "args": ["--mcp"]\n    }\n  }\n}`,
-        html: `<span class="c-dim">// Режим macOS Stdio (без зависимостей, встроен в бинарник)</span>\n{\n  <span class="c-key">"mcpServers"</span>: {\n    <span class="c-key">"kurocat"</span>: {\n      <span class="c-key">"command"</span>: <span class="c-str">"/Applications/KuroCat.app/Contents/MacOS/KuroCat"</span>,\n      <span class="c-key">"args"</span>: [<span class="c-str">"--mcp"</span>]\n    }\n  }\n}`,
-      },
-      http: {
-        raw: `{\n  "mcpServers": {\n    "kurocat": {\n      "url": "http://127.0.0.1:27420/mcp"\n    }\n  }\n}`,
-        html: `<span class="c-dim">// Локальный Streamable HTTP (подключение при запущенном KuroCat)</span>\n{\n  <span class="c-key">"mcpServers"</span>: {\n    <span class="c-key">"kurocat"</span>: {\n      <span class="c-key">"url"</span>: <span class="c-str">"http://127.0.0.1:27420/mcp"</span>\n    }\n  }\n}`,
-      },
     },
     fmt: {
       latestVersion: (tag) => `Последняя версия ${tag}`,
@@ -2411,7 +2200,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
         if (os === 'ios') return 'Определено устройство: <strong>iOS / iPadOS</strong> · Доступно для Windows, macOS, Linux и Android ниже';
         return 'Определена система: <strong>Windows 10 / 11 (x64)</strong> · Также есть macOS / Linux / Android';
       },
-      layout: (id) => (id === '108' ? '108 полная' : '65% компакт'),
+      layout: (id) => id === 'macbook' ? 'MacBook' : id === '98' ? '98' : (id === '108' ? '108 полная' : '65% компакт'),
       orient: (o) => (o === 'viewer' ? 'Для зрителя' : 'От кота'),
       tailPickerBtn: (open, count) =>
         open ? `✓ Выбор (${count} выбр.)` : `🐾 Клавиши хвоста (${count})`,
@@ -2439,7 +2228,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
     htmlLang: 'de',
     docTitle: 'KuroCat Offiziell — Kostenlose Open-Source-3D-Desktop-Katze & KI-Begleiter (Win/Mac/Linux/Android)',
     metaDesc:
-      'Offizielle KuroCat-Website (kurocat.org · github.com/qianyiai/KuroCat) — Kostenlose Open-Source-3D/2D-Desktop-Tippkatze mit transparentem Overlay & KI-Coding-Begleiter (Bongo-Cat-Alternative) für Windows, macOS (Homebrew), Linux & Android: 6 Katzen + BigFish, Claude/Codex/DeepSeek-Statussync, transparente OBS-Quelle, Passwort-Sichtschutz & integriertes MCP-KI-Studio.',
+      "KuroNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
     text: {
       'nav.back': '← Qianyi',
       'nav.playground': 'Live-Demo',
@@ -2447,12 +2236,11 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'nav.download': 'Download',
       'nav.quark': '☁️ Quark Drive',
       'nav.features': 'Funktionen',
-      'nav.mcp': 'KI MCP',
       'hero.eyebrow': 'Windows · macOS · Linux · Android · Open Source',
       'hero.allPlatforms': 'Alle Plattformen',
       'hero.ghSource': 'GitHub-Quellcode ›',
       'hero.spec1Lbl': 'Nativer Rust-Installer',
-      'hero.spec2Val': '7 Skins + MCP',
+      'hero.spec2Val': "3",
       'hero.spec2Lbl': 'Katzen & Wal-Mädchen · KI-Studio',
       'hero.spec3Val': 'Win / Mac / Linux / Android',
       'hero.spec3Lbl': 'Apple Silicon · Win7 · Android 8+',
@@ -2535,7 +2323,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'dl.linuxArmDeb': 'ARM64 .deb (2.62 MB)',
       'dl.linuxX64AppImage': 'x86_64 AppImage (77.8 MB) ›',
       'dl.linuxArmAppImage': 'ARM64 AppImage (76.0 MB) ›',
-      'dl.tipGameTitle': '🎮 Vollbild-Spiele, OBS-Streaming & Anti-Cheat-Hinweise',
+      'dl.tipGameTitle': '🎮 Vollbild-Spiele & Anti-Cheat-Hinweise',
       'feat.title': 'Desktop-Pet-Engineering, bis ins letzte Pixel poliert',
       'feat.whaleEyebrow': 'Neuer Skin · 🐳 BigFish (Wal-Mädchen) · 14s-Video',
       'feat.whaleSpec1Val': '3-fach-Sync',
@@ -2559,20 +2347,13 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'feat.mouseSpec3Val': '1-Klick-Update',
       'feat.mouseSpec3Lbl': 'Lautloses Upgrade für Win & Mac',
       'bento.1Title': '2-Tab-Menü ohne Scrollen & Klick-Sperre',
-      'bento.1Body': 'Übersichtlich geteilt in Aussehen und Tastatur/OBS/System auf einer Seite – plus stufenlose 20%–150%-Skalierung und gemerkte Klickdurchlässigkeit mit 1-Klick-Entsperr-Hinweis beim Start.',
+      'bento.1Body': 'Übersichtlich geteilt in Aussehen und Tastatur/System auf einer Seite – plus stufenlose 20%–150%-Skalierung und gemerkte Klickdurchlässigkeit mit 1-Klick-Entsperr-Hinweis beim Start.',
       'bento.2Title': 'Kopf streicheln & Echtzeit-Schnurren',
       'bento.2Body': 'Fahre mit der Maus über den Katzenkopf und streichle hin und her: Sie kneift genüsslich die Augen zusammen und schnurrt mit live synthetisiertem 24.5Hz-Web-Audio.',
       'bento.3Title': 'Automatischer Passwort-Sichtschutz',
       'bento.3Body': 'Erkennt Passwortfelder in Windows & macOS auf Systemebene – fängt Tastenanschläge direkt in Rust ab, während Katzen die Augen schließen und BigFish sie mit beiden Händen verdeckt.',
       'bento.4Title': 'GPU-Instancing & Spiele-Öko-Modus',
       'bento.4Body': 'Instanziiertes 3D-Tasten-Batching und GPU-Vertex-Verformung senken die aktive GPU-Last um 75%; der automatische 30-FPS-Spiele-Öko-Modus spart bis zu 88.5% und bevorzugt die iGPU.',
-      'mcp.p1Text': '💬 „Erstelle per KuroCat MCP eine blaue Britisch Kurzhaar und wechsle direkt zu ihr“',
-      'mcp.p2Text': '📸 „Schau dir dieses Foto meiner Katze an und gestalte einen passenden KuroCat-Skin!“',
-      'mcp.p3Text': '⚙️ „Skaliere KuroCat auf 85% und schalte auf 108 Tasten in Zuschauersicht um“',
-      'mcp.copyShort': 'Kopieren',
-      'mcp.tabHttp': 'Lokales HTTP',
-      'mcp.footerMeta': '7 integrierte Tools · 0.4s Live-Hot-Reload',
-      'mcp.copyCfg': 'Konfig kopieren',
       'growth.eyebrow': 'Live-Wachstum · Echtzeit-Telemetrie',
       'growth.title': 'Live-Wachstumskurve',
       'growth.sub': 'Echtzeit-Verlauf aller Downloads über sämtliche Mirrors sowie der GitHub Stars – fahre mit der Maus über jeden Zeitpunkt.',
@@ -2588,8 +2369,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'footer.releases': 'Alle Releases',
       'footer.download': 'Alle Plattform-Downloads',
       'footer.vsBongo': 'KuroCat vs. Bongo Cat',
-      'footer.obs': 'OBS-Transparenz-Guide',
-      'footer.mcp': 'KI MCP Studio',
       'footer.security': 'Sicherheitshinweis',
       'alert.badge': 'EINZIGE OFFIZIELLE SEITE',
       'alert.cta': 'Sicherheitshinweis →',
@@ -2599,7 +2378,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
         '<strong>kurocat.org</strong> ist die EINZIGE offizielle KuroCat-Website (<code>github.com/qianyiai/KuroCat</code>). ⚠️ WARNUNG: Die Fälschung <strong>kurocat.net</strong> verbreitet eine unautorisierte 64 MB große <code>KuroCat.v5.1.0.zip</code>, aufgebläht mit 50 MiB Datenmüll und einer gefälschten 36-MB-Datei — NICHT herunterladen oder ausführen!',
       'hero.title': 'KuroCat — Eine tippende schwarze Katze<br /><span>direkt auf deinem Desktop</span>',
       'hero.sub':
-        'Kostenloser, quelloffener Desktop-Tastatur- &amp; Maus-Begleiter mit transparentem Overlay, blitzschnellem <strong>3D / 2D</strong>-Wechsel und minimaler GPU-Last. Enthält <strong>6 Katzen + BigFish</strong>, Streichel-Schnurren, Passwort-Sichtschutz, OBS-Overlay und <strong>KI-Katzenstudio</strong>.',
+        'Kostenloser, quelloffener Desktop-Tastatur- &amp; Maus-Begleiter mit transparentem Overlay, blitzschnellem <strong>3D / 2D</strong>-Wechsel und minimaler GPU-Last. Enthält <strong>6 Katzen + BigFish</strong>, Streichel-Schnurren, Passwort-Sichtschutz, <strong>KI-Katzenstudio</strong>.',
       'dl.sub':
         'Jeder Build enthält <strong>stufenlose 20%–150%-Skalierung</strong>, <strong>65% / 108-Tasten-Wechsel</strong>, <strong>frei wählbare Schwanztasten</strong> und <strong>In-App-Auto-Updates</strong>.<br />Schnelle offizielle CDN-Mirrors auf <code>kurocat.org</code> neben offiziellen GitHub Releases mit SHA-256-Prüfsumme.',
       'quark.heroDesc':
@@ -2607,7 +2386,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'quark.dlBody':
         'Offizieller Ordner mit Windows-, macOS- &amp; Android-Installern — das Öffnen über Quark Drive unterstützt kostenlos die Open-Source-Pflege. In der Quark-App einfach Code <code>/~f3813cZv6O~:/</code> nutzen.',
       'dl.winDesc':
-        'Startet im kompakten 65%-Layout und erstellt Verknüpfungen für Desktop, Startmenü &amp; Deinstallation. Per Rechtsklick jederzeit umschaltbar auf <strong>108-Tasten-Vollformat</strong>, <strong>eigene Schwanztasten</strong>, OBS-Quelle &amp; 1-Klick-Update.',
+        'Startet im kompakten 65%-Layout und erstellt Verknüpfungen für Desktop, Startmenü &amp; Deinstallation. Per Rechtsklick jederzeit umschaltbar auf <strong>108-Tasten-Vollformat</strong>, <strong>eigene Schwanztasten</strong>, 1-Klick-Update.',
       'dl.macDesc':
         'Natives Universal-DMG (ARM64 + x86_64) für Apple Silicon M1–M4 und Intel-Macs (macOS 10.15 Catalina+). Enthält 65%-/108-Tasten-Layouts, alle 6 Katzen &amp; BigFish. Einfach <code>.dmg</code> öffnen und in „Programme“ ziehen.',
             'dl.androidDesc':
@@ -2625,7 +2404,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'dl.linuxBody':
         'Native rootlose X11-<code>XRecord</code>-Hooks mit Wayland-<code>evdev</code>-Fallback, rahmenlose Transparenz, Klickdurchlässigkeit (<code>Alt</code> zum Ziehen gedrückt halten) &amp; Autostart. Erfordert <strong><code>glibc &gt;= 2.34</code></strong> (Ubuntu 22.04+ / Debian 12+ / KylinOS V11+; nicht kompatibel mit Ubuntu 20.04 / <code>glibc 2.31</code>). Wähle das schlanke <strong>.deb (2.7 MB)</strong> (benötigt <code>libwebkit2gtk-4.1-0</code>) oder das portable <strong>.AppImage</strong>.',
       'dl.tipGameBody':
-        '<strong>① Vollbild- &amp; randlose Spiele</strong>: Eingebauter Topmost-Wächter ohne Fokusverlust für FSO &amp; randlose Fenster; aktiviere die Klick-Sperre (mit <code>Alt</code> jederzeit verschiebbar). Für Admin-Spiele im Tray → <strong>Als Administrator neu starten</strong> wählen.<br /><strong>② OBS-Streaming (ohne Greenscreen)</strong>: Rechtsklick auf das Pet oder Tray → <strong>Transparente OBS-Quellen-URL kopieren</strong> (startet lokal <code>http://127.0.0.1:27421/obs</code>, standardmäßig aus ohne Last) und als OBS-Browserquelle hinzufügen – mit echtem Alpha-Kanal, Nur-OBS-Modus &amp; synchronem Passwort-Sichtschutz.<br /><strong>③ Spiele mit Kernel-Anti-Cheat</strong> (Valorant usw.): Vor dem Start im Tray → <strong>Eingabe pausieren &amp; ausblenden (Anti-Cheat-Schutz)</strong> klicken, um alle globalen Hooks komplett zu entladen.',
+        '<strong>① Vollbild- &amp; randlose Spiele</strong>: Eingebauter Topmost-Wächter ohne Fokusverlust für FSO &amp; randlose Fenster; aktiviere die Klick-Sperre (mit <code>Alt</code> jederzeit verschiebbar). Für Admin-Spiele im Tray → <strong>Als Administrator neu starten</strong> wählen.<br /><strong>③ Spiele mit Kernel-Anti-Cheat</strong> (Valorant usw.): Vor dem Start im Tray → <strong>Eingabe pausieren &amp; ausblenden (Anti-Cheat-Schutz)</strong> klicken, um alle globalen Hooks komplett zu entladen.',
       'feat.whaleHeadline': 'Lerne „BigFish“ (Wal-Mädchen) kennen<br />Flossenschlag · Tempo-Erröten · Sichtschutz',
       'feat.whaleBody':
         'Unser integrierter Skin <strong>🐳 BigFish (Wal-Mädchen)</strong> beherrscht gleichzeitig <strong>Maus links + Tippen rechts + spritzige Walflossen-Tastenschläge</strong>. Tippe schneller, damit sie verlegen errötet und fröhlich lacht; sobald du in ein Passwortfeld klickst, hält sie sich beide Hände vor die Augen und blendet alle Tasten aus.',
@@ -2635,9 +2414,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'feat.mouseHeadline': 'Getrennte Farben für Links- &amp; Rechtsklick<br />&amp; nahtlose In-App-Auto-Updates',
       'feat.mouseBody':
         'Linksklick (<code>L</code>), Rechtsklick (<code>R</code>) und Mittelklick/Scrollrad leuchten getrennt in klaren Kontrastfarben samt 3D-Druckschatten und Mini-<code>LMB</code>/<code>RMB</code>-Badges – auch bei gleichzeitigem Halten. Schnelle CDN-Update-Prüfung (mit GitHub-Fallback) zeigt bei neuen Versionen eine wegklickbare Pille über dem Pet für SHA-256-geprüfte 1-Klick-Upgrades.',
-      'mcp.headline': 'Schick ein Foto deiner Katze<br />Die KI modelliert sie in 0.4 Sekunden',
-      'mcp.body':
-        'KuroCat bringt sowohl <strong>Stdio</strong>- als auch <strong>lokale Streamable-HTTP-MCP-Server (<code>127.0.0.1:27420</code>)</strong> direkt in einer Datei mit – ganz ohne Node.js oder Python. Klicke auf „MCP-Konfig kopieren“, füge sie in <strong>Claude Desktop / Cursor / Antigravity / Windsurf</strong> ein und gestalte Fellfarbe, Streifen, Flecken oder Augenfarbe per Text mit sofortigem Hot-Reload.',
       'footer.credit': 'Offizielle KuroCat-Website (<code>kurocat.org</code>) · MIT Open Source · Entwickelt von <a class="footer-home" href="https://qianyi.one/?lang=en" rel="me noopener">Qianyi</a>',
     },
     placeholders: {
@@ -2688,9 +2464,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       'feat.whaleDlFile': 'KuroCat-BigFish-Demo-Vertical-14s-DE.mp4',
     },
     prompts: {
-      'mcp.p1': 'Erstelle mit KuroCat MCP eine blaue Britisch-Kurzhaar-Katze mit bernsteinfarbenen Augen und eisblauen Tasten und wechsle sofort zu ihr',
-      'mcp.p2': 'Schau dir dieses Foto meiner Katze an und erstelle mit KuroCat MCP ein eigenes Desktop-Pet mit genau ihrem Fellmuster und Flecken!',
-      'mcp.p3': 'Skaliere KuroCat auf 85% und schalte auf das 108-Tasten-Vollformat in Zuschauersicht um',
     },
     skins: {
       black: 'Schwarze Katze',
@@ -2706,20 +2479,6 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
       custom: 'Schwanz: Eigene',
       edge: 'Schwanz: Rand',
       off: 'Schwanz: Wedeln',
-    },
-    mcpSnippets: {
-      win: {
-        raw: `{\n  "mcpServers": {\n    "kurocat": {\n      "command": "C:\\\\Users\\\\<Benutzername>\\\\AppData\\\\Local\\\\KuroCat\\\\KuroCat.exe",\n      "args": ["--mcp"]\n    }\n  }\n}`,
-        html: `<span class="c-dim">// Windows Stdio-Modus (Claude / Cursor / Antigravity)</span>\n{\n  <span class="c-key">"mcpServers"</span>: {\n    <span class="c-key">"kurocat"</span>: {\n      <span class="c-key">"command"</span>: <span class="c-str">"C:\\\\Users\\\\&lt;Benutzername&gt;\\\\AppData\\\\Local\\\\KuroCat\\\\KuroCat.exe"</span>,\n      <span class="c-key">"args"</span>: [<span class="c-str">"--mcp"</span>]\n    }\n  }\n}`,
-      },
-      mac: {
-        raw: `{\n  "mcpServers": {\n    "kurocat": {\n      "command": "/Applications/KuroCat.app/Contents/MacOS/KuroCat",\n      "args": ["--mcp"]\n    }\n  }\n}`,
-        html: `<span class="c-dim">// macOS Stdio-Modus (ohne Abhängigkeiten, direkt in der App)</span>\n{\n  <span class="c-key">"mcpServers"</span>: {\n    <span class="c-key">"kurocat"</span>: {\n      <span class="c-key">"command"</span>: <span class="c-str">"/Applications/KuroCat.app/Contents/MacOS/KuroCat"</span>,\n      <span class="c-key">"args"</span>: [<span class="c-str">"--mcp"</span>]\n    }\n  }\n}`,
-      },
-      http: {
-        raw: `{\n  "mcpServers": {\n    "kurocat": {\n      "url": "http://127.0.0.1:27420/mcp"\n    }\n  }\n}`,
-        html: `<span class="c-dim">// Lokaler Streamable-HTTP-Modus (bei laufendem KuroCat verbinden)</span>\n{\n  <span class="c-key">"mcpServers"</span>: {\n    <span class="c-key">"kurocat"</span>: {\n      <span class="c-key">"url"</span>: <span class="c-str">"http://127.0.0.1:27420/mcp"</span>\n    }\n  }\n}`,
-      },
     },
     fmt: {
       latestVersion: (tag) => `Aktuelle Version ${tag}`,
@@ -2741,7 +2500,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
         if (os === 'ios') return 'Gerät erkannt: <strong>iOS / iPadOS</strong> · Verfügbar für Windows, macOS, Linux &amp; Android unten';
         return 'System erkannt: <strong>Windows 10 / 11 (x64)</strong> · Auch für macOS / Linux / Android';
       },
-      layout: (id) => (id === '108' ? '108 Vollformat' : '65% Kompakt'),
+      layout: (id) => id === 'macbook' ? 'MacBook' : id === '98' ? '98' : (id === '108' ? '108 Vollformat' : '65% Kompakt'),
       orient: (o) => (o === 'viewer' ? 'Zuschauersicht' : 'Katzensicht'),
       tailPickerBtn: (open, count) =>
         open ? `✓ Auswahl (${count} gewählt)` : `🐾 Schwanztasten (${count})`,

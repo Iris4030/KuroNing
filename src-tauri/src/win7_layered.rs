@@ -50,6 +50,7 @@ struct Win7LayeredHub {
     dragging: AtomicBool,
     overlay_active: AtomicBool,
     opacity_alpha: AtomicU8,
+    hover_fade: AtomicBool,
     present_queued: AtomicBool,
     presented_frames: AtomicIsize,
     dumped_once: AtomicBool,
@@ -69,6 +70,7 @@ fn hub() -> &'static Win7LayeredHub {
         dragging: AtomicBool::new(false),
         overlay_active: AtomicBool::new(false),
         opacity_alpha: AtomicU8::new(255),
+        hover_fade: AtomicBool::new(false),
         present_queued: AtomicBool::new(false),
         presented_frames: AtomicIsize::new(0),
         dumped_once: AtomicBool::new(false),
@@ -251,7 +253,7 @@ impl DibPresenter {
             let blend = BLENDFUNCTION {
                 BlendOp: AC_SRC_OVER as u8,
                 BlendFlags: 0,
-                SourceConstantAlpha: hub().opacity_alpha.load(Ordering::Relaxed),
+                SourceConstantAlpha: if hub().hover_fade.load(Ordering::Relaxed) { (hub().opacity_alpha.load(Ordering::Relaxed) as f32 * 0.16).round() as u8 } else { hub().opacity_alpha.load(Ordering::Relaxed) },
                 AlphaFormat: AC_SRC_ALPHA as u8,
             };
             // Passing pptDst = NULL keeps the current screen position untouched, so frames
@@ -878,5 +880,11 @@ mod tests {
             presenter.release();
             let _ = DestroyWindow(hwnd);
         }
+    }
+}
+
+pub fn set_hover_fade(active: bool) {
+    if hub().hover_fade.swap(active, Ordering::Relaxed) != active {
+        set_opacity(hub().opacity_alpha.load(Ordering::Relaxed) as f64 / 255.0);
     }
 }

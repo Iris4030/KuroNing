@@ -26,7 +26,7 @@
     <a href="https://kurocat.org/ko/"><strong>🌐 공식 사이트 &amp; 3D 체험</strong></a> &nbsp;·&nbsp;
     <a href="https://kurocat.org/ko/download/"><strong>📥 공식 다운로드</strong></a> &nbsp;·&nbsp;
     <a href="https://kurocat.org/ko/vs/bongo-cat/"><strong>⚡ vs Bongo Cat</strong></a> &nbsp;·&nbsp;
-    <a href="https://kurocat.org/ko/obs/"><strong>🎥 OBS 투명 소스</strong></a> &nbsp;·&nbsp;
+     &nbsp;·&nbsp;
     <a href="https://kurocat.org/ko/mcp/"><strong>🤖 AI / MCP</strong></a> &nbsp;·&nbsp;
     <a href="https://github.com/qianyiai/homebrew-tap"><strong>🍺 Homebrew</strong></a>
   </p>
@@ -135,7 +135,6 @@ brew install --cask qianyiai/tap/kurocat
 <br />
 
 - **게임 위 항상 표시**: 창 모드/테두리 없는 전체화면에서 포커스를 뺏지 않고 최상단 유지 (**클릭 투과 잠금** 권장, `Alt`로 임시 이동). 관리자 권한 게임은 트레이에서 **관리자 권한으로 재시작**하세요.
-- **OBS 투명 브라우저 소스**: 우클릭 → **OBS 투명 소스 URL 복사** (`http://127.0.0.1:27421/obs`)로 크로마키 없는 네이티브 Alpha 투명 채널 지원 (**OBS 전용 모드** 및 비밀번호 보호 연동).
 - **커널 안티치트 게임** (발로란트 등): 실행 전 트레이에서 **감시 일시 중지 및 숨기기**를 선택하면 입력 훅이 완전히 해제됩니다.
 
 </details>
@@ -173,7 +172,6 @@ brew install --cask qianyiai/tap/kurocat
 - **🎨 기본 스킨 7종 + MCP AI 커스텀**: 고양이 6종 + **🐳 고래소녀(BigFish)** 내장, 쓰다듬기 및 24.5Hz 골골송 지원.
 - **⌨️ 65% / 108키 양방향 시점 + 독립 마우스**: 풀사이즈 전환, 커스텀 꼬리 타건, 좌/우/휠 클릭 개별 색상 강조, 3D 키 버블 표시.
 - **🙈 OS 수준 비밀번호 보호**: Win / Mac 비밀번호 입력란을 자동 감지해 키 입력을 전달하지 않고 고양이가 눈을 감습니다(고래소녀는 양손으로 눈 가림).
-- **🎥 OBS 투명 오버레이 &amp; 자동 업데이트**: 크로마키 없는 Alpha 투명 방송 소스, 다중 모니터 고정, SHA-256 검증 원클릭 업데이트.
 
 ---
 

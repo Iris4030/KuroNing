@@ -18,13 +18,14 @@ export async function runBoyClockChecks(canvas: HTMLCanvasElement) {
   };
   const verify = (label: string) => {
     const clock = e.getBoyClockAnchor(), rect = canvas.getBoundingClientRect(), head = headBounds();
+    assert(clock && Math.abs(clock.size - 46 * clock.scale) < 1e-7, `${label}：时钟严格跟随人物比例，不设最小尺寸`);
     assert(clock && clock.x >= rect.left && clock.y >= rect.top &&
       clock.x + clock.size <= rect.right && clock.y + clock.size <= rect.bottom, `${label}：时钟保持在人物窗口内`);
     assert(clock && !(clock.x < head.right && clock.x + clock.size > head.left &&
       clock.y < head.bottom && clock.y + clock.size > head.top), `${label}：时钟不遮挡头部`);
     return clock;
   };
-  for (const skin of ['dafeiyu', 'pink-boy'] as const) {
+  for (const skin of ['test-boy'] as const) {
     e.setCatAppearance(skin);await e.dafeiyu.preloadSprites();
     for (const layout of ['65', '108']) for (const view of ['cat', 'viewer']) for (const scale of [0.2, 0.35, 0.5, 0.65, 1]) {
       const label = `${skin}/${layout}/${view}/${scale}`;
@@ -32,7 +33,7 @@ export async function runBoyClockChecks(canvas: HTMLCanvasElement) {
       e.onWindowCursor(-1, -1, false);e.nextIdleActAt = Infinity;
       for (let i = 0; i < 100; i++) tick();
       const normal = verify(label), keyboard = e.getKeyboardClientBounds();
-      assert(normal.x >= keyboard.right + 3 || normal.y + normal.size <= keyboard.top - 3,
+      assert(normal.x >= keyboard.right + 3 * normal.scale || normal.y + normal.size <= keyboard.top - 3 * normal.scale,
         `${label}：普通状态在键盘右侧，极小缩放时也不挡键帽`);
       for (const edge of ['left', 'right'] as const) {
         e.setPeekEdge(edge);

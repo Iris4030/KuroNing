@@ -109,7 +109,7 @@ export function resolveFurPalette3D(skin: CatSkinConfig, style: RenderStyle3D): 
   const accentRight = isWarmAccent ? '#58c7ff' : '#ff7b3b';
 
   // Only untouched built-in skins use hand-tuned presets; customized built-ins (`builtin === false`)
-  // fall through to the dynamic custom palette so MCP overrides take effect immediately in 3D!
+  // fall through to the dynamic custom palette so palette overrides take effect immediately in 3D!
   if (skin.builtin !== false) switch (skin.id) {
     case 'black':
       return {
@@ -759,7 +759,7 @@ export class FurShaderSystem {
           col = mix(col, uLight, light);
           col = mix(col, uInner, inner * uInnerAmt);
 
-          // Full MCP custom spots/birthmarks support on head, body, leftArm, and rightArm!
+          // Configurable spots/birthmarks support on head, body, leftArm, and rightArm!
           if (uSpotCount > 0) {
             for (int si = 0; si < ${MAX_CUSTOM_SPOTS}; si++) {
               if (si >= uSpotCount) break;

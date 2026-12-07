@@ -1,0 +1,4 @@
+#sunflower-widget{position:absolute;z-index:0;pointer-events:none;overflow:hidden;user-select:none}
+#sunflower-widget img{position:absolute;max-width:none;pointer-events:none}
+#desktop-boy-tools #clock-face{z-index:1}
+#desktop-boy-tools .clock-action,#desktop-boy-tools #clock-reminder{z-index:2}

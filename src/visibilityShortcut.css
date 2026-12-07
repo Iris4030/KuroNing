@@ -1,0 +1,11 @@
+.visibility-shortcut{margin-top:12px;padding-top:12px;border-top:1px solid var(--border,#34383e);font-size:12px}
+.shortcut-title{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:9px;color:var(--text,#e7e9ec)}
+.shortcut-title>span{font-size:10px;color:#9da8b3;border:1px solid #3f4952;border-radius:4px;padding:1px 5px}
+.shortcut-record{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:43px;padding:10px 12px;background:#252c32;color:#e5e9ed;border:1px solid #4a555f;border-radius:8px;cursor:pointer;text-align:left}
+.shortcut-record:hover{border-color:#8eaa63}.shortcut-record:focus-visible{outline:2px solid #c8f538;outline-offset:2px}.shortcut-record kbd{font:600 13px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
+.shortcut-record-hint{font-size:10px;color:#8996a0;white-space:nowrap}
+.visibility-shortcut[data-phase=recording] .shortcut-record,.visibility-shortcut[data-phase=releasing] .shortcut-record{border-color:#c8f538;background:#2d372b;box-shadow:0 0 0 2px #c8f51812}
+.visibility-shortcut[data-phase=recording] kbd,.visibility-shortcut[data-phase=releasing] kbd{color:#d5ec8e}
+.visibility-shortcut[data-platform=macos] kbd{letter-spacing:.3px}
+.shortcut-actions{display:flex;gap:6px;margin-top:8px}.shortcut-actions button{background:#292f35;color:#d6dce1;border:1px solid #454e57;border-radius:6px;padding:5px 10px;font:inherit;font-size:11px;cursor:pointer}.shortcut-actions button:hover{border-color:#c8f538}.shortcut-actions button:disabled{opacity:.5}
+.shortcut-actions [hidden]{display:none}.visibility-shortcut p{font-size:11px;line-height:1.55;margin:7px 0 0;color:#bed48e}.visibility-shortcut p:empty{display:none}.visibility-shortcut .shortcut-note{color:#8a939d}

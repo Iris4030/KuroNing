@@ -688,15 +688,15 @@ pub fn check_latest_update() -> Result<UpdateInfo, String> {
         .to_string();
     let has_update = is_newer_version(&latest_clean, CURRENT_VERSION);
     let install_kind = detect_install_kind();
-    let asset = select_asset(&rel.assets, install_kind);
+    let asset = select_asset(&rel.assets, install_kind).filter(|a|
+        a.browser_download_url.starts_with("https://github.com/Iris4030/KuroNing/releases/download/"));
 
     let info = UpdateInfo {
         current_version: CURRENT_VERSION.to_string(),
         latest_version: latest_clean,
         has_update,
-        release_url: rel
-            .html_url
-            .unwrap_or_else(|| REPO_RELEASES_PAGE.to_string()),
+        release_url: rel.html_url.filter(|url|url.starts_with("https://github.com/Iris4030/KuroNing/releases/"))
+            .unwrap_or_else(||REPO_RELEASES_PAGE.to_string()),
         asset_name: asset.map(|a| a.name.clone()),
         download_url: asset.map(|a| a.browser_download_url.clone()),
         asset_sha256: asset.and_then(|a| extract_sha256(&a.digest)),

@@ -1,3 +1,12 @@
+import { onPreviewVisibilityKey } from './visibilityShortcut';
+import { onPreviewApplicationModeKey } from './macApplicationMode';
+import './style.css';
+import { applyDeviceSettings, hoverFadeActive, type DeviceSettings } from './deviceOptions';
+import { runFixedViewportChecks } from './fixedViewportChecks';
+import './previewDiagnostics';
+import { runUpstreamCompatibilityChecks } from './upstreamCompatibilityChecks';
+import { runTestingFixChecks } from './testingFixChecks';
+import { usesHeadphoneOutput, type AudioOutputInfo } from './headphoneOutput';
 import { KuroCatEngine } from './catEngine';
 import { DesktopBoyTools } from './desktopBoyTools';
 import { keyboardEventToVk } from '../website/src/webKeyMap';
@@ -8,25 +17,46 @@ import { runBoyClockChecks } from './boyClockChecks';
 import { runCountdownTimerChecks } from './countdownTimerChecks';
 import { runWaterReminderChecks } from './waterReminderChecks';
 import { runWaterReminderPlacementChecks } from './waterReminderPlacementChecks';
-import { isBoySkin } from './boySkins';
+import { isBoySkin, normalizeCharacterId, hasBoyTools, boySkinName } from './boySkins';
 import './boyTouchCursor.css';
 import { boyBrowserPreviewBuild } from './boyBrowserPreview';
 if (!boyBrowserPreviewBuild) throw new Error('Browser preview build required');
 const canvas = document.querySelector<HTMLCanvasElement>('#preview')!;
-const engine: any = new KuroCatEngine(canvas);
-const requestedSkin = new URLSearchParams(location.search).get('breed');
-engine.setCatAppearance(isBoySkin(requestedSkin) ? requestedSkin : 'dafeiyu');engine.setKeyboardConfig('65', 'cat');
+const engine: any = new KuroCatEngine(canvas, { fitToViewport: false });
+const params = new URLSearchParams(location.search);
+const requestedSkin = params.get('armOutline') === '1' ? 'outline-boy' : params.get('breed');
+const deviceSettings: DeviceSettings & {clickThroughLocked?:boolean} = {};
+engine.setCatAppearance(normalizeCharacterId(requestedSkin ?? 'test-boy'));engine.setKeyboardConfig('65', 'cat');
+// Development-only scale audit: keep the viewport fixed while rendering the
+// same engine and DOM tools at different scales. No saved preferences are changed.
+const auditScale = Number(params.get('auditScale'));
+if (import.meta.env.DEV && params.has('auditScale') && Number.isFinite(auditScale)) {
+  engine.setRenderScale(Math.max(.2, Math.min(1.5, auditScale)));
+}
 engine.showKeyBubbles = true;
+const syncCanvasLabel=()=>canvas.setAttribute('aria-label','在此打字、移动鼠标或抚摸人物');
+syncCanvasLabel();
 // Read-only access to the actual preview instance for browser verification.
 // The stage itself is development-only; no alternate geometry is installed.
 Object.assign(window, { __boyPreview: { engine } });
 const report = (value: object) => window.parent.postMessage(value, location.origin);
 engine.onBoyReaction = (reaction: 'angry' | 'cross-eye') => report({ type: 'boy-preview-reaction', reaction });
-const tools = new DesktopBoyTools(engine, () => report({ type: 'boy-preview-menu-open' }));tools.setActive(true);
+const tools = new DesktopBoyTools(engine, () => report({ type: 'boy-preview-menu-open' }));tools.setActive(hasBoyTools(engine.catBreed));
 const pressed = new Set<number>();
 let actualMode = false;
+let listeningPaused = false;
 let hoverPoint: { x: number; y: number } | null = null;
 let touchSignature = '';
+let headphoneMode: 'auto' | 'on' | 'off' = 'off';
+let previewOutput: AudioOutputInfo = {available:false,deviceName:null,dataSource:null,transport:null};
+const previewOutputs: Record<string, AudioOutputInfo> = {
+  unknown: {available:true,deviceName:'USB Audio',dataSource:null,transport:'usb '},
+  speaker: {available:true,deviceName:'Built-in Output',dataSource:'Internal Speakers',transport:'bltn',outputTerminals:['spkr']},
+  wired: {available:true,deviceName:'Built-in Output',dataSource:'Headphones',transport:'bltn',outputTerminals:['hdph']},
+  bluetooth: {available:true,deviceName:'AirPods Pro',dataSource:null,transport:'blue',outputTerminals:['hdph']},
+  usb: {available:true,deviceName:'USB Audio',dataSource:null,transport:'usb ',outputTerminals:['hdph']},
+};
+function syncHeadphones() { headphones=headphoneMode==='on'||headphoneMode==='auto'&&usesHeadphoneOutput(previewOutput)===true;engine.setHeadphones(headphones);report({type:'boy-preview-headphone-mode',mode:headphoneMode}); }
 let headphones = false, privacy = false, down: { x: number; y: number; dragging: boolean; zone: ReturnType<KuroCatEngine['hitTestCatZoneAtClientPoint']> } | null = null;
 function syncTouchCursor(): void {
   const dragging = Boolean(down?.dragging);
@@ -55,6 +85,7 @@ function markActualOperation(): void {
 }
 function keyInput(vk: number, isDown: boolean, repeat = false): void {
   if (!isDown) { pressed.delete(vk);engine.onKeyUp(vk);return; }
+  if (listeningPaused) return;
   markActualOperation();pressed.add(vk);engine.onKeyDown(vk, repeat);
   if (!privacy) dailyTypingCounter.record(repeat);
 }
@@ -67,6 +98,8 @@ function enableActualOperation(): void {
   actualMode = false;markActualOperation();engine.start();canvas.focus();
 }
 window.addEventListener('keydown', event => {
+  if(onPreviewApplicationModeKey(event,()=>report({type:'boy-preview-application-mode',toggle:true}))) {release();return;}
+  if(onPreviewVisibilityKey(event,()=>report({type:'boy-preview-toggle-visible'}))) {release();return;}
   if (event.metaKey || event.ctrlKey && event.key === 'r') return;
   if ((event.target as HTMLElement)?.closest('input,select,button')) return;
   const vk = keyboardEventToVk(event);if (vk === null) return;
@@ -105,28 +138,55 @@ canvas.addEventListener('pointerup', event => {
   else if (down) engine.onCatTapAtClientPoint(event.clientX, event.clientY, down.zone);
   down = null;syncTouchCursor();
 });
+canvas.addEventListener('wheel', event => { if (!listeningPaused) engine.onMouseWheel(event.deltaY); }, {passive:true});
 canvas.addEventListener('pointercancel', release);
 canvas.addEventListener('contextmenu', event => { event.preventDefault();report({ type: 'boy-preview-menu-open' }); });
 window.addEventListener('message', event => {
   if (event.origin !== location.origin || event.source !== window.parent) return;
   const message = event.data;
+  if (message?.type === 'boy-preview-sunflower' && import.meta.env.DEV) {
+    tools.previewSunflowerPhase(message.phase);return;
+  }
+  if (message?.type === 'boy-preview-audio-output' && import.meta.env.DEV) {
+    previewOutput=previewOutputs[message.kind]??previewOutputs.unknown;
+    headphoneMode='auto';syncHeadphones();return;
+  }
+  if (message?.type === 'boy-preview-pause') { listeningPaused=message.paused===true;release();engine.onWindowCursor(-1,-1,false);return; }
   if (message?.type === 'boy-preview-live') { enableActualOperation();return; }
   if (message?.type === 'boy-preview-key') {
     if (actualMode && Number.isInteger(message.vk)) keyInput(message.vk, message.down === true, message.repeat === true);
     return;
   }
+  if (message?.type === 'boy-preview-render-sleep') {
+    tools.setDisplaySleeping(Boolean(message.sleeping));
+    engine.setDisplaySleeping(Boolean(message.sleeping));
+    document.body.classList.toggle('display-sleeping',Boolean(message.sleeping));
+    if(!message.sleeping)tools.refreshAfterWake();return;
+  }
   if (message?.type === 'boy-preview-settings') {
     const patch = message.patch;
-    if (patch.keyboardLayout || patch.keyboardOrientation) engine.setKeyboardConfig(patch.keyboardLayout ?? engine.keyboardLayout, patch.keyboardOrientation ?? engine.keyboardOrientation);
+    if (patch.keyboardLayout || patch.keyboardOrientation) engine.setKeyboardConfig(patch.keyboardLayout ?? engine.keyboardLayout, patch.keyboardOrientation ?? engine.keyboardOrientation, patch.whiteKeyboard ?? deviceSettings.whiteKeyboard);
+    Object.assign(deviceSettings,patch);applyDeviceSettings(engine,deviceSettings);
     if (patch.scale !== undefined) engine.setRenderScale(patch.scale);
-    if (patch.headphoneMode) { headphones = patch.headphoneMode === 'on';engine.setHeadphones(headphones); }
-    if (patch.catBreed) { release();engine.setCatAppearance(patch.catBreed);tools.setActive(isBoySkin(patch.catBreed)); }
+    if (['auto','on','off'].includes(patch.headphoneMode)) { headphoneMode=patch.headphoneMode;syncHeadphones(); }
+    if (patch.catBreed) { release();engine.setCatAppearance(patch.catBreed);syncCanvasLabel();tools.setActive(hasBoyTools(patch.catBreed)); }
     if (patch.showKeyBubbles !== undefined) engine.showKeyBubbles = patch.showKeyBubbles;
     engine.resize();if (actualMode) canvas.focus();return;
   }
   if (message?.type !== 'boy-preview-demo') return;
   release();engine.onWindowCursor(-1, -1, false);engine.lastMouseMoveAt = -10000;
+  if (engine.catBreed === 'test-boy' && ['idle','blink','shy','happy','angry','boop','nose-rub','chin'].includes(message.demo)) {
+    // A selected expression demo replaces the previous demo instead of waiting
+    // for its petting energy, blush dwell or blink timeout to fade out.
+    engine.triggerWakeDemo();engine.petEnergy = 0;engine.chinScratchEnergy = 0;
+    engine.boopUntil = 0;engine.curiousUntil = 0;
+    engine.dafeiyu.typingHeat = 0;engine.dafeiyu.keyTimes.length = 0;
+    engine.dafeiyu.moodTier = 0;engine.dafeiyu.moodChangedAt = performance.now();
+    engine.dafeiyu.blinkUntil = 0;
+  }
   const actions: Record<string, () => void> = {
+    blink: () => { engine.dafeiyu.blinkUntil = performance.now() + 1800; },
+    shy: () => { engine.dafeiyu.moodTier = 1;engine.dafeiyu.moodChangedAt = performance.now(); },
     idle: () => { engine.setPeekEdge('none');engine.setPeekPreview('none');engine.triggerWakeDemo();engine.petEnergy = 0;engine.chinScratchEnergy = 0;engine.boopUntil = 0;engine.curiousUntil = 0; },
     'peek-left': () => engine.setPeekEdge('left'), 'peek-right': () => engine.setPeekEdge('right'),
     'peek-none': () => engine.setPeekEdge('none'),
@@ -135,7 +195,7 @@ window.addEventListener('message', event => {
     curious: () => engine.triggerCuriousDemo(), boop: () => engine.triggerBoopDemo(), chin: () => engine.triggerChinScratchDemo(),
     knead: () => engine.triggerKneadDemo(), lift: () => engine.triggerScruffDemo(), happy: () => engine.triggerHappyDemo(),
     privacy: () => { privacy = !privacy;engine.setPrivacyMode(privacy); },
-    headphones: () => { headphones = !headphones;engine.setHeadphones(headphones); },
+    headphones: () => { headphones = !headphones;headphoneMode=headphones?'on':'off';syncHeadphones(); },
   };
   actions[message.demo]?.();
   if (message.demo !== 'privacy' && message.demo !== 'headphones') {
@@ -144,20 +204,39 @@ window.addEventListener('message', event => {
   canvas.focus();syncTouchCursor();
 });
 window.addEventListener('resize', () => engine.resize());
+if ((engine.catBreed === 'outline-boy' || engine.catBreed === 'test-boy')) enableActualOperation();
 engine.start();
 // Hit-test only: following breathing/leaning must never synthesize pet strokes.
 const touchTicker = setInterval(syncTouchCursor, 80);
 window.addEventListener('pagehide', () => clearInterval(touchTicker), { once: true });
-setInterval(() => report({ type: 'boy-preview-state', text: `${engine.catBreed === 'pink-boy' ? '粉色少年' : '清爽少年'}：${engine.getStateSummary().mood} · 今日 ${dailyTypingCounter.getToday().toLocaleString()} 次` }), 400);
+setInterval(() => report({ type: 'boy-preview-state', text: `${boySkinName(engine.catBreed)}：${engine.getStateSummary().mood}${!hasBoyTools(engine.catBreed) ? '' : ` · 今日 ${dailyTypingCounter.getToday().toLocaleString()} 次`}` }), 400);
 if (import.meta.env.DEV) void (async () => {
   const canvas = document.querySelector<HTMLCanvasElement>('#scratch')!;
-  const blue = await runBoyMotionChecks(canvas, 'dafeiyu');
-  const pink = await runBoyMotionChecks(canvas, 'pink-boy');
+  const outline = await runBoyMotionChecks(canvas, 'outline-boy');
+  const testBoy = await runBoyMotionChecks(canvas, 'test-boy');
+  const fixes=runTestingFixChecks();
+  const fixedViewport = await runFixedViewportChecks(canvas);
+  const upstream = runUpstreamCompatibilityChecks(canvas);
   const inputs = await runBoyInputParityChecks(canvas);
   const counter = runDailyTypingCounterChecks();
   const clock = await runBoyClockChecks(canvas);
   const timer = runCountdownTimerChecks();
   const water = runWaterReminderChecks(),waterPlacement=await runWaterReminderPlacementChecks(canvas);
-  return { passed: blue.passed && pink.passed && inputs.passed && counter.passed && clock.passed && timer.passed && water.passed && waterPlacement.passed,
-    text: `清爽少年：${blue.text}\n粉色少年：${pink.text}\n${inputs.text}\n${counter.text}\n${clock.text}\n${timer.text}\n${water.text}\n${waterPlacement.text}` };
+  return { passed: fixedViewport.passed && upstream.passed && outline.passed && testBoy.passed && fixes.passed && inputs.passed && counter.passed && clock.passed && timer.passed && water.passed && waterPlacement.passed,
+    text: `线条少年：${outline.text}\nNing：${testBoy.text}\n${inputs.text}\n${counter.text}\n${clock.text}\n${timer.text}\n${water.text}\n${waterPlacement.text}\n${fixes.text}\n${upstream.text}\n${fixedViewport.text}` };
 })().then(result => report({ type: 'boy-preview-checks', ...result })).catch(error => report({ type: 'boy-preview-checks', passed: false, text: String(error) }));
+
+// Visual hover-fade simulation. Native click-through is verified by the desktop hit-test policy.
+let previewPointer={x:-1,y:-1,ctrl:false,alt:false,buttons:0};
+function updateHoverPreview(){
+  const r=canvas.getBoundingClientRect();
+  const inside=previewPointer.x>=r.left&&previewPointer.x<=r.right&&previewPointer.y>=r.top&&previewPointer.y<=r.bottom;
+  const at=document.elementFromPoint(previewPointer.x,previewPointer.y);
+  const tool=Boolean(at?.closest('#clock-widget,#water-widget,#clock-reminder,.water-actions'));
+  document.body.classList.toggle('hover-faded',hoverFadeActive(deviceSettings.hoverFadeMode,inside,Boolean(deviceSettings.clickThroughLocked),previewPointer.ctrl,previewPointer.alt,previewPointer.buttons!==0||tool||Boolean(engine.isDragging)));
+}
+window.addEventListener('pointermove',e=>{previewPointer={x:e.clientX,y:e.clientY,ctrl:e.ctrlKey,alt:e.altKey,buttons:e.buttons};updateHoverPreview();},{capture:true});
+window.addEventListener('keydown',e=>{previewPointer.ctrl=e.ctrlKey;previewPointer.alt=e.altKey;updateHoverPreview();},{capture:true});
+window.addEventListener('keyup',e=>{previewPointer.ctrl=e.ctrlKey;previewPointer.alt=e.altKey;updateHoverPreview();},{capture:true});
+window.addEventListener('blur',()=>{previewPointer.ctrl=false;previewPointer.alt=false;previewPointer.buttons=0;updateHoverPreview();});
+window.addEventListener('pointerleave',()=>{previewPointer.x=-1;previewPointer.y=-1;updateHoverPreview();});

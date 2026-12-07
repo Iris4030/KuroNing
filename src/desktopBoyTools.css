@@ -1,4 +1,3 @@
 #desktop-boy-tools{position:fixed;inset:0;pointer-events:none;z-index:15}
 #desktop-boy-tools[hidden]{display:none}
 #desktop-boy-tools #clock-widget{pointer-events:auto}
-#desktop-boy-tools #clock-reminder{right:0}

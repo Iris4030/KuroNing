@@ -1,54 +1,28 @@
-import atlasUrl from './assets/clean-boy-b/atlas.png';
-import baseUrl from './assets/clean-boy-b/base-no-pocket.png';
-import pinkBaseUrl from './assets/pink-boy/base-v2.png';
-import pinkClosedUrl from './assets/pink-boy/closed-v2.png';
-import type { BoySkinId } from './boySkins';
-import dogAtlasUrl from './assets/clean-boy-b/shoulder-dog-atlas.png';
-import dogLayout from './assets/clean-boy-b/shoulder-dog-layout.json';
+import outlineShapeUrl from './assets/outline-boy/body-shape.png';
+import { NingArtwork } from './ningArtwork';
+import { isPinkBoyGeometry, type BoySkinId } from './boySkins';
 import { dailyTypingCounter, dailyTypingDisplay } from './dailyTypingCounter';
 import { drawAngerMark } from './characterFx';
 import { PINK_BOY, pinkBoyScene } from './pinkBoyGeometry';
+import { traceBoyBodyOutline, strokeBoyBodyOutline, strokeBoyOutlineFace, type BodyOutlinePoint } from './boyBodyOutline';
 
-export interface BoyRenderLayers { arms?: boolean; companion?: boolean; hud?: boolean }
+export interface BoyRenderLayers { arms?: boolean; companion?: boolean; hud?: boolean; bodyOutline?: boolean }
 
-interface SpriteFrame { image: HTMLImageElement; x: number; y: number; w: number; h: number }
-const ATLAS_FRAMES = {
-  "idle": {
-    "x": 95,
-    "y": 0,
-    "w": 400,
-    "h": 512
-  },
-  "blink": {
-    "x": 568,
-    "y": 0,
-    "w": 400,
-    "h": 512
-  },
-  "shy": {
-    "x": 1042,
-    "y": 0,
-    "w": 400,
-    "h": 512
-  },
-  "happy": {
-    "x": 95,
-    "y": 512,
-    "w": 400,
-    "h": 512
-  },
-  "privacy": {
-    "x": 567,
-    "y": 512,
-    "w": 400,
-    "h": 512
-  }
-} as const;
-type SpriteName = keyof typeof ATLAS_FRAMES;
+type SpriteName = 'idle' | 'blink' | 'shy' | 'happy' | 'privacy';
 type BoyExpression = SpriteName | 'angry';
 // Measured inside the opaque shirt, including enough coverage for the sleeve cap.
 const SHOULDER_X = { left: 0.33, right: 0.67 } as const;
 const SHOULDER_Y = 0.65;
+// Opaque fallback sampled from Ning's outer shoulder cloth. The sleeve fill
+// uses cached real cloth pixels from the original privacy PNG once it is ready.
+const NING_SLEEVE = {
+  color: '#fe8cad',
+  outline: '#4c1d24',
+  crease: '#a85c75',
+  rightRootOffsetX: -4,
+} as const;
+// Plain cloth inside the supplied privacy sleeve; no outline, hand or patches.
+const NING_CLOTH_SAMPLE = { x: 674, y: 804, size: 80 } as const;
 // The supplied transparent base faces the opposite way to the original atlas.
 // Register facial overlays in its native 284 × 360 pixels, independently of
 // world-space arms, the keyboard view, and the shoulder companion.
@@ -92,6 +66,7 @@ export interface DaFeiYuLayout {
   privacyMode: boolean;
   privacyTypingAt: number;
   is108: boolean;
+  deviceHands?: { left: {x:number;y:number}; right: {x:number;y:number} };
   peekAmount?: number;
   keyboardOffsetY: number;
   headphoneAmount?: number;
@@ -121,12 +96,16 @@ interface FloatingParticle {
 
 /** Clear Boy sprite renderer. The legacy class/skin ID keeps saved preferences compatible. */
 export class DaFeiYuRenderer {
-  private skin: BoySkinId = 'dafeiyu';
-  private sprites: Record<SpriteName, SpriteFrame> | null = null;
+  private skin: BoySkinId = 'test-boy';
+  private get fixedArtwork(): boolean { return this.skin === 'test-boy'; }
+  private get isPinkGeometry(): boolean { return isPinkBoyGeometry(this.skin); }
+  private characterOutlinePoints: BodyOutlinePoint[] | null = null;
   private baseImage: HTMLImageElement | null = null;
-  private pinkClosedImage: HTMLImageElement | null = null;
-  private dogImage: HTMLImageElement | null = null;
+  private ningArtwork: NingArtwork | null = null;
   private sleeveLayer: HTMLCanvasElement | null = null;
+  private sleeveTexture: HTMLCanvasElement | null = null;
+  private sleevePatterns = new WeakMap<CanvasRenderingContext2D, CanvasPattern>();
+  private bodyOutlinePoints: BodyOutlinePoint[] | null = null;
   private nextParticleAt = 0;
   private nextParticleKind: FloatingParticle['kind'] = 'heart';
   private lastDailyCount = -1;
@@ -183,75 +162,46 @@ export class DaFeiYuRenderer {
     if (this.skin === skin) return;
     this.releaseSprites();
     this.skin = skin;
+    if (this.fixedArtwork) this.bodyTilt = this.bodyTiltVel = this.bodyTiltTarget = 0;
     this.moodTier = 0;this.typingHeat = 0;this.keyTimes.length = 0;
     this.blinkUntil = 0;
   }
 
   private facePoint(x: number, y: number) {
-    return this.skin === 'pink-boy' ? { x: x / 400, y: y / 512 } : facePoint(x, y);
+    return this.isPinkGeometry ? { x: x / 400, y: y / 512 } : facePoint(x, y);
   }
 
   private imagePoint(x: number, y: number) {
-    return this.skin === 'pink-boy' ? {
+    return this.isPinkGeometry ? {
       x: (PINK_LANDMARKS.x + x * PINK_LANDMARKS.w) / PINK_IMAGE.w,
       y: (PINK_LANDMARKS.y + y * PINK_LANDMARKS.h) / PINK_IMAGE.h,
     } : { x, y };
   }
 
-  private ensureSprites(): Record<SpriteName, SpriteFrame> {
-    if (!this.sprites) {
-      const image = new Image();
-      image.decoding = 'async';
-      image.src = atlasUrl;
-      this.sprites = Object.fromEntries(
-        Object.entries(ATLAS_FRAMES).map(([name, rect]) => [name, { image, ...rect }]),
-      ) as Record<SpriteName, SpriteFrame>;
-    }
-    return this.sprites;
-  }
-
-  private ensureDogImage(): HTMLImageElement {
-    if (!this.dogImage) {
-      this.dogImage = new Image();
-      this.dogImage.decoding = 'async';
-      this.dogImage.src = dogAtlasUrl;
-    }
-    return this.dogImage;
-  }
-
   private ensureBaseImage(): HTMLImageElement {
     if (!this.baseImage) {
+      if (this.fixedArtwork) return this.baseImage = this.ensureNingArtwork().getFrames('idle').body;
       this.baseImage = new Image();
       this.baseImage.decoding = 'async';
-      this.baseImage.src = this.skin === 'pink-boy' ? pinkBaseUrl : baseUrl;
-      if (this.skin === 'pink-boy') this.ensurePinkClosedImage();
+      this.baseImage.src = outlineShapeUrl;
     }
     return this.baseImage;
   }
 
-  private ensurePinkClosedImage(): HTMLImageElement {
-    if (!this.pinkClosedImage) {
-      this.pinkClosedImage = new Image();
-      this.pinkClosedImage.decoding = 'async';
-      this.pinkClosedImage.src = pinkClosedUrl;
-    }
-    return this.pinkClosedImage;
+  private ensureNingArtwork(): NingArtwork {
+    return this.ningArtwork ?? (this.ningArtwork = new NingArtwork());
   }
 
   public async preloadSprites(): Promise<void> {
-    await Promise.all([this.ensureSprites().idle.image.decode(), this.ensureBaseImage().decode(), this.ensureDogImage().decode(),
-      ...(this.skin === 'pink-boy' ? [this.ensurePinkClosedImage().decode()] : [])]);
+    if(this.fixedArtwork) { this.ensureBaseImage();await this.ensureNingArtwork().preload();return; }
+    await this.ensureBaseImage().decode();
   }
 
   public releaseSprites(): void {
-    if (this.sprites) this.sprites.idle.image.src = '';
-    this.sprites = null;
+    this.bodyOutlinePoints = null;this.characterOutlinePoints = null;
     if (this.baseImage) this.baseImage.src = '';
     this.baseImage = null;
-    if (this.pinkClosedImage) this.pinkClosedImage.src = '';
-    this.pinkClosedImage = null;
-    if (this.dogImage) this.dogImage.src = '';
-    this.dogImage = null;
+    this.ningArtwork?.release();this.ningArtwork = null;
     this.particles.length = 0;
     this.nextParticleAt = 0;
     if (this.sleeveLayer) {
@@ -259,6 +209,11 @@ export class DaFeiYuRenderer {
       this.sleeveLayer.height = 0;
       this.sleeveLayer = null;
     }
+    if (this.sleeveTexture) {
+      this.sleeveTexture.width = this.sleeveTexture.height = 0;
+      this.sleeveTexture = null;
+    }
+    this.sleevePatterns = new WeakMap();
     this.resetHands();
   }
 
@@ -544,15 +499,20 @@ export class DaFeiYuRenderer {
       this.bodyShiftTarget = this.pose.swing * 3;
       this.bodyTiltTarget = this.pose.swing * 0.055 * this.pose.lift;
       this.bodyDiveY += (-7 * this.pose.lift - this.bodyDiveY) * (1 - Math.exp(-10 * dt));
+    } else if(this.fixedArtwork && (this.pose.angry>0.08 || this.pose.crossEye>0.05)) {
+      const anger=this.pose.angry,boop=this.pose.crossEye;
+      this.bodyShiftTarget=Math.sin(now*0.035)*anger*2;
+      this.bodyTiltTarget=Math.sin(now*(anger>0.08?0.035:0.012))*(anger*0.018+boop*0.025);
+      this.bodyDiveY+=(-3*boop-this.bodyDiveY)*(1-Math.exp(-9*dt));
     } else if (mouseMode) {
       // A human torso only leans slightly toward the mouse. The old whale lean
       // dragged the right shoulder far away from the keyboard on the 108-key layout.
-      const baseShift = this.skin === 'pink-boy' ? 0 : layout.is108 ? -44 : -24;
+      const baseShift = this.isPinkGeometry ? 0 : layout.is108 ? -44 : -24;
       const keyboardBusy = this.rightHand.heldVks.size > 0 || now - this.rightHand.lastAt < 380;
       const balancedShift = keyboardBusy ? (layout.mouseBtnX + this.rightHand.tx) * 0.5 - charX : baseShift;
-      this.bodyShiftTarget = this.skin === 'pink-boy' ? 0 : Math.max(baseShift, balancedShift) + (layout.mouseNX - 0.5) * 8;
-      this.bodyTiltTarget = (this.skin === 'pink-boy' ? PINK_BOY.mouseTilt : -0.10) - this.pose.curious * 0.025;
-      this.bodyDiveY += ((this.skin === 'pink-boy' ? 0 : 8) - this.bodyDiveY) * (1 - Math.exp(-10 * dt));
+      this.bodyShiftTarget = this.isPinkGeometry ? 0 : Math.max(baseShift, balancedShift) + (layout.mouseNX - 0.5) * 8;
+      this.bodyTiltTarget = (this.isPinkGeometry ? PINK_BOY.mouseTilt : -0.10) - this.pose.curious * 0.025;
+      this.bodyDiveY += ((this.isPinkGeometry ? 0 : 8) - this.bodyDiveY) * (1 - Math.exp(-10 * dt));
     } else if (!isTyping) {
       this.bodyShiftTarget = 0;
       this.bodyTiltTarget = this.pose.sleep * 0.035 + this.pose.curious * -0.045 + this.pose.idleTilt;
@@ -574,7 +534,16 @@ export class DaFeiYuRenderer {
     this.bodyShiftVel += shiftAcc * dt;
     this.bodyShiftX += this.bodyShiftVel * dt;
 
-    const tiltAcc = (this.bodyTiltTarget - this.bodyTilt) * 180 - this.bodyTiltVel * 17;
+    // Ning leans gently for keyboard/mouse input and settles upright for other
+    // poses. Keep the target separate: scaling the stored key target each frame
+    // would make a held key's lean fade away. Other characters retain their spring.
+    const ningInputTilt = !isPeeking && !layout.privacyMode && this.pose.lift <= 0.05 &&
+      this.pose.angry <= 0.08 && this.pose.crossEye <= 0.05 && (isTyping || mouseMode);
+    const tiltTarget = this.fixedArtwork
+      ? ningInputTilt ? Math.max(-0.045, Math.min(0.045, this.bodyTiltTarget * 0.7)) : 0
+      : this.bodyTiltTarget;
+    const tiltAcc = (tiltTarget - this.bodyTilt) * (this.fixedArtwork ? 120 : 180) -
+      this.bodyTiltVel * (this.fixedArtwork ? 22 : 17);
     this.bodyTiltVel += tiltAcc * dt;
     this.bodyTilt += this.bodyTiltVel * dt;
 
@@ -591,7 +560,7 @@ export class DaFeiYuRenderer {
   }
 
   private computeGeom(now: number, layout: DaFeiYuLayout) {
-    const pink = this.skin === 'pink-boy' ? pinkBoyScene(layout.is108, layout.kbCenterX, layout.kbCenterY) : null;
+    const pink = this.isPinkGeometry ? pinkBoyScene(layout.is108, layout.kbCenterX, layout.kbCenterY) : null;
     const charX = layout.is108 ? layout.kbCenterX : 218;
     const drawW = pink ? PINK_IMAGE.w * pink.scale : layout.is108 ? 280 : 267;
     const drawH = pink ? PINK_IMAGE.h * pink.scale : drawW * BASE_H / BASE_W;
@@ -629,8 +598,8 @@ export class DaFeiYuRenderer {
       charBaseY,
       drawW,
       drawH,
-      characterDrawW: drawW * (this.skin === 'pink-boy' ? PINK_LANDMARKS.w / PINK_IMAGE.w : 1),
-      characterDrawH: drawH * (this.skin === 'pink-boy' ? PINK_LANDMARKS.h / PINK_IMAGE.h : 1),
+      characterDrawW: drawW * (this.isPinkGeometry ? PINK_LANDMARKS.w / PINK_IMAGE.w : 1),
+      characterDrawH: drawH * (this.isPinkGeometry ? PINK_LANDMARKS.h / PINK_IMAGE.h : 1),
       pivotOff,
       pivotY,
       scaleX, scaleY,
@@ -642,18 +611,25 @@ export class DaFeiYuRenderer {
 
   /** Registration from the same transform that paints the complete PNG. */
   public getPinkRegistration(now: number, layout: DaFeiYuLayout) {
-    if (this.skin !== 'pink-boy') return null;
+    if (!this.isPinkGeometry) return null;
     const g = this.computeGeom(now, layout);
     return { image: PINK_BOY.image,
       origin: g.sourcePointToWorld({ x: 0, y: 0 }),
       axisX: g.sourcePointToWorld({ x: PINK_IMAGE.w, y: 0 }),
       axisY: g.sourcePointToWorld({ x: 0, y: PINK_IMAGE.h }),
       shoulders: { left: g.sourcePointToWorld(PINK_BOY.shoulders.left), right: g.sourcePointToWorld(PINK_BOY.shoulders.right) },
+      armShoulders: { left: this.armShoulder(g, 'left'), right: this.armShoulder(g, 'right') },
       hands: { left: { x: this.leftHand.x, y: this.leftHand.y }, right: { x: this.rightHand.x, y: this.rightHand.y } } };
   }
 
   public getHitZones(now: number, layout: DaFeiYuLayout) {
     const g = this.computeGeom(now, layout);
+    if (this.fixedArtwork) return {
+      nose: { ...g.sourcePointToWorld({ x: 464, y: 643 }), rx: 11, ry: 8 },
+      chin: { ...g.sourcePointToWorld({ x: 490, y: 741 }), rx: 20, ry: 10 },
+      head: { ...g.sourcePointToWorld({ x: 490, y: 440 }), rx: g.characterDrawW * .34, ry: g.characterDrawH * .25 },
+      body: { ...g.sourcePointToWorld({ x: 490, y: 940 }), rx: g.characterDrawW * .23, ry: g.characterDrawH * .15 },
+    };
     const zone = (x: number, y: number, rx: number, ry: number) => ({ ...g.spritePointToWorld(x, y), rx, ry });
     const nose = this.facePoint(200, 230.4), chin = this.facePoint(200, 273.92), head = this.facePoint(200, 153.6);
     return {
@@ -665,12 +641,12 @@ export class DaFeiYuRenderer {
 
   /** The same shoulder registration and size used by drawShoulderDog. */
   public getCompanionCorners(now: number, layout: DaFeiYuLayout) {
-    const g = this.computeGeom(now, layout), frame = dogLayout.frames.idle;
-    const width = 0.24, height = g.characterDrawW * width * frame.h / frame.w / g.characterDrawH;
-    const x = dogLayout.bodyAnchor.x - width * dogLayout.pawAnchor.x;
-    const y = dogLayout.bodyAnchor.y - height * dogLayout.pawAnchor.y;
-    return [g.spritePointToWorld(x, y), g.spritePointToWorld(x + width, y),
-      g.spritePointToWorld(x, y + height), g.spritePointToWorld(x + width, y + height)];
+    if (this.fixedArtwork) {
+      const g = this.computeGeom(now, layout);
+      return [{ x: 582, y: 595 }, { x: 805, y: 595 }, { x: 582, y: 846 }, { x: 805, y: 846 }]
+        .map(point => { const p = g.sourcePointToWorld(point);return { x: p.x + NING_SLEEVE.rightRootOffsetX, y: p.y }; });
+    }
+    return [];
   }
 
   public hitTestHead(x: number, y: number, now: number, layout: DaFeiYuLayout): boolean {
@@ -737,7 +713,7 @@ export class DaFeiYuRenderer {
 
   private traceEyeOpening(ctx: CanvasRenderingContext2D, right: boolean): void {
     ctx.beginPath();
-    if (this.skin === 'pink-boy') {
+    if (this.isPinkGeometry) {
       if (!right) {
         ctx.moveTo(123, 204);ctx.bezierCurveTo(128, 191, 139, 187, 151, 189);
         ctx.bezierCurveTo(165, 189, 174, 196, 176, 207);
@@ -767,110 +743,18 @@ export class DaFeiYuRenderer {
     ctx.closePath();
   }
 
-  /** Use the existing eyes and skin palette: angled lids and a closed pout. */
-  private drawAngryFace(ctx: CanvasRenderingContext2D, g: ReturnType<DaFeiYuRenderer['computeGeom']>): void {
-    ctx.save();this.applyFaceSpace(ctx, g);
-    // Confine eyelid changes to the original eye openings, preserving the fringe.
-    for (const right of [false, true]) {
-      ctx.save();this.traceEyeOpening(ctx, right);ctx.clip();
-      const outerX = right ? 270 : 131, innerX = right ? 226 : 175;
-      ctx.fillStyle = '#f9cdb2';ctx.beginPath();
-      ctx.moveTo(outerX, 179);ctx.lineTo(innerX, 179);ctx.lineTo(innerX, 207);
-      ctx.lineTo(outerX, 195);ctx.closePath();ctx.fill();
-      ctx.strokeStyle = '#443536';ctx.lineWidth = 3;ctx.lineCap = 'round';
-      ctx.beginPath();ctx.moveTo(outerX, 195);ctx.lineTo(innerX, 207);ctx.stroke();
-      ctx.restore();
-    }
-    // Feather a tiny skin patch over the painted open smile; keep nose, cheeks,
-    // chin outline and all non-face pixels from the original atlas untouched.
-    ctx.save();ctx.translate(200, 252);ctx.scale(1, 0.65);
-    const skin = ctx.createRadialGradient(0, 0, 21, 0, 0, 29);
-    skin.addColorStop(0, '#fdd3bd');skin.addColorStop(1, 'rgba(253,211,189,0)');
-    ctx.fillStyle = skin;ctx.beginPath();ctx.arc(0, 0, 29, 0, Math.PI * 2);ctx.fill();ctx.restore();
-    ctx.strokeStyle = '#855148';ctx.lineWidth = 2.1;ctx.lineCap = 'round';
-    ctx.beginPath();ctx.moveTo(190, 253);ctx.quadraticCurveTo(200, 247, 210, 253);ctx.stroke();
-    ctx.restore();
-  }
-
-  private drawGaze(
-    ctx: CanvasRenderingContext2D, g: ReturnType<DaFeiYuRenderer['computeGeom']>, frame: SpriteFrame,
-  ): void {
-    if (Math.hypot(this.gazeX, this.gazeY) < 0.08 && this.pose.curious < 0.01 && this.pose.crossEye < 0.01) return;
-    ctx.save();
-    this.applyFaceSpace(ctx, g);
-    // Only the iris moves. The opening clips its travel; eyelids, lashes, hair
-    // and the painted face remain fixed. Blink/smile/privacy never call this.
-    for (const side of ['left', 'right'] as const) {
-      const right = side === 'right';
-      ctx.save();this.traceEyeOpening(ctx, right);ctx.clip();
-      const white = ctx.createLinearGradient(0, 193, 0, 225);
-      white.addColorStop(0, '#cfc1c2');white.addColorStop(0.34, '#fbf9f6');white.addColorStop(1, '#fff9f1');
-      ctx.fillStyle = white;ctx.fillRect(126, 190, 148, 39);
-      const converge = this.pose.crossEye;
-      ctx.translate(this.gazeX * (this.skin === 'pink-boy' ? 1 : -1) * (1 - converge) + (right ? -10 : 10) * converge,
-        this.gazeY * (1 - converge));
-      const cx = this.skin === 'pink-boy' ? right ? 239 : 156 : right ? 241 : 159;
-      const zoom = 1 + this.pose.curious * 0.06;
-      ctx.translate(cx, 207);ctx.scale(zoom, zoom);ctx.translate(-cx, -207);
-      ctx.beginPath();ctx.ellipse(cx, 207, this.skin === 'pink-boy' ? 17.4 : 15.7,
-        this.skin === 'pink-boy' ? 21.0 : 18.8, right ? 0.03 : -0.03, 0, Math.PI * 2);ctx.clip();
-      if (this.skin === 'pink-boy') this.drawPinkSource(ctx);
-      else ctx.drawImage(frame.image, frame.x, frame.y, frame.w, frame.h, 0, 0, frame.w, frame.h);
-      ctx.restore();
-    }
-    ctx.restore();
-  }
-
   private applyFaceSpace(ctx: CanvasRenderingContext2D, g: ReturnType<DaFeiYuRenderer['computeGeom']>): void {
     ctx.translate(g.localLeft, g.localTop);
-    if (this.skin === 'pink-boy') {
+    if (this.fixedArtwork) {
+      // Register the existing wired earphones at Ning's ears and shirt collar.
+      ctx.scale(g.drawW / 1080, g.drawH / 1456);ctx.translate(-65, 75);ctx.scale(2.777, 2.44);return;
+    }
+    if (this.isPinkGeometry) {
       ctx.translate(PINK_LANDMARKS.x * g.drawW / PINK_IMAGE.w, PINK_LANDMARKS.y * g.drawH / PINK_IMAGE.h);
       ctx.scale(g.characterDrawW / 400, g.characterDrawH / 512);return;
     }
     ctx.scale(g.drawW / BASE_W, g.drawH / BASE_H);
     ctx.transform(-0.73, 0, 0, 0.71, 286, -12);
-  }
-
-  /** Reuse only facial details/raised sleeves; never paint an old torso or halo. */
-  private drawExpressionOverlay(
-    ctx: CanvasRenderingContext2D, g: ReturnType<DaFeiYuRenderer['computeGeom']>,
-    frame: SpriteFrame, expression: SpriteName,
-  ): void {
-    if (this.skin === 'pink-boy') { this.drawPinkExpression(ctx, g, expression);return; }
-    if (expression === 'idle') return;
-    ctx.save();this.applyFaceSpace(ctx, g);
-    ctx.beginPath();
-    if (expression === 'privacy') {
-      // Dedicated baked hands-over-eyes artwork, clipped inside its silhouette.
-      // The original idle sleeves/torso and translucent atlas backdrop stay out.
-      ctx.save();
-      ctx.ellipse(154, 207, 31, 25, 0, 0, Math.PI * 2);
-      ctx.moveTo(277, 207);ctx.ellipse(246, 207, 31, 25, 0, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.drawImage(frame.image, frame.x, frame.y, frame.w, frame.h, 0, 0, frame.w, frame.h);
-      ctx.restore();ctx.beginPath();
-      ctx.moveTo(127, 211);ctx.bezierCurveTo(135, 195, 164, 197, 176, 211);
-      ctx.bezierCurveTo(188, 224, 179, 244, 166, 249);
-      ctx.bezierCurveTo(155, 288, 132, 337, 98, 363);
-      ctx.bezierCurveTo(80, 345, 68, 323, 73, 301);
-      ctx.bezierCurveTo(79, 279, 101, 260, 111, 244);
-      ctx.lineTo(128, 231);ctx.closePath();
-      ctx.moveTo(273, 211);ctx.bezierCurveTo(265, 195, 236, 197, 224, 211);
-      ctx.bezierCurveTo(212, 224, 221, 244, 234, 249);
-      ctx.bezierCurveTo(245, 288, 268, 337, 302, 363);
-      ctx.bezierCurveTo(320, 345, 332, 323, 327, 301);
-      ctx.bezierCurveTo(321, 279, 299, 260, 289, 244);
-      ctx.lineTo(272, 231);ctx.closePath();
-    } else if (expression === 'shy') {
-      ctx.ellipse(140, 234, 23, 14, 0, 0, Math.PI * 2);
-      ctx.moveTo(283, 234);ctx.ellipse(260, 234, 23, 14, 0, 0, Math.PI * 2);
-    } else {
-      ctx.ellipse(154, 207, 31, 25, 0, 0, Math.PI * 2);
-      ctx.moveTo(277, 207);ctx.ellipse(246, 207, 31, 25, 0, 0, Math.PI * 2);
-    }
-    ctx.clip();
-    ctx.drawImage(frame.image, frame.x, frame.y, frame.w, frame.h, 0, 0, frame.w, frame.h);
-    ctx.restore();
   }
 
   private drawPinkSource(ctx: CanvasRenderingContext2D, image = this.ensureBaseImage()): void {
@@ -885,76 +769,7 @@ export class DaFeiYuRenderer {
 
   /** The closed-eye asset supplies only its eye patches. All other pixels and
    * existing expression behavior stay registered to this boy's own base. */
-  private drawPinkExpression(
-    ctx: CanvasRenderingContext2D, g: ReturnType<DaFeiYuRenderer['computeGeom']>, expression: SpriteName,
-  ): void {
-    if (expression === 'idle') return;
-    ctx.save();this.applyFaceSpace(ctx, g);
-    if (expression === 'blink' || expression === 'privacy') {
-      const closed = this.ensurePinkClosedImage();
-      if (closed.complete && closed.naturalWidth) {
-        ctx.beginPath();ctx.ellipse(154, 207, 35, 30, 0, 0, Math.PI * 2);
-        ctx.moveTo(281, 207);ctx.ellipse(246, 207, 35, 30, 0, 0, Math.PI * 2);
-        ctx.clip();
-        this.drawPinkSource(ctx, closed);
-      }
-      ctx.restore();return;
-    }
-    if (expression === 'shy') {
-      for (const x of [139, 260]) {
-        ctx.save();ctx.translate(x, 237);ctx.scale(1, 0.53);
-        const blush = ctx.createRadialGradient(0, 0, 1, 0, 0, 23);
-        blush.addColorStop(0, 'rgba(244,113,135,.38)');blush.addColorStop(1, 'rgba(244,113,135,0)');
-        ctx.fillStyle = blush;ctx.beginPath();ctx.arc(0, 0, 23, 0, Math.PI * 2);ctx.fill();ctx.restore();
-      }
-    } else {
-      for (const right of [false, true]) {
-        const x = right ? 248 : 150;
-        ctx.save();
-        // A fitted skin patch includes the painted upper lash, while keeping
-        // the fringe and eyebrows outside the opening untouched.
-        ctx.beginPath();
-        if (!right) {
-          ctx.moveTo(121, 201);ctx.bezierCurveTo(124, 184, 142, 178, 158, 184);
-          ctx.bezierCurveTo(170, 190, 179, 199, 180, 211);
-          ctx.bezierCurveTo(180, 230, 159, 237, 142, 229);
-          ctx.bezierCurveTo(131, 224, 124, 214, 121, 201);
-        } else {
-          ctx.moveTo(219, 208);ctx.bezierCurveTo(220, 188, 239, 178, 256, 185);
-          ctx.bezierCurveTo(271, 190, 278, 200, 278, 211);
-          ctx.bezierCurveTo(275, 228, 255, 237, 238, 231);
-          ctx.bezierCurveTo(225, 227, 220, 217, 219, 208);
-        }
-        ctx.closePath();
-        const skin = ctx.createLinearGradient(x, 181, x, 234);
-        skin.addColorStop(0, '#ffdfca');skin.addColorStop(1, '#ffdbc5');
-        ctx.fillStyle = skin;ctx.fill();
-        ctx.strokeStyle = '#4b302b';ctx.lineWidth = 3.2;ctx.lineCap = 'round';
-        const l = right ? 225 : 128, r = right ? 272 : 174;
-        ctx.beginPath();ctx.moveTo(l, 210);
-        ctx.quadraticCurveTo((l + r) / 2, expression === 'happy' ? 191 : 221, r, 210);
-        ctx.stroke();ctx.restore();
-      }
-    }
-    ctx.restore();
-    // Pink privacy is closed eyes only. No covering hands or input arms.
-  }
 
-  private drawShoulderDog(
-    ctx: CanvasRenderingContext2D, g: ReturnType<DaFeiYuRenderer['computeGeom']>, expression: BoyExpression,
-  ): void {
-    const image = this.ensureDogImage();
-    if (!image.complete || !image.naturalWidth) return;
-    const frame = dogLayout.frames[expression === 'happy' ? 'happy' :
-      expression === 'blink' || expression === 'privacy' ? 'blink' : 'idle'];
-    const w = g.characterDrawW * 0.24, h = w * frame.h / frame.w;
-    // The first little paw rests on the outer shirt, below the cheek. The dog
-    // shares the body's transform and never changes the arm roots or key targets.
-    const anchor = this.imagePoint(dogLayout.bodyAnchor.x, dogLayout.bodyAnchor.y);
-    const x = g.localLeft + anchor.x * g.drawW - w * dogLayout.pawAnchor.x;
-    const y = g.localTop + anchor.y * g.drawH - h * dogLayout.pawAnchor.y;
-    ctx.drawImage(image, frame.x, frame.y, frame.w, frame.h, x, y, w, h);
-  }
 
   private drawBoyHeadphones(
     ctx: CanvasRenderingContext2D, g: ReturnType<DaFeiYuRenderer['computeGeom']>,
@@ -964,41 +779,11 @@ export class DaFeiYuRenderer {
     if (value < 0.015) return;
     if (layer === 'back') return;
     ctx.save();ctx.globalAlpha *= Math.min(1, value * 1.6);
-    this.applyFaceSpace(ctx, g);
-    this.drawWiredEarphones(ctx, privacy);
+    if (this.fixedArtwork) {
+      this.ensureNingArtwork().drawHeadphones(ctx, g.localLeft, g.localTop, g.drawW, g.drawH);
+      ctx.restore();return;
+    }
     ctx.restore();
-  }
-
-  private drawWiredEarphones(ctx: CanvasRenderingContext2D, privacy: boolean): void {
-    ctx.lineCap = 'round';ctx.lineJoin = 'round';
-    if (!privacy) {
-      const cords = () => {
-        ctx.beginPath();ctx.moveTo(112, 240);
-        ctx.bezierCurveTo(114, 263, 127, 287, 145, 301);
-        ctx.moveTo(288, 240);ctx.bezierCurveTo(286, 263, 273, 287, 255, 301);
-      };
-      // The two fine cords disappear under the collar independently, as in
-      // concept B. No visible Y junction, chest loop or inline remote.
-      const shadow=ctx.createLinearGradient(0,240,0,301);
-      shadow.addColorStop(0,'rgba(102,117,139,.7)');shadow.addColorStop(.8,'rgba(102,117,139,.5)');shadow.addColorStop(1,'rgba(102,117,139,0)');
-      cords();ctx.strokeStyle=shadow;ctx.lineWidth=2.6;ctx.stroke();
-      const wire=ctx.createLinearGradient(0,240,0,301);
-      wire.addColorStop(0,'#eef2f7');wire.addColorStop(.8,'#e1e7ee');wire.addColorStop(1,'rgba(225,231,238,0)');
-      cords();ctx.strokeStyle=wire;ctx.lineWidth=1.6;ctx.stroke();
-    }
-    // Sit inside the ear canal, above the lobe, rather than dangling like earrings.
-    for (const side of [-1, 1]) {
-      ctx.save();ctx.translate(side < 0 ? 108 : 292, 228);ctx.rotate(-side * 0.28);
-      const pearl = ctx.createLinearGradient(-4, -5, 4, 6);
-      pearl.addColorStop(0, '#ffffff');pearl.addColorStop(1, '#cbd4df');
-      ctx.fillStyle = pearl;ctx.strokeStyle = '#7a8798';ctx.lineWidth = 1;
-      ctx.beginPath();ctx.ellipse(0, 0, 4.4, 5.4, 0, 0, Math.PI * 2);ctx.fill();ctx.stroke();
-      ctx.strokeStyle = '#a9b4c2';ctx.lineWidth = 3.9;
-      ctx.beginPath();ctx.moveTo(0, 3);ctx.lineTo(0, 11);ctx.stroke();
-      ctx.strokeStyle = '#f6f8fb';ctx.lineWidth = 2.6;ctx.stroke();
-      ctx.fillStyle = '#7d8997';ctx.beginPath();ctx.ellipse(0, -1, 0.8, 1.2, 0, 0, Math.PI * 2);ctx.fill();
-      ctx.restore();
-    }
   }
 
   /** Body is behind the keyboard; only open-eye irises receive a small gaze offset. */
@@ -1013,27 +798,41 @@ export class DaFeiYuRenderer {
     const peekP = Math.max(0, Math.min(1, peekAmount));
     const exprKey = this.getExpression(now, layout);
 
-    const sprites = this.ensureSprites();
-    const base = this.ensureBaseImage();
-    const frame = sprites[exprKey === 'angry' ? 'idle' : exprKey];
-    if (!frame.image.complete || !frame.image.naturalWidth || !base.complete || !base.naturalWidth) return;
-    if (layers.arms !== false && !layout.privacyMode && peekP < 0.35) this.renderArms(ctx, now, layout, 'back');
-    ctx.save();
-    if (peekP < 0.05 && this.skin !== 'pink-boy') {
-      ctx.beginPath();
-      ctx.rect(0, 0, layout.logicalW, layout.kbCenterY - layout.kbHeight * 0.36);
-      ctx.clip();
+    if(this.fixedArtwork) {
+      const base=this.ensureBaseImage();if(!base.complete||!base.naturalWidth)return;
+      if(layers.arms!==false&&!layout.privacyMode&&peekP<0.35)this.renderArms(ctx,now,layout,'back');
+      ctx.save();ctx.translate(g.charCenterX,g.pivotY);ctx.rotate(this.bodyTilt);ctx.scale(g.scaleX,g.scaleY);
+      const ning = this.ensureNingArtwork(), expression = exprKey;
+      ning.drawBody(ctx,expression,g.localLeft,g.localTop,g.drawW,g.drawH,
+        {x:this.gazeX,y:this.gazeY,crossEye:this.pose.crossEye,curious:this.pose.curious});
+      this.drawBoyHeadphones(ctx,g,layout.headphoneAmount??0,'front',layout.privacyMode);
+      if (layers.companion !== false) {
+        const x = g.localLeft + NING_SLEEVE.rightRootOffsetX / g.scaleX;
+        // When arms are absent, paint the original complete dog in this pass.
+        if (layout.privacyMode || layers.arms === false) ning.drawDog(ctx, expression, x, g.localTop, g.drawW, g.drawH);
+        else ning.drawDogPart(ctx, expression, x, g.localTop, g.drawW, g.drawH, 'back');
+      }
+      ctx.restore();return;
     }
-    ctx.translate(g.charCenterX, g.pivotY);
-    ctx.rotate(this.bodyTilt);
-    ctx.scale(g.scaleX, g.scaleY);
-    this.drawBoyHeadphones(ctx, g, layout.headphoneAmount ?? 0, 'back');
-    ctx.drawImage(base, g.localLeft, g.localTop, g.drawW, g.drawH);
-    if (exprKey !== 'angry') this.drawExpressionOverlay(ctx, g, frame, exprKey);
-    if (exprKey === 'idle' || exprKey === 'shy' || exprKey === 'angry') this.drawGaze(ctx, g, frame);
-    if (exprKey === 'angry') this.drawAngryFace(ctx, g);
-    this.drawBoyHeadphones(ctx, g, layout.headphoneAmount ?? 0, 'front', layout.privacyMode);
-    if (layers.companion !== false) this.drawShoulderDog(ctx, g, exprKey);
+    const base=this.ensureBaseImage();if(!base.complete||!base.naturalWidth)return;
+    if(layers.arms!==false&&!layout.privacyMode&&peekP<.35)this.renderArms(ctx,now,layout,'back');
+    ctx.save();ctx.translate(g.charCenterX,g.pivotY);ctx.rotate(this.bodyTilt);ctx.scale(g.scaleX,g.scaleY);
+      if (!this.bodyOutlinePoints || !this.characterOutlinePoints) {
+        const sample = document.createElement('canvas');sample.width = base.naturalWidth;sample.height = base.naturalHeight;
+        const paint = sample.getContext('2d', { willReadFrequently: true });
+        if (paint) {
+          paint.drawImage(base, 0, 0);
+          const pixels = paint.getImageData(0, 0, sample.width, sample.height).data;
+          this.characterOutlinePoints = traceBoyBodyOutline(pixels, sample.width, sample.height, 0, PINK_BOY.pivot.x);
+          this.bodyOutlinePoints = traceBoyBodyOutline(pixels,
+            sample.width, sample.height, 760, PINK_BOY.pivot.x);
+        }
+        sample.width = 0;sample.height = 0;
+      }
+      ctx.translate(g.localLeft, g.localTop);ctx.scale(g.drawW / base.naturalWidth, g.drawH / base.naturalHeight);
+      strokeBoyBodyOutline(ctx, (this.skin === 'outline-boy' ? this.characterOutlinePoints : this.bodyOutlinePoints) ?? []);
+      if (this.skin === 'outline-boy') strokeBoyOutlineFace(ctx, exprKey, this.pose.crossEye, this.gazeX, this.gazeY);
+
     ctx.restore();
   }
 
@@ -1049,7 +848,7 @@ export class DaFeiYuRenderer {
 
     if (layers.arms !== false) this.renderArms(ctx, now, layout, 'front');
     if (layers.hud === false) return;
-    this.drawDailyCount(ctx, now, layout);
+    if (this.skin !== 'outline-boy') this.drawDailyCount(ctx, now, layout);
     if (this.pose.angry > 0.12) {
       const anchor = this.computeGeom(now, layout).spritePointToWorld(0.10, 0.21);
       drawAngerMark(ctx, anchor.x, anchor.y, this.pose.angry * (1 + Math.sin(now * 0.012) * 0.07), this.pose.angry * 1.1);
@@ -1078,6 +877,17 @@ export class DaFeiYuRenderer {
       ctx.fillText(p.kind === 'heart' ? '♥\uFE0E' : '♫', p.x, p.y);
       ctx.restore();
     }
+  }
+
+  /** Paws sit over the sleeve, independently of its fade during edge peeking. */
+  public renderCompanionForeground(ctx: CanvasRenderingContext2D, now: number,
+    layout: DaFeiYuLayout, layers: BoyRenderLayers = {}): void {
+    if (!this.fixedArtwork || layout.privacyMode || layers.arms === false || layers.companion === false) return;
+    const g = this.computeGeom(now, layout), expression = this.getExpression(now, layout);
+    ctx.save();ctx.translate(g.charCenterX, g.pivotY);ctx.rotate(this.bodyTilt);ctx.scale(g.scaleX, g.scaleY);
+    this.ensureNingArtwork().drawDogPart(ctx, expression,
+      g.localLeft + NING_SLEEVE.rightRootOffsetX / g.scaleX, g.localTop, g.drawW, g.drawH, 'front');
+    ctx.restore();
   }
 
   private drawDailyCount(ctx: CanvasRenderingContext2D, now: number, layout: DaFeiYuLayout): void {
@@ -1114,15 +924,16 @@ export class DaFeiYuRenderer {
   private updateHands(dt: number, now: number, layout: DaFeiYuLayout): void {
     if (layout.privacyMode) return;
     const g = this.computeGeom(now, layout);
-    const shL = this.skin === 'pink-boy' ? g.sourcePointToWorld(PINK_BOY.shoulders.left) : g.spritePointToWorld(SHOULDER_X.left, SHOULDER_Y);
-    const shR = this.skin === 'pink-boy' ? g.sourcePointToWorld(PINK_BOY.shoulders.right) : g.spritePointToWorld(SHOULDER_X.right, SHOULDER_Y);
-    const pink = this.skin === 'pink-boy' ? pinkBoyScene(layout.is108, layout.kbCenterX, layout.kbCenterY) : null;
+    const shL = this.isPinkGeometry ? g.sourcePointToWorld(PINK_BOY.shoulders.left) : g.spritePointToWorld(SHOULDER_X.left, SHOULDER_Y);
+    const shR = this.isPinkGeometry ? g.sourcePointToWorld(PINK_BOY.shoulders.right) : g.spritePointToWorld(SHOULDER_X.right, SHOULDER_Y);
+    const pink = this.isPinkGeometry ? pinkBoyScene(layout.is108, layout.kbCenterX, layout.kbCenterY) : null;
     const idleLeft = pink?.point(PINK_BOY.idleHands.left);
     const idleRight = pink?.point(PINK_BOY.idleHands.right);
 
     const isHappy = this.isPettingPose(now, layout);
     const mouseMode =
       !isHappy &&
+      !layout.deviceHands &&
       this.isMousePose(now, layout);
 
     const leftTyping =
@@ -1138,6 +949,9 @@ export class DaFeiYuRenderer {
     if (this.pose.lift > 0.1) {
       lTargetX = shL.x - 4 + this.pose.swing * 5;lTargetY = shL.y + 88;
       rTargetX = shR.x + 4 + this.pose.swing * 5;rTargetY = shR.y + 88;
+    } else if (layout.deviceHands && !leftTyping && !rightTyping && !isHappy) {
+      lTargetX=layout.deviceHands.left.x;lTargetY=layout.deviceHands.left.y;
+      rTargetX=layout.deviceHands.right.x;rTargetY=layout.deviceHands.right.y;
     } else if (this.pose.knead > 0.05 && !leftTyping && !rightTyping && !mouseMode) {
       const phase = layout.motion?.kneadPhase ?? 0;
       const point = (side: number) => {
@@ -1189,24 +1003,30 @@ export class DaFeiYuRenderer {
   }
 
   /** A continuous sleeve and a small round hand, like the original companion's silhouette. */
+  private armShoulder(g: ReturnType<DaFeiYuRenderer['computeGeom']>, side: HandSide) {
+    const point = this.isPinkGeometry ? g.sourcePointToWorld(PINK_BOY.shoulders[side])
+      : g.spritePointToWorld(SHOULDER_X[side], SHOULDER_Y);
+    const offset = this.fixedArtwork && side === 'right' ? NING_SLEEVE.rightRootOffsetX : 0;
+    // The companion's offset is in body space, so the sleeve root must follow
+    // that same rotation while the hand stays on its keyboard/mouse target.
+    return { x: point.x + offset * Math.cos(this.bodyTilt), y: point.y + offset * Math.sin(this.bodyTilt) };
+  }
+
   private renderArms(
     ctx: CanvasRenderingContext2D,
     now: number,
     layout: DaFeiYuLayout,
     layer: 'back' | 'front',
   ): void {
-    const sprites = this.ensureSprites();
-    if (!sprites.idle.image.complete || !sprites.idle.image.naturalWidth) return;
     const g = this.computeGeom(now, layout);
     for (const side of ['left', 'right'] as const) {
       const left = side === 'left';
       const hand = left ? this.leftHand : this.rightHand;
-      const shoulder = this.skin === 'pink-boy' ? g.sourcePointToWorld(PINK_BOY.shoulders[side])
-        : g.spritePointToWorld(SHOULDER_X[side], SHOULDER_Y);
+      const shoulder = this.armShoulder(g, side);
       if (layer === 'front') {
-        this.renderFrontSleeve(ctx, shoulder.x, shoulder.y, hand.x, hand.y, side, hand.squash);
+        this.renderFrontSleeve(ctx, shoulder.x, shoulder.y, hand.x, hand.y, side, hand.squash, g);
       } else {
-        this.drawSleeveArm(ctx, shoulder.x, shoulder.y, hand.x, hand.y, side, hand.squash, false);
+        this.drawSleeveArm(ctx, shoulder.x, shoulder.y, hand.x, hand.y, side, hand.squash, false, g.drawW / PINK_IMAGE.w);
       }
     }
   }
@@ -1214,6 +1034,7 @@ export class DaFeiYuRenderer {
   private renderFrontSleeve(
     ctx: CanvasRenderingContext2D, sx: number, sy: number, tx: number, ty: number,
     side: 'left' | 'right', squash: number,
+    g: ReturnType<DaFeiYuRenderer['computeGeom']>,
   ): void {
     const x = Math.floor(Math.min(sx, tx) - 44), y = Math.floor(Math.min(sy, ty) - 44);
     const w = Math.ceil(Math.abs(tx - sx) + 88), h = Math.ceil(Math.abs(ty - sy) + 100);
@@ -1225,17 +1046,69 @@ export class DaFeiYuRenderer {
     if (!paint) return;
     paint.setTransform(1, 0, 0, 1, 0, 0);paint.clearRect(0, 0, layer.width, layer.height);
     paint.setTransform(2, 0, 0, 2, -x * 2, -y * 2);
-    this.drawSleeveArm(paint, sx, sy, tx, ty, side, squash, true);
-    // The cap stays behind the original shirt; feather the overlap into its blue
-    // cloth instead of cutting a visible straight or circular seam across it.
-    paint.save();paint.globalCompositeOperation = 'destination-out';
-    const inner = this.skin === 'pink-boy' ? PINK_BOY.sleeve.featherInner : 18;
-    const outer = this.skin === 'pink-boy' ? PINK_BOY.sleeve.featherOuter : 34;
-    const mask = paint.createRadialGradient(sx, sy, inner, sx, sy, outer);
-    mask.addColorStop(0, 'rgba(0,0,0,1)');mask.addColorStop(1, 'rgba(0,0,0,0)');
-    paint.fillStyle = mask;paint.beginPath();paint.arc(sx, sy, outer, 0, Math.PI * 2);paint.fill();
-    paint.restore();
+    this.drawSleeveArm(paint, sx, sy, tx, ty, side, squash, true, g.drawW / PINK_IMAGE.w);
+    // Ning uses the approved A fade only near the inner left collar. Other
+    // skins keep their existing feathering; palm targets stay independent.
+    if (this.fixedArtwork) {
+      if (side === 'left') this.softenNingSleeveAtCollar(paint, g);
+    } else {
+      paint.save();paint.globalCompositeOperation = 'destination-out';
+      const inner = this.isPinkGeometry ? PINK_BOY.sleeve.featherInner : 18;
+      const outer = this.isPinkGeometry ? PINK_BOY.sleeve.featherOuter : 34;
+      const mask = paint.createRadialGradient(sx, sy, inner, sx, sy, outer);
+      mask.addColorStop(0, 'rgba(0,0,0,1)');mask.addColorStop(1, 'rgba(0,0,0,0)');
+      paint.fillStyle = mask;paint.beginPath();paint.arc(sx, sy, outer, 0, Math.PI * 2);paint.fill();
+      paint.restore();
+    }
     ctx.drawImage(layer, 0, 0, w * 2, h * 2, x, y, w, h);
+  }
+
+  /** Blend offset pieces of real cloth once. A large, non-mirrored cache avoids
+   * the circular motifs a small reflected tile introduced. Grain density stays
+   * fixed in body space instead of stretching with arm length. */
+  private getNingSleevePattern(ctx: CanvasRenderingContext2D, sx: number, sy: number,
+    ux: number, uy: number, scale: number): CanvasPattern | null {
+    if (!this.sleeveTexture) {
+      const image = this.ensureNingArtwork().getFrames('privacy').body;
+      if (!image.complete || !image.naturalWidth) return null;
+      const { x, y, size } = NING_CLOTH_SAMPLE;
+      const tile = document.createElement('canvas');tile.width = 256;tile.height = 768;
+      const paint = tile.getContext('2d');if (!paint) return null;
+      // Copy overlapping, feathered source patches without flipping them. The
+      // fixed seed makes the cached texture stable across frames and reloads.
+      const patchSize = 48, step = 32;
+      const patch = document.createElement('canvas');patch.width = patch.height = patchSize;
+      const patchPaint = patch.getContext('2d');if (!patchPaint) return null;
+      const mask = document.createElement('canvas');mask.width = mask.height = patchSize;
+      const maskPaint = mask.getContext('2d');if (!maskPaint) return null;
+      for (const axis of ['x', 'y']) {
+        const fade = maskPaint.createLinearGradient(0, 0, axis === 'x' ? patchSize : 0, axis === 'y' ? patchSize : 0);
+        fade.addColorStop(0, 'transparent');fade.addColorStop(1 / 6, '#000');
+        fade.addColorStop(5 / 6, '#000');fade.addColorStop(1, 'transparent');
+        maskPaint.globalCompositeOperation = axis === 'x' ? 'source-over' : 'destination-in';
+        maskPaint.fillStyle = fade;maskPaint.fillRect(0, 0, patchSize, patchSize);
+      }
+      let seed = 0x4e696e67;
+      const offset = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;return seed % (size - patchSize + 1); };
+      // Flatten only this cached cloth sample; the supplied PNG stays untouched.
+      paint.fillStyle = NING_SLEEVE.color;paint.fillRect(0, 0, tile.width, tile.height);
+      for (let py = -8; py < tile.height; py += step) for (let px = -8; px < tile.width; px += step) {
+        patchPaint.clearRect(0, 0, patchSize, patchSize);
+        patchPaint.drawImage(image, x + offset(), y + offset(), patchSize, patchSize, 0, 0, patchSize, patchSize);
+        patchPaint.globalCompositeOperation = 'destination-in';patchPaint.drawImage(mask, 0, 0);
+        patchPaint.globalCompositeOperation = 'source-over';paint.drawImage(patch, px, py);
+      }
+      patch.width = patch.height = mask.width = mask.height = 0;
+      this.sleeveTexture = tile;
+    }
+    let pattern = this.sleevePatterns.get(ctx);
+    if (!pattern) {
+      const created = ctx.createPattern(this.sleeveTexture, 'repeat');if (!created) return null;
+      pattern = created;this.sleevePatterns.set(ctx, pattern);
+    }
+    pattern.setTransform({ a: uy * scale, b: -ux * scale, c: ux * scale, d: uy * scale,
+      e: sx - (uy * 128 + ux * 96) * scale, f: sy + (ux * 128 - uy * 96) * scale });
+    return pattern;
   }
 
   private drawSleeveArm(
@@ -1247,6 +1120,7 @@ export class DaFeiYuRenderer {
     side: 'left' | 'right',
     squash: number,
     withHand: boolean,
+    textureScale = 1 / PINK_BOY.pixelsPerUnit,
   ): void {
     const dx = targetX - sx, dy = targetY - sy;
     const length = Math.max(0.001, Math.hypot(dx, dy));
@@ -1261,15 +1135,18 @@ export class DaFeiYuRenderer {
     const endLen = Math.max(0.001, Math.hypot(wx - c2.x, wy - c2.y));
     const snx = -(c1.y - sy) / startLen, sny = (c1.x - sx) / startLen;
     const enx = -(wy - c2.y) / endLen, eny = (wx - c2.x) / endLen;
-    const root = this.skin === 'pink-boy' ? PINK_BOY.sleeve.root : 16;
-    const mid = this.skin === 'pink-boy' ? PINK_BOY.sleeve.mid : 18, cuff = 12;
-    const gradient = ctx.createLinearGradient(sx + snx * root, sy + sny * root,
-      wx - enx * cuff, wy - eny * cuff);
-    gradient.addColorStop(0, this.skin === 'pink-boy' ? PINK_BOY.sleeve.colors[0] : '#bed0ed');
-    gradient.addColorStop(0.5, this.skin === 'pink-boy' ? PINK_BOY.sleeve.colors[1] : '#a2b3d8');
-    gradient.addColorStop(1, this.skin === 'pink-boy' ? PINK_BOY.sleeve.colors[2] : '#8fa4ce');
+    const root = this.isPinkGeometry ? PINK_BOY.sleeve.root : 16;
+    const mid = this.isPinkGeometry ? PINK_BOY.sleeve.mid : 18, cuff = 12;
     ctx.save();
-    ctx.fillStyle = gradient;
+    if (this.fixedArtwork) ctx.fillStyle =
+      this.getNingSleevePattern(ctx, sx, sy, ux, uy, textureScale) ?? NING_SLEEVE.color;
+    else {
+      const gradient = ctx.createLinearGradient(sx + snx * root, sy + sny * root,
+        wx - enx * cuff, wy - eny * cuff);
+      const colors = this.isPinkGeometry ? PINK_BOY.sleeve.colors : ['#bed0ed', '#a2b3d8', '#8fa4ce'];
+      gradient.addColorStop(0, colors[0]);gradient.addColorStop(0.5, colors[1]);gradient.addColorStop(1, colors[2]);
+      ctx.fillStyle = gradient;
+    }
     ctx.beginPath();
     ctx.moveTo(sx + snx * root, sy + sny * root);
     ctx.bezierCurveTo(c1.x + snx * mid, c1.y + sny * mid,
@@ -1279,9 +1156,15 @@ export class DaFeiYuRenderer {
       c1.x - snx * mid, c1.y - sny * mid, sx - snx * root, sy - sny * root);
     ctx.closePath();
     ctx.fill();
-    ctx.beginPath();ctx.arc(sx, sy, root, 0, Math.PI * 2);ctx.fill();
-    ctx.strokeStyle = this.skin === 'pink-boy' ? PINK_BOY.sleeve.outline : '#48516d';
-    ctx.lineWidth = this.skin === 'pink-boy' ? PINK_BOY.sleeve.lineWidth : 1.5;ctx.lineCap = 'round';
+    ctx.beginPath();
+    if (this.fixedArtwork) {
+      // +7.4 logical units is about 25 original-image pixels at 65%.
+      // Keep the original shoulder joint, sleeve width, cuff and palm targets.
+      ctx.ellipse(sx, sy, root, root + 7.4, this.bodyTilt, 0, Math.PI * 2);
+    } else ctx.arc(sx, sy, root, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = this.fixedArtwork ? NING_SLEEVE.outline : this.isPinkGeometry ? PINK_BOY.sleeve.outline : '#48516d';
+    ctx.lineWidth = this.isPinkGeometry ? PINK_BOY.sleeve.lineWidth : 1.5;ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(sx + snx * root, sy + sny * root);
     ctx.bezierCurveTo(c1.x + snx * mid, c1.y + sny * mid,
@@ -1291,7 +1174,7 @@ export class DaFeiYuRenderer {
       c2.x - enx * mid, c2.y - eny * mid, wx - enx * cuff, wy - eny * cuff);
     ctx.stroke();
     // A softly curved cuff and short crease suggest fabric, without an elbow ring.
-    ctx.strokeStyle = this.skin === 'pink-boy' ? 'rgba(138,86,105,.50)' : 'rgba(71, 87, 121, 0.50)';ctx.lineWidth = 1;
+    ctx.strokeStyle = this.fixedArtwork ? NING_SLEEVE.crease : this.isPinkGeometry ? 'rgba(138,86,105,.50)' : 'rgba(71, 87, 121, 0.50)';ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(wx + enx * (cuff - 1) - ux * 3, wy + eny * (cuff - 1) - uy * 3);
     ctx.quadraticCurveTo(wx - ux * 5, wy - uy * 5,
@@ -1309,6 +1192,18 @@ export class DaFeiYuRenderer {
     ctx.beginPath();
     ctx.ellipse(0, 0, 11.2 * (1 + squash * 0.10), 10.4 * (1 - squash * 0.08), 0, 0, Math.PI * 2);
     ctx.fill();ctx.stroke();ctx.restore();
+  }
+
+  /** Approved A: at most 12% transparency, restricted to the inner sleeve cap. */
+  private softenNingSleeveAtCollar(ctx: CanvasRenderingContext2D, g: ReturnType<DaFeiYuRenderer['computeGeom']>): void {
+    ctx.save();ctx.globalCompositeOperation = 'destination-out';
+    ctx.translate(g.charCenterX, g.pivotY);ctx.rotate(this.bodyTilt);ctx.scale(g.scaleX, g.scaleY);
+    ctx.translate(g.localLeft, g.localTop);ctx.scale(g.drawW / 1080, g.drawH / 1456);
+    ctx.translate(352, 818);ctx.scale(58, 64);
+    const fade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    fade.addColorStop(0, 'rgba(0,0,0,0.12)');fade.addColorStop(.7, 'rgba(0,0,0,0.03)');
+    fade.addColorStop(1, 'rgba(0,0,0,0)');ctx.fillStyle = fade;
+    ctx.beginPath();ctx.arc(0, 0, 1, 0, Math.PI * 2);ctx.fill();ctx.restore();
   }
 
   /** Existing edge-peek interaction, using the boy's own sleeves instead of sailor cuffs. */

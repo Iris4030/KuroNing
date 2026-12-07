@@ -1,4 +1,9 @@
-import { isBoySkin } from './boySkins';
+import { mountVisibilityShortcut, isVisibilityShortcutRecording } from './visibilityShortcut';
+import { applyDeviceSettings, syncDeviceControls, deviceSettingsPatch, type DeviceSettings } from './deviceOptions';
+import { normalizeKeyboardLayout, isKeyboardLayoutId } from './keyboardLayout';
+import type { PadPoint } from './trackpad';
+import { APP_VERSION, ownReleasePage } from './appRelease';
+import { isBoySkin, normalizeCharacterId, hasBoyTools } from './boySkins';
 import { dailyTypingCounter } from './dailyTypingCounter';
 import { DesktopBoyTools } from './desktopBoyTools';
 import { boyReactionSound } from './boyReactionSound';
@@ -15,8 +20,7 @@ import {
   type TailKeyMode,
 } from './catEngine';
 import { catAudio } from './audio';
-import { AgentCompanionController, type AgentCompanionEvent } from './agentCompanion';
-import { DEFAULT_BUILTIN_CATS, type CatSkinConfig } from './catSkins';
+import { DEFAULT_BUILTIN_CATS, retainedCatCatalog, type CatSkinConfig } from './catSkins';
 import {
   getKeyboardLayout,
   resolveKeyByVk,
@@ -38,7 +42,7 @@ import {
 type DesktopRenderMode = '2d' | '3d';
 type HeadphoneMode = 'auto' | 'on' | 'off';
 
-interface AppSettings {
+interface AppSettings extends DeviceSettings {
   x: number | null;
   y: number | null;
   scale: number;
@@ -48,21 +52,14 @@ interface AppSettings {
   showKeyBubbles: boolean;
   soundEnabled: boolean;
   typingSoundEnabled?: boolean;
+  trackpadEnabled?: boolean;
   autostart: boolean;
   catBreed: string;
-  mcpEnabled: boolean;
-  mcpPort: number;
   keyboardLayout: KeyboardLayoutId;
   keyboardOrientation: KeyboardOrientation;
   privacyPasswordGuard: boolean;
   tailKeyMode: TailKeyMode;
   tailKeyIds: string[];
-  obsEnabled?: boolean;
-  obsPort?: number;
-  obsHidePet?: boolean;
-  liveCaptureEnabled?: boolean;
-  liveChromaColor?: 'blue' | 'green' | 'magenta';
-  liveHidePet?: boolean;
   renderMode?: DesktopRenderMode;
   collarColor?: CollarColorId;
   headphoneMode?: HeadphoneMode;
@@ -73,10 +70,11 @@ interface AppSettings {
 type InputEvent =
   | { kind: 'keyDown'; vk: number; scan: number; repeat: boolean }
   | { kind: 'keyUp'; vk: number; scan: number }
-  | { kind: 'mouseDown'; button: string }
+  | { kind: 'mouseDown'; button: string; point?: PadPoint }
   | { kind: 'mouseUp'; button: string }
   | { kind: 'mouseWheel'; delta: number }
   | { kind: 'mouseMove'; x: number; y: number; nx: number; ny: number }
+  | { kind: 'trackpad'; points: PadPoint[] }
   | { kind: 'privacyTyping' };
 
 interface WindowCursorInfo {
@@ -85,6 +83,7 @@ interface WindowCursorInfo {
   insideWindow: boolean;
   overCat: boolean;
   altOverride?: boolean;
+  hoverFade?: boolean;
 }
 
 interface UpdateInfo {
@@ -125,7 +124,7 @@ function saveDismissedVersion(version: string): void {
   }
 }
 
-let appVersion = '5.1.3';
+let appVersion = APP_VERSION;
 let latestUpdateInfo: UpdateInfo | null = null;
 let updateBusy = false;
 let dismissedVersion: string | null = loadDismissedVersion();
@@ -158,16 +157,11 @@ let settings: AppSettings = {
   typingSoundEnabled: false,
   autostart: false,
   catBreed: 'black',
-  mcpEnabled: true,
-  mcpPort: 27420,
   keyboardLayout: '65',
   keyboardOrientation: 'cat',
   privacyPasswordGuard: true,
   tailKeyMode: 'smart',
   tailKeyIds: [...DEFAULT_TAIL_KEY_IDS],
-  liveCaptureEnabled: false,
-  liveChromaColor: 'blue',
-  liveHidePet: false,
   renderMode: '3d',
   collarColor: 'none',
   headphoneMode: 'off',
@@ -204,7 +198,6 @@ const btnTailDoneEl = document.getElementById('btn-tail-done') as HTMLButtonElem
 const btnTailCancelEl = document.getElementById('btn-tail-cancel') as HTMLButtonElement;
 const tailModeBadgeEl = document.getElementById('tail-mode-badge') as HTMLSpanElement;
 const tailKeysCountEl = document.getElementById('tail-keys-count') as HTMLSpanElement;
-const agentBubbleEl = document.getElementById('agent-bubble') as HTMLDivElement | null;
 const engine = new KuroCatEngine(canvas);
 engine.onBoyReaction = reaction => boyReactionSound.play(reaction);
 const unlockBoyVoice = () => { if (isBoySkin(settings.catBreed)) boyReactionSound.unlock(); };
@@ -225,17 +218,12 @@ let isWin7Ulw = false;
 let active3d = false;
 let privacyActive = false;
 let gameActive = false;
+const detectedDevices = { tablet: false };
+let displaySleeping = false;
 let audioOutputHeadphones = false;
 let audioOutputTimer: ReturnType<typeof setInterval> | null = null;
 let audioOutputGeneration = 0;
 let audioOutputReading = false;
-
-const agentCompanion = new AgentCompanionController({
-  bubbleEl: agentBubbleEl,
-  getTarget: () => (active3d && engine3d ? engine3d : engine),
-  is3DTarget: () => Boolean(active3d && engine3d),
-  allowSound: () => settings.soundEnabled !== false,
-});
 
 window.addEventListener('resize', () => engine3d?.resize());
 
@@ -339,7 +327,7 @@ function shouldWearHeadphonesNow(): boolean {
 }
 
 function syncBoyAudioOutput(): void {
-  const wanted = isMacPlatform() && isBoySkin(settings.catBreed) && settings.headphoneMode === 'auto';
+  const wanted = isMacPlatform() && isBoySkin(settings.catBreed) && settings.catBreed !== 'outline-boy' && settings.headphoneMode === 'auto';
   if (!wanted) {
     if (audioOutputTimer !== null) clearInterval(audioOutputTimer);
     audioOutputTimer = null;audioOutputHeadphones = false;audioOutputGeneration++;return;
@@ -357,7 +345,7 @@ function syncBoyAudioOutput(): void {
     finally { audioOutputReading = false; }
     if (generation === audioOutputGeneration) engine.setHeadphones(shouldWearHeadphonesNow());
   };
-  void read();audioOutputTimer = setInterval(() => void read(), 2000);
+  void read();audioOutputTimer = setInterval(() => void read(), 1000);
 }
 
 function wants3DNow(): boolean {
@@ -373,7 +361,7 @@ function wants3DNow(): boolean {
 function syncEngine3DState(): void {
   if (!engine3d) return;
   const activeCat = catList.find((c) => c.id === settings.catBreed) ?? catList[0];
-  const kbLayout: KeyboardLayoutId = settings.keyboardLayout === '108' ? '108' : '65';
+  const kbLayout: KeyboardLayoutId = normalizeKeyboardLayout(settings.keyboardLayout);
   const kbOrient: KeyboardOrientation = settings.keyboardOrientation === 'viewer' ? 'viewer' : 'cat';
   const tailMode: TailKeyMode =
     settings.tailKeyMode === 'custom' ||
@@ -398,10 +386,12 @@ function syncEngine3DState(): void {
   engine3d.setCollar(collar);
   engine3d.setHeadphones(shouldWearHeadphonesNow());
   engine3d.setGameActive(gameActive);
-  engine3d.setKeyboardConfig(kbLayout, kbOrient);
+  engine3d.setKeyboardConfig(kbLayout, kbOrient, settings.whiteKeyboard);
+  applyDeviceSettings(engine3d, settings, detectedDevices);
   engine3d.setTailKeyConfig(tailMode, tailIds);
   engine3d.setPrivacyMode(privacyActive);
-  engine3d.setFpsCap(settings.fpsCap === 30 ? 30 : 0);
+  engine3d.setFpsCap(settings.fpsCap === 30 ? 30 : settings.fpsCap === 60 ? 60 : 0);
+  engine3d.setDisplaySleeping(displaySleeping);
   engine3d.setPeekEdge(engine.getPeekEdge());
   engine3d.resize();
 }
@@ -555,6 +545,8 @@ function applyPetOpacity(opacityVal: number | undefined): void {
 let adminStatus: { supported: boolean; elevated: boolean } = { supported: false, elevated: false };
 
 function syncMenuUI(): void {
+  settings.catBreed=normalizeCharacterId(settings.catBreed);
+  syncDeviceControls(settings);
   setActiveLocale(settings.language, resolvedBackendLocale);
   applyDomTranslations();
 
@@ -580,7 +572,6 @@ function syncMenuUI(): void {
   setCheck('chk-typing-sound', Boolean(settings.typingSoundEnabled));
   setCheck('chk-top', settings.alwaysOnTop);
   setCheck('chk-autostart', settings.autostart);
-  setCheck('chk-mcp', settings.mcpEnabled);
 
   if (!sliderDragging) {
     updateScaleSliderVisual(settings.scale);
@@ -590,7 +581,7 @@ function syncMenuUI(): void {
     applyPetOpacity(settings.opacity);
   }
 
-  const kbLayout: KeyboardLayoutId = settings.keyboardLayout === '108' ? '108' : '65';
+  const kbLayout: KeyboardLayoutId = normalizeKeyboardLayout(settings.keyboardLayout);
   const kbOrient: KeyboardOrientation = settings.keyboardOrientation === 'viewer' ? 'viewer' : 'cat';
   const tailMode: TailKeyMode =
     settings.tailKeyMode === 'custom' ||
@@ -609,7 +600,7 @@ function syncMenuUI(): void {
   document.querySelectorAll<HTMLButtonElement>('[data-tailmode]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.tailmode === tailMode);
   });
-  const fpsCapStr = settings.fpsCap === 30 ? '30' : '0';
+  const fpsCapStr = settings.fpsCap === 30 ? '30' : settings.fpsCap === 60 ? '60' : '0';
   document.querySelectorAll<HTMLButtonElement>('[data-fpscap]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.fpscap === fpsCapStr);
   });
@@ -658,9 +649,9 @@ function syncMenuUI(): void {
   });
   const headphoneRowEl = document.getElementById('headphone-row');
   if (headphoneRowEl) {
-    headphoneRowEl.classList.remove('hidden');
+    headphoneRowEl.classList.toggle('hidden', settings.catBreed === 'outline-boy');
     if (isBoySkin(settings.catBreed)) {
-      headphoneRowEl.querySelector('[data-i18n]')!.textContent = '入耳式耳机';
+      headphoneRowEl.querySelector('[data-i18n]')!.textContent = '耳机';
       headphoneRowEl.querySelector('[data-headphonemode="auto"]')!.textContent = '自动（耳机输出）';
     }
   }
@@ -679,13 +670,15 @@ function syncMenuUI(): void {
     updateLabelEl.textContent = t('menu.check_update', { ver: appVersion }).replace(/\s*v[\d.]+$/i, '');
   }
 
-  const fpsCapNum = settings.fpsCap === 30 ? 30 : 0;
+  const fpsCapNum = settings.fpsCap === 30 ? 30 : settings.fpsCap === 60 ? 60 : 0;
   engine.showKeyBubbles = settings.showKeyBubbles;
   engine.setCatAppearance(activeCat?.id || 'black', activeCat);
   engine.setHeadphones(shouldWearHeadphonesNow());
   syncBoyAudioOutput();
-  document.querySelectorAll<HTMLElement>('[data-boy-tools]').forEach(el => el.classList.toggle('hidden', !isBoySkin(settings.catBreed) || !boyTools));
-  engine.setKeyboardConfig(kbLayout, kbOrient);
+  document.querySelectorAll<HTMLElement>('[data-boy-tools]').forEach(el => el.classList.toggle('hidden', !hasBoyTools(settings.catBreed) || !boyTools));
+  engine.setKeyboardConfig(kbLayout, kbOrient, settings.whiteKeyboard);
+  applyDeviceSettings(engine, settings, detectedDevices);
+
   engine.setTailKeyConfig(tailMode, tailIds);
   engine.setFpsCap(fpsCapNum);
   engine3d?.setFpsCap(fpsCapNum);
@@ -696,7 +689,7 @@ function syncMenuUI(): void {
   boyReactionSound.setEnabled(settings.soundEnabled);
   catAudio.setTypingSoundEnabled(Boolean(settings.typingSoundEnabled));
   activateRenderEngine();
-  boyTools?.setActive(isBoySkin(settings.catBreed) && !tailPickerOpen);
+  boyTools?.setActive(hasBoyTools(settings.catBreed) && !tailPickerOpen);
   if (tailPickerOpen) syncTailPickerSelection();
 }
 
@@ -881,64 +874,6 @@ async function applySettingsPatch(patch: Partial<AppSettings>): Promise<void> {
   if (seq !== settingsPatchSeq) return;
   settings = updated;
   syncMenuUI();
-}
-
-async function copyMcpConfig(): Promise<void> {
-  const hint = document.getElementById('mcp-copy-hint');
-  try {
-    const jsonText = await invoke<string>('get_mcp_config');
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(jsonText);
-    } else {
-      const ta = document.createElement('textarea');
-      ta.value = jsonText;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-    }
-    if (hint) {
-      hint.textContent = t('menu.copied_hint');
-      hint.classList.add('copied');
-      setTimeout(() => {
-        hint.textContent = t('menu.mcp_hint');
-        hint.classList.remove('copied');
-      }, 1800);
-    }
-  } catch (err) {
-    console.error('Failed to copy MCP config:', err);
-  }
-}
-
-async function copyAgentHooksConfig(): Promise<void> {
-  const hint = document.getElementById('hooks-copy-hint');
-  try {
-    const jsonText = await invoke<string>('get_agent_hooks_config');
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(jsonText);
-    } else {
-      const ta = document.createElement('textarea');
-      ta.value = jsonText;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-    }
-    if (hint) {
-      hint.textContent = t('menu.copied_hint');
-      hint.classList.add('copied');
-      setTimeout(() => {
-        hint.textContent = t('menu.hooks_hint');
-        hint.classList.remove('copied');
-      }, 1800);
-    }
-  } catch (err) {
-    console.error('Failed to copy Agent hooks config:', err);
-  }
 }
 
 async function createDesktopShortcut(): Promise<void> {
@@ -1187,7 +1122,7 @@ async function bootstrap(): Promise<void> {
     adminStatus = loadedAdmin;
     lastKnownLockState = settings.clickThroughLocked;
     if (Array.isArray(loadedCats) && loadedCats.length > 0) {
-      catList = loadedCats;
+      catList = retainedCatCatalog(loadedCats);
     }
     if (loadedVer) {
       appVersion = loadedVer;
@@ -1224,7 +1159,7 @@ async function bootstrap(): Promise<void> {
 
   btnToastOpenEl.addEventListener('click', (e) => {
     e.stopPropagation();
-    const url = latestUpdateInfo?.releaseUrl || 'https://github.com/qianyiai/KuroCat/releases/latest';
+    const url = ownReleasePage(latestUpdateInfo?.releaseUrl);
     void invoke('open_release_page', { url });
   });
 
@@ -1343,7 +1278,7 @@ async function bootstrap(): Promise<void> {
 
   await listen<CatSkinConfig[]>('kuro-cats', (ev) => {
     if (Array.isArray(ev.payload) && ev.payload.length > 0) {
-      catList = ev.payload;
+      catList = retainedCatCatalog(ev.payload);
       syncMenuUI();
     }
   });
@@ -1397,7 +1332,7 @@ async function bootstrap(): Promise<void> {
   let cancelPendingTapVsDrag: (() => void) | null = null;
 
   const computeKeySoundPan = (vk: number): number => {
-    const kbLayout: KeyboardLayoutId = settings.keyboardLayout === '108' ? '108' : '65';
+    const kbLayout: KeyboardLayoutId = normalizeKeyboardLayout(settings.keyboardLayout);
     const spec = resolveKeyByVk(vk, kbLayout);
     if (!spec) return 0;
     const layout = getKeyboardLayout(kbLayout);
@@ -1406,12 +1341,30 @@ async function bootstrap(): Promise<void> {
     return (normX * 2 - 1) * 0.35;
   };
 
+  await listen<boolean>('kuro-display-sleep', ev => {
+    displaySleeping = ev.payload;
+    engine.setDisplaySleeping(displaySleeping);engine3d?.setDisplaySleeping(displaySleeping);
+    document.body.classList.toggle('display-sleeping', displaySleeping);
+    boyTools?.setDisplaySleeping(displaySleeping);
+    if (!displaySleeping) { boyTools?.refreshAfterWake(); }
+  });
+  displaySleeping = await invoke<boolean>('get_display_sleeping').catch(()=>false);
+  engine.setDisplaySleeping(displaySleeping);engine3d?.setDisplaySleeping(displaySleeping);
+  boyTools?.setDisplaySleeping(displaySleeping);
+  const refreshDetectedDevices = async () => {
+    if(displaySleeping)return;
+    const tablet=await invoke<boolean>('get_tablet_active').catch(()=>false);
+    detectedDevices.tablet=tablet;
+    applyDeviceSettings(engine,settings,detectedDevices);
+    if(engine3d)applyDeviceSettings(engine3d,settings,detectedDevices);
+  };
+  void refreshDetectedDevices();setInterval(()=>void refreshDetectedDevices(),1200);
   await listen<InputEvent>('kuro-input', (ev) => {
     const p = ev.payload;
     switch (p.kind) {
       case 'keyDown':
+        if (isVisibilityShortcutRecording()) break;
         if (resolveKeyByVk(p.vk, settings.keyboardLayout)) dailyTypingCounter.record(p.repeat);
-        agentCompanion.notifyRealUserInput();
         if (tailPickerOpen) {
           if (!p.repeat) {
             const spec = resolveKeyByVk(p.vk, settings.keyboardLayout);
@@ -1451,12 +1404,11 @@ async function bootstrap(): Promise<void> {
         break;
       }
       case 'mouseDown':
-        agentCompanion.notifyRealUserInput();
         if (settings.typingSoundEnabled) {
           catAudio.playMouseDown(p.button);
         }
         if (active3d && engine3d) engine3d.onMouseDown(p.button);
-        else engine.onMouseDown(p.button);
+        else engine.onMouseDown(p.button, p.point);
         break;
       case 'mouseUp':
         if (p.button === 'left') {
@@ -1471,7 +1423,10 @@ async function bootstrap(): Promise<void> {
         break;
       case 'mouseWheel':
         if (active3d && engine3d) engine3d.onMouseWheel();
-        else engine.onMouseWheel();
+        else engine.onMouseWheel(p.delta);
+        break;
+      case 'trackpad':
+        if (!active3d && !privacyActive) engine.onTrackpad(p.points);
         break;
       case 'privacyTyping':
         if (active3d && engine3d) engine3d.onPrivacyTyping();
@@ -1484,12 +1439,8 @@ async function bootstrap(): Promise<void> {
     privacyActive = Boolean(ev.payload);
     engine.setPrivacyMode(privacyActive);
     engine3d?.setPrivacyMode(privacyActive);
-    agentCompanion.setPrivacyMode(privacyActive);
   });
 
-  await listen<AgentCompanionEvent>('kuro-agent-event', (ev) => {
-    agentCompanion.handleEvent(ev.payload);
-  });
 
   await listen<string>('kuro-peek-edge', (ev) => {
     const raw = ev.payload;
@@ -1574,6 +1525,7 @@ async function bootstrap(): Promise<void> {
   await listen<WindowCursorInfo>('kuro-cursor', (ev) => {
     const c = ev.payload;
     altOverride = Boolean(c.altOverride);
+    document.body.classList.toggle('hover-faded', Boolean(c.hoverFade));
     if (active3d && engine3d) engine3d.onWindowCursor(c.relX, c.relY, c.overCat);
     else engine.onWindowCursor(c.relX, c.relY, c.overCat);
     const interactive = !settings.clickThroughLocked || altOverride;
@@ -1826,13 +1778,15 @@ async function bootstrap(): Promise<void> {
 
   menuEl.addEventListener('click', (e) => {
     const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-action], [data-scale], [data-breed], [data-rendermode], [data-collar], [data-headphonemode], [data-kblayout], [data-kborient], [data-tailmode], [data-fpscap], [data-lang]',
+      '[data-tabletmode], [data-hoverfade], [data-finish], [data-action], [data-scale], [data-breed], [data-rendermode], [data-collar], [data-headphonemode], [data-kblayout], [data-kborient], [data-tailmode], [data-fpscap], [data-lang]',
     );
     if (!target) return;
+    const devicePatch = deviceSettingsPatch(target);
+    if (devicePatch) { void applySettingsPatch(devicePatch); return; }
 
     const fpsAttr = target.dataset.fpscap;
-    if (fpsAttr === '0' || fpsAttr === '30') {
-      void applySettingsPatch({ fpsCap: fpsAttr === '30' ? 30 : 0 });
+    if (fpsAttr === '0' || fpsAttr === '30' || fpsAttr === '60') {
+      void applySettingsPatch({ fpsCap: Number(fpsAttr) });
       return;
     }
 
@@ -1867,7 +1821,7 @@ async function bootstrap(): Promise<void> {
     }
 
     const kbLayoutAttr = target.dataset.kblayout;
-    if (kbLayoutAttr === '65' || kbLayoutAttr === '108') {
+    if (isKeyboardLayoutId(kbLayoutAttr)) {
       void applySettingsPatch({ keyboardLayout: kbLayoutAttr });
       closeContextMenu();
       return;
@@ -1927,15 +1881,6 @@ async function bootstrap(): Promise<void> {
         break;
       case 'toggle-autostart':
         void applySettingsPatch({ autostart: !settings.autostart });
-        break;
-      case 'toggle-mcp':
-        void applySettingsPatch({ mcpEnabled: !settings.mcpEnabled });
-        break;
-      case 'copy-mcp':
-        void copyMcpConfig();
-        break;
-      case 'copy-hooks':
-        void copyAgentHooksConfig();
         break;
       case 'restart-admin':
         if (adminStatus.supported && !adminStatus.elevated) {
@@ -2101,9 +2046,7 @@ async function bootstrap(): Promise<void> {
   // Issue #41 safety reminder: when click-through lock was persisted across restarts,
   // briefly show a one-click [解锁] toast so users can never feel trapped (even at 20%-36% scale).
   if (
-    settings.clickThroughLocked &&
-    !(settings.obsEnabled && settings.obsHidePet) &&
-    !(settings.liveCaptureEnabled && settings.liveHidePet)
+    settings.clickThroughLocked
   ) {
     showUpdateToast(formatLockedToastText(true), {
       showUnlock: true,
@@ -2128,3 +2071,5 @@ async function bootstrap(): Promise<void> {
 }
 
 void bootstrap();
+
+void mountVisibilityShortcut(document.querySelector('#visibility-shortcut'), true);

@@ -8,7 +8,6 @@
   <body>
     <canvas id="pet-canvas"></canvas>
     <canvas id="pet-canvas-3d" class="hidden"></canvas>
-    <div id="agent-bubble" class="agent-bubble hidden" role="status" aria-live="polite"></div>
 
     <div id="update-toast" class="update-toast hidden" role="status" aria-live="polite">
       <span class="update-toast-text" id="update-toast-text">✨ 新版本</span>
@@ -45,12 +44,10 @@
     <div id="context-menu" class="context-menu hidden">
       <div class="menu-header" id="menu-header">🐈‍⬛ KuroCat 小黑猫</div>
       <div class="menu-scale-row">
-        <span class="menu-scale-label" data-i18n="menu.breed_label">角色外观（支持 MCP 定制）</span>
+        <span class="menu-scale-label" data-i18n="menu.breed_label">角色外观</span>
         <div class="breed-pills" id="breed-pills">
           <button class="breed-pill active" data-breed="black">🐈‍⬛ 小黑猫</button>
-          <button class="breed-pill" data-breed="ragdoll">🐱 布偶猫</button>
-          <button class="breed-pill" data-breed="dafeiyu">✨ 清爽少年</button>
-          <button class="breed-pill" data-breed="pink-boy">🌸 粉色少年</button>
+          <button class="breed-pill" data-breed="outline-boy">✎ 线条少年</button>
         </div>
       </div>
       <div class="menu-scale-row" id="render-mode-row">
@@ -109,30 +106,32 @@
         <span class="menu-check" id="chk-autostart"></span>
       </button>
       <div class="menu-sep"></div>
-      <button class="menu-item" data-action="toggle-mcp">
-        <span data-i18n="menu.toggle_mcp">开启 MCP 扩展</span>
-        <span class="menu-check" id="chk-mcp">✓</span>
-      </button>
-      <button class="menu-item" data-action="copy-mcp" id="btn-copy-mcp">
-        <span data-i18n="menu.copy_mcp">复制 MCP 配置</span>
-        <span class="menu-hint" id="mcp-copy-hint" data-i18n="menu.mcp_hint">AI 捏猫</span>
-      </button>
-      <button class="menu-item" data-action="copy-hooks" id="btn-copy-hooks">
-        <span data-i18n="menu.copy_hooks">复制 AI 伴侣 Hook</span>
-        <span class="menu-hint" id="hooks-copy-hint" data-i18n="menu.hooks_hint">写代码提醒</span>
-      </button>
       <div class="menu-sep"></div>
       <div class="menu-scale-row">
         <span class="menu-scale-label" data-i18n="menu.kb_label">键盘配列与方向</span>
         <div class="kb-pills">
           <button class="kb-pill active" data-kblayout="65" data-i18n="menu.kb_65">65% 紧凑</button>
           <button class="kb-pill" data-kblayout="108" data-i18n="menu.kb_108">108 全尺寸</button>
+                <button class="seg-btn kb-pill" data-kblayout="98" type="button">98 键</button>
+                <button class="seg-btn kb-pill" data-kblayout="macbook" type="button">MacBook</button>
         </div>
         <div class="kb-pills">
           <button class="kb-pill active" data-kborient="cat" data-i18n="menu.kb_cat">面向猫咪</button>
           <button class="kb-pill" data-kborient="viewer" data-i18n="menu.kb_viewer">面向观众</button>
         </div>
       </div>
+
+          <section class="menu-card device-options">
+            <div class="card-head"><span class="card-title">设备与遮挡</span></div>
+            <div class="setting-row" data-mac-finish><span class="setting-label">MacBook 配色</span><div class="seg-control seg-2"><button class="seg-btn" data-finish="black" type="button">深色</button><button class="seg-btn" data-finish="white" type="button">浅色</button></div></div>
+            <div class="setting-row"><span class="setting-label">画板</span><div class="seg-control seg-3">
+              <button class="seg-btn" data-tabletmode="mouse" type="button">关闭</button><button class="seg-btn" data-tabletmode="auto" type="button">自动</button><button class="seg-btn" data-tabletmode="tablet" type="button">显示</button>
+            </div></div>
+            <div class="setting-row"><span class="setting-label">悬停透明</span><div class="seg-control seg-3">
+              <button class="seg-btn" data-hoverfade="off" type="button">关闭</button><button class="seg-btn" data-hoverfade="ctrl" type="button">按住⌃</button><button class="seg-btn" data-hoverfade="locked" type="button">穿透时</button>
+            </div></div>
+            <p class="device-note">按住 Option 可临时恢复操作。提醒按钮、菜单和拖动时保持可见。</p>
+          </section>
       <div class="menu-scale-row">
         <div class="scale-header">
           <span class="menu-scale-label" data-i18n="menu.tail_label">尾巴拍键模式</span>
@@ -197,6 +196,7 @@
         <div class="kb-pills">
           <button class="kb-pill active" data-fpscap="0" data-i18n="menu.fps_auto" type="button">60 流畅</button>
           <button class="kb-pill" data-fpscap="30" data-i18n="menu.fps_eco" type="button">30 省电</button>
+                <button class="seg-btn kb-pill" data-fpscap="60" type="button">优先流畅</button>
         </div>
         <div class="lang-pills">
           <button class="kb-pill active" data-lang="auto" data-i18n="menu.lang_auto" type="button">跟随系统</button>
@@ -208,6 +208,7 @@
         </div>
       </div>
       <div class="menu-sep"></div>
+      <div id="visibility-shortcut"></div>
       <button class="menu-item hidden" data-action="restart-admin" id="btn-restart-admin">
         <span id="admin-restart-label" data-i18n="menu.admin_restart">以管理员身份重启（捕获游戏键鼠）</span>
       </button>

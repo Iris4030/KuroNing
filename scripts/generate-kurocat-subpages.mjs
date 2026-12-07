@@ -263,8 +263,6 @@ const NAV_I18N = {
     home: '首页试玩',
     download: '全平台下载',
     vs: 'vs Bongo Cat',
-    obs: 'OBS 直播源',
-    mcp: 'AI 伴侣 & MCP',
     security: '防伪安全公告',
     github: 'GitHub',
     officialStrip: '🔒 唯一官方渠道：kurocat.org · github.com/qianyiai/KuroCat · qianyiai/homebrew-tap · 夸克网盘（KuroCat 谦一_官方）（⚠️ 谨防假冒站 kurocat.net 分发的 64 MB 疑似木马假包）',
@@ -282,8 +280,6 @@ const NAV_I18N = {
     home: '3D Playground',
     download: 'Downloads',
     vs: 'vs Bongo Cat',
-    obs: 'OBS Overlay',
-    mcp: 'AI & MCP Studio',
     security: 'Security Advisory',
     github: 'GitHub',
     officialStrip: '🔒 Official channels only: kurocat.org · github.com/qianyiai/KuroCat · qianyiai/homebrew-tap · Quark Drive (Win/Mac/Android) (⚠️ WARNING: kurocat.net distributes a fake 64 MB padded ZIP — do NOT run it)',
@@ -301,8 +297,6 @@ const NAV_I18N = {
     home: '3D 体験',
     download: 'ダウンロード',
     vs: 'vs Bongo Cat',
-    obs: 'OBS 透過配信',
-    mcp: 'AI & MCP',
     security: '偽サイト警告',
     github: 'GitHub',
     officialStrip: '🔒 公式配布元のみ：kurocat.org · github.com/qianyiai/KuroCat · qianyiai/homebrew-tap · Quark クラウド（⚠️ 偽サイト kurocat.net の 64 MB 不正 ZIP に注意）',
@@ -320,8 +314,6 @@ const NAV_I18N = {
     home: '3D 체험',
     download: '다운로드',
     vs: 'vs Bongo Cat',
-    obs: 'OBS 투명 오버레이',
-    mcp: 'AI & MCP',
     security: '보안 공지',
     github: 'GitHub',
     officialStrip: '🔒 유일한 공식 채널: kurocat.org · github.com/qianyiai/KuroCat · qianyiai/homebrew-tap · Quark 클라우드 (⚠️ 사칭 사이트 kurocat.net의 64 MB 변조 ZIP 주의)',
@@ -339,8 +331,6 @@ const NAV_I18N = {
     home: 'Prueba 3D',
     download: 'Descargas',
     vs: 'vs Bongo Cat',
-    obs: 'Overlay OBS',
-    mcp: 'IA y MCP Studio',
     security: 'Aviso de seguridad',
     github: 'GitHub',
     officialStrip: '🔒 Solo canales oficiales: kurocat.org · github.com/qianyiai/KuroCat · qianyiai/homebrew-tap · Quark Drive (⚠️ AVISO: kurocat.net distribuye un ZIP falso de 64 MB — NO lo ejecutes)',
@@ -358,8 +348,6 @@ const NAV_I18N = {
     home: 'Testar em 3D',
     download: 'Downloads',
     vs: 'vs Bongo Cat',
-    obs: 'Overlay OBS',
-    mcp: 'IA & MCP Studio',
     security: 'Aviso de segurança',
     github: 'GitHub',
     officialStrip: '🔒 Apenas canais oficiais: kurocat.org · github.com/qianyiai/KuroCat · qianyiai/homebrew-tap · Quark Drive (⚠️ ALERTA: kurocat.net distribui um ZIP falso de 64 MB — NÃO execute)',
@@ -377,8 +365,6 @@ const NAV_I18N = {
     home: '3D-демо',
     download: 'Скачать',
     vs: 'vs Bongo Cat',
-    obs: 'Оверлей OBS',
-    mcp: 'ИИ и MCP',
     security: 'Безопасность',
     github: 'GitHub',
     officialStrip: '🔒 Только официальные каналы: kurocat.org · github.com/qianyiai/KuroCat · qianyiai/homebrew-tap · Quark Drive (⚠️ ОСТОРОЖНО: фейк-сайт kurocat.net распространяет поддельный ZIP 64 МБ — НЕ запускайте)',
@@ -396,8 +382,6 @@ const NAV_I18N = {
     home: '3D-Demo',
     download: 'Downloads',
     vs: 'vs Bongo Cat',
-    obs: 'OBS-Overlay',
-    mcp: 'KI & MCP-Studio',
     security: 'Sicherheitshinweis',
     github: 'GitHub',
     officialStrip: '🔒 Nur offizielle Kanäle: kurocat.org · github.com/qianyiai/KuroCat · qianyiai/homebrew-tap · Quark Drive (⚠️ WARNUNG: kurocat.net verbreitet ein gefälschtes 64-MB-ZIP — NICHT ausführen)',
@@ -413,7 +397,7 @@ const NAV_I18N = {
   },
 };
 
-export const SUBPAGE_SLUGS = ['download', 'vs/bongo-cat', 'obs', 'mcp', 'security'];
+export const SUBPAGE_SLUGS = ['download', 'vs/bongo-cat', 'security'];
 
 function esc(str) {
   return String(str)
@@ -793,32 +777,6 @@ function renderPage({ locale, slug, title, description, eyebrow, h1, lead, bread
         de: 'Vergleich zu 3D, macOS, OBS & KI',
       }[locale],
     },
-    obs: {
-      title: nav.obs,
-      desc: {
-        zh: '免绿幕原生 Alpha 透明直播源教程',
-        en: 'Zero chroma-key Browser Source setup',
-        ja: 'クロマキー不要の OBS 透過導入手順',
-        ko: '크로마키 없는 OBS 투명 브라우저 소스',
-        es: 'Fuente de navegador transparente sin croma',
-        pt: 'Fonte de navegador transparente sem chroma key',
-        ru: 'Прозрачный источник браузера без хромакея',
-        de: 'Transparente Browser-Quelle ohne Greenscreen',
-      }[locale],
-    },
-    mcp: {
-      title: nav.mcp,
-      desc: {
-        zh: 'Claude / Cursor / 豆包联动与 22 项 AI 捏脸',
-        en: 'Claude/Cursor hooks & 22 facial params',
-        ja: 'AI 連携＆22 項目の顔カスタムガイド',
-        ko: 'AI 코딩 연동 & 22종 얼굴 커스텀',
-        es: 'Hooks para Claude/Cursor y 22 parámetros faciales',
-        pt: 'Hooks Claude/Cursor e 22 parâmetros faciais',
-        ru: 'Хуки Claude/Cursor и 22 параметра внешности',
-        de: 'Claude/Cursor-Hooks & 22 Gesichtsparameter',
-      }[locale],
-    },
     security: {
       title: nav.security,
       desc: {
@@ -931,7 +889,6 @@ function renderPage({ locale, slug, title, description, eyebrow, h1, lead, bread
           <a href="${pagePath(locale, 'download')}"${slug === 'download' ? ' class="active"' : ''}>${esc(nav.download)}</a>
           <a href="${pagePath(locale, 'vs/bongo-cat')}"${slug === 'vs/bongo-cat' ? ' class="active"' : ''}>${esc(nav.vs)}</a>
           <a href="${pagePath(locale, 'obs')}"${slug === 'obs' ? ' class="active"' : ''}>${esc(nav.obs)}</a>
-          <a href="${pagePath(locale, 'mcp')}"${slug === 'mcp' ? ' class="active"' : ''}>${esc(nav.mcp)}</a>
           <a href="${pagePath(locale, 'security')}"${slug === 'security' ? ' class="active"' : ''}>${esc(nav.security)}</a>
           <a href="https://github.com/qianyiai/KuroCat" target="_blank" rel="me noopener">${esc(nav.github)}</a>
         </nav>
@@ -987,7 +944,6 @@ function renderPage({ locale, slug, title, description, eyebrow, h1, lead, bread
       <a href="${pagePath(locale, 'download')}">${esc(nav.download)}</a>
       <a href="${pagePath(locale, 'vs/bongo-cat')}">${esc(nav.vs)}</a>
       <a href="${pagePath(locale, 'obs')}">${esc(nav.obs)}</a>
-      <a href="${pagePath(locale, 'mcp')}">${esc(nav.mcp)}</a>
       <a href="${pagePath(locale, 'security')}">${esc(nav.security)}</a>
       <a href="https://qianyi.one/" rel="me noopener">Qianyi</a>
       <a href="https://github.com/qianyiai/KuroCat" target="_blank" rel="me noopener">GitHub</a>
@@ -1789,211 +1745,6 @@ function buildVsBongoCatPage(locale, today) {
   });
 }
 
-function buildObsPage(locale, today) {
-  const nav = NAV_I18N[locale];
-  const obsUrl = 'http://127.0.0.1:27421/obs';
-  const copy = {
-    zh: {
-      title: 'KuroCat OBS 透明直播源教程 — 免绿幕抠像 3 步添加 3D/2D 打字小黑猫',
-      description: '无需绿幕色度抠像！3 步把 KuroCat 透明打字小黑猫接入 OBS Studio / 抖音直播伴侣 / B站直播姬：原生 Alpha 透明通道、支持「仅 OBS 显示」与输密码自动闭眼同步。',
-      eyebrow: 'OBS Studio · Zero Chroma-Key Alpha Overlay',
-      h1: 'OBS 免绿幕透明打字猫：3 步极速接入',
-      lead: 'KuroCat 原生内置本机透明浏览器源（默认关闭零开销），直接输出纯 Alpha 透明通道，告别绿幕溢色与锯齿边缘，完美适配 OBS Studio、Streamlabs、B 站直播姬与抖音直播伴侣。',
-      breadcrumb: 'OBS 直播源',
-      stepsTitle: '3 步完成 OBS 透明源配置',
-      steps: [
-        { name: '开启并复制本机 OBS 地址', text: '启动 KuroCat 后，右键点击桌面小猫或右下角系统托盘，选择「复制 OBS 透明源地址」（自动启动本机服务 http://127.0.0.1:27421/obs，不联网、零外泄）。' },
-        { name: '在 OBS 中添加「浏览器」来源', text: '打开 OBS Studio → 来源栏点「+」→ 选择「浏览器 (Browser)」→ URL 粘贴 http://127.0.0.1:27421/obs，建议画布尺寸设为 800 × 600（或按需缩放），无需任何色度键滤镜。' },
-        { name: '按需开启「仅 OBS 显示」与密码保护', text: '如果不想桌面上遮挡游戏画面，可在托盘勾选「仅 OBS 显示」隐藏桌面猫，OBS 直播画面依然 60fps 实时同步打字、鼠标左右键、AI 状态与输密码自动闭眼！' },
-      ],
-      extraTitle: '抖音直播伴侣 / 窗口捕获补充方案（KuroCat Live）',
-      extraBody: '部分直播工具（如抖音直播伴侣）如果不支持透明浏览器源，KuroCat 同样内置了「直播伴侣绿/蓝/品红幕捕获窗口（KuroCat Live）」，右键菜单或托盘一键开启纯色无边框捕获窗口，配合色度抠像同样清晰丝滑。',
-      faqs: [
-        { q: '为什么 OBS 添加后没有绿底、也不用加色度键滤镜？', a: '因为 http://127.0.0.1:27421/obs 直接渲染在带原生 Alpha 透明通道的网页画布上，OBS 浏览器源原生支持透明背景，边缘抗锯齿比绿幕抠像干净得多。' },
-        { q: '直播时输入密码会被观众看到按键吗？', a: '不会。KuroCat 在检测到 Windows / macOS 密码输入框时会自动进入防偷窥状态，OBS 透明源会实时同步闭眼（大肥鱼捂眼）并完全屏蔽按键与气泡。' },
-        { q: '平时不直播时开启 OBS 服务会占资源吗？', a: 'OBS 透明源服务默认关闭（零线程、零端口开销），仅在你主动开启或点击复制地址后才在 127.0.0.1 本机监听。' },
-      ],
-    },
-    en: {
-      title: 'KuroCat OBS Transparent Keyboard Cat Overlay — 3-Step Zero Chroma-Key Setup',
-      description: 'Add a free 3D/2D typing cat overlay to OBS Studio without green screen chroma-key. Built-in local Browser Source (http://127.0.0.1:27421/obs) with true Alpha transparency, OBS-Only mode, and synced password privacy.',
-      eyebrow: 'OBS Studio · Zero Chroma-Key Alpha Overlay',
-      h1: 'OBS Transparent Typing Cat Overlay in 3 Steps',
-      lead: 'Skip ugly green-screen fringes. KuroCat ships with a built-in local Browser Source (off by default with zero overhead) delivering true Alpha transparency for OBS Studio, Twitch, YouTube, and Kick streams.',
-      breadcrumb: 'OBS Overlay',
-      stepsTitle: '3-Step OBS Browser Source Setup',
-      steps: [
-        { name: 'Copy the Local OBS Source URL', text: 'Right-click KuroCat (or its system tray icon) and click "Copy OBS Transparent Source URL". This enables the loopback-only server at http://127.0.0.1:27421/obs.' },
-        { name: 'Add a Browser Source in OBS Studio', text: 'In OBS Studio click "+" under Sources → Browser → paste http://127.0.0.1:27421/obs and set Width 800, Height 600. No Chroma Key filter needed!' },
-        { name: 'Optional: Enable OBS-Only Mode', text: 'Want a clean desktop while streaming? Toggle "OBS-Only Mode" to hide the desktop cat while keeping the OBS overlay running live with synced password privacy guard.' },
-      ],
-      extraTitle: 'Chroma-Key Window Capture Fallback (KuroCat Live)',
-      extraBody: 'For streaming tools that do not support transparent Browser Sources, KuroCat also includes a borderless "KuroCat Live" capture window with switchable blue/green/magenta chroma backgrounds.',
-      faqs: [
-        { q: 'Does the OBS Browser Source send my keystrokes to the internet?', a: 'Never. The overlay server binds strictly to 127.0.0.1 (localhost only) and is disabled by default until you turn it on.' },
-        { q: 'Does password privacy protection also work inside OBS?', a: 'Yes! Whenever you focus a Windows or macOS password field, the OBS overlay immediately closes the cat’s eyes and suppresses all key highlights and bubbles.' },
-      ],
-    },
-    ja: {
-      title: 'KuroCat OBS 透過タイピング猫オーバーレイ導入ガイド — クロマキー不要の 3 ステップ',
-      description: 'グリーンバック不要！KuroCat の内蔵ブラウザソース（http://127.0.0.1:27421/obs）を使って OBS Studio に完全アルファ透過の 3D/2D 打鍵猫を 3 ステップで追加する方法。',
-      eyebrow: 'OBS Studio · クロマキー不要アルファ透過',
-      h1: 'OBS 透過タイピング猫オーバーレイ（3 ステップ導入）',
-      lead: 'クロマキーの緑フチとはお別れ。KuroCat 内蔵のローカルブラウザソース（初期 OFF・負荷ゼロ）で、完全アルファ透過のまま OBS Studio に 60fps 表示できます。',
-      breadcrumb: 'OBS 透過配信',
-      stepsTitle: 'OBS ブラウザソース 3 ステップ設定',
-      steps: [
-        { name: 'ローカル OBS URL をコピー', text: 'KuroCat またはトレイを右クリックし「OBS 透過ソース URL をコピー」を選択します（ローカル限定 http://127.0.0.1:27421/obs が起動）。' },
-        { name: 'OBS で「ブラウザ」ソースを追加', text: 'OBS Studio のソース「＋」→「ブラウザ」を選び、URL に http://127.0.0.1:27421/obs、サイズ 800×600 を入力します。クロマキーフィルタは不要です。' },
-        { name: '必要に応じて「OBS のみ表示」をオン', text: 'デスクトップ側を隠したい場合は「OBS のみ表示」を有効化。パスワード入力時の自動目隠しも OBS 側へそのまま連動します。' },
-      ],
-      extraTitle: 'ウィンドウキャプチャ派向けのクロマキー専用窓（KuroCat Live）',
-      extraBody: 'ブラウザソース非対応の配信ツール向けに、青/緑/マゼンタ背景を切り替えられるフレームレス専用窓「KuroCat Live」も内蔵しています。',
-      faqs: [
-        { q: 'OBS 配信中にパスワードを入力しても大丈夫ですか？', a: 'はい。OS のパスワード欄を検知すると OBS 側でも即座に目を閉じ、キー発光やバブルを完全に非表示にします。' },
-        { q: 'ローカルサーバーは外部からアクセスされますか？', a: 'いいえ、127.0.0.1（自分自身の PC 内部）のみにバインドされ、初期状態では完全にオフです。' },
-      ],
-    },
-    ko: {
-      title: 'KuroCat OBS 투명 타이핑 고양이 오버레이 설정 — 크로마키 없는 3단계 가이드',
-      description: '그린스크린 크로마키 없이 OBS Studio에 3D/2D 타이핑 고양이를 추가하세요. 내장 로컬 브라우저 소스(http://127.0.0.1:27421/obs)로 알파 투명 채널, OBS 전용 표시 및 비밀번호 눈 가리기를 완벽 지원합니다.',
-      eyebrow: 'OBS Studio · 크로마키 없는 알파 투명 오버레이',
-      h1: 'OBS 투명 타이핑 고양이 오버레이 3단계 설정',
-      lead: '지저분한 초록 테두리 없이 깔끔하게! KuroCat 내장 로컬 브라우저 소스(기본 꺼짐·부하 0)로 OBS Studio, 치지직, 숲(아프리카TV), 트위치 방송에 바로 투명 오버레이를 띄울 수 있습니다.',
-      breadcrumb: 'OBS 투명 오버레이',
-      stepsTitle: 'OBS 브라우저 소스 3단계 연결',
-      steps: [
-        { name: '로컬 OBS 주소 복사', text: 'KuroCat 또는 트레이 아이콘을 우클릭해「OBS 투명 소스 주소 복사」를 누릅니다(로컬 전용 http://127.0.0.1:27421/obs 자동 시작).' },
-        { name: 'OBS에서「브라우저」소스 추가', text: 'OBS Studio 소스「+」→「브라우저」선택 후 URL에 http://127.0.0.1:27421/obs, 너비 800 / 높이 600을 입력합니다. 크로마키 필터가 전혀 필요 없습니다.' },
-        { name: '원하면「OBS 전용 표시」활성화', text: '게임 화면을 가리지 않으려면「OBS 전용 표시」로 바탕화면 펫을 숨기세요. OBS 방송 화면은 그대로 유지되며 비밀번호 눈 가리기도 실시간 연동됩니다.' },
-      ],
-      extraTitle: '윈도우 캡처용 크로마키 전용 창 (KuroCat Live)',
-      extraBody: '브라우저 소스를 지원하지 않는 방송 프로그램을 위해 파랑/초록/마젠타 단색 배경의 테두리 없는 캡처 창(KuroCat Live)도 함께 제공합니다.',
-      faqs: [
-        { q: '방송 중 비밀번호를 입력해도 키가 노출되지 않나요?', a: '네, Windows/macOS 비밀번호 입력창이 감지되면 OBS 오버레이에서도 즉시 눈을 가리고 모든 키캡과 말풍선을 숨깁니다.' },
-        { q: '키 입력 데이터가 외부 서버로 전송되나요?', a: '전혀 전송되지 않습니다. OBS 소스는 127.0.0.1 로컬 루프백에서만 동작하며 기본 상태에서는 꺼져 있습니다.' },
-      ],
-    },
-    es: {
-      title: 'Overlay transparente de KuroCat para OBS — Configuración en 3 pasos sin pantalla verde',
-      description: 'Añade un gato 3D/2D que escribe en tiempo real a OBS Studio sin croma verde. Fuente de navegador local integrada (http://127.0.0.1:27421/obs) con transparencia Alpha real, modo Solo OBS y privacidad de contraseñas sincronizada.',
-      eyebrow: 'OBS Studio · Overlay Alpha sin croma',
-      h1: 'Overlay transparente de gato tecleando en OBS en 3 pasos',
-      lead: 'Olvídate de los bordes verdes del croma. KuroCat incluye una fuente de navegador local (desactivada por defecto con gasto cero) que ofrece canal Alpha puro para directos en OBS Studio, Twitch, YouTube y Kick.',
-      breadcrumb: 'Overlay OBS',
-      stepsTitle: 'Configura la fuente de navegador en OBS en 3 pasos',
-      steps: [
-        { name: 'Copia la URL local de OBS', text: 'Haz clic derecho en KuroCat (o en su icono de la bandeja del sistema) y elige «Copiar URL de fuente transparente OBS». Esto activa el servidor estrictamente local en http://127.0.0.1:27421/obs.' },
-        { name: 'Añade una fuente de Navegador en OBS Studio', text: 'En OBS Studio pulsa «+» en Fuentes → Navegador → pega http://127.0.0.1:27421/obs y ajusta el tamaño a 800 × 600. ¡No necesitas ningún filtro de fondo croma!' },
-        { name: 'Opcional: activa el modo Solo OBS', text: '¿Prefieres el escritorio despejado mientras haces stream? Activa «Modo Solo OBS» para ocultar el gato del escritorio mientras el overlay de OBS sigue funcionando a 60 fps con protección de contraseñas sincronizada.' },
-      ],
-      extraTitle: 'Alternativa de captura de ventana con croma (KuroCat Live)',
-      extraBody: 'Para programas de streaming que no admitan fuentes de navegador transparentes, KuroCat también integra la ventana sin bordes «KuroCat Live» con fondos sólidos intercambiables en azul, verde o magenta.',
-      faqs: [
-        { q: '¿La fuente de navegador OBS envía mis pulsaciones a internet?', a: 'Nunca. El servidor del overlay escucha exclusivamente en 127.0.0.1 (solo tu equipo) y permanece desactivado por defecto hasta que lo habilitas.' },
-        { q: '¿La protección de contraseñas también funciona dentro de OBS?', a: 'Sí. En cuanto enfocas un campo de contraseña en Windows o macOS, el overlay de OBS cierra al instante los ojos del gato y oculta todas las teclas y burbujas.' },
-        { q: '¿Consume recursos el servicio de OBS cuando no estoy en directo?', a: 'No. El servidor OBS está apagado por defecto (cero hilos y cero puertos abiertos) y solo se inicia cuando lo activas manualmente.' },
-      ],
-    },
-    pt: {
-      title: 'Overlay transparente do KuroCat no OBS — Configuração em 3 passos sem chroma key',
-      description: 'Adicione um gato 3D/2D digitando no OBS Studio sem tela verde. Fonte de Navegador local embutida (http://127.0.0.1:27421/obs) com transparência Alpha real, modo Só OBS e proteção de senhas sincronizada.',
-      eyebrow: 'OBS Studio · Overlay Alpha sem chroma key',
-      h1: 'Overlay transparente de gato digitando no OBS em 3 passos',
-      lead: 'Diga adeus às bordas verdes do chroma key. O KuroCat já vem com uma Fonte de Navegador local (desligada por padrão, zero impacto) entregando transparência Alpha pura para lives no OBS Studio, Twitch, YouTube e Kick.',
-      breadcrumb: 'Overlay OBS',
-      stepsTitle: 'Configure a Fonte de Navegador no OBS em 3 passos',
-      steps: [
-        { name: 'Copie a URL local do OBS', text: 'Clique com o botão direito no KuroCat (ou no ícone da bandeja) e escolha «Copiar URL da fonte transparente OBS». Isso ativa o servidor somente local em http://127.0.0.1:27421/obs.' },
-        { name: 'Adicione uma fonte Navegador no OBS Studio', text: 'No OBS Studio clique em «+» em Fontes → Navegador → cole http://127.0.0.1:27421/obs e defina largura 800 e altura 600. Nenhum filtro Chroma Key é necessário!' },
-        { name: 'Opcional: ative o modo Só OBS', text: 'Quer a área de trabalho limpa durante a live? Ative «Modo Só OBS» para esconder o pet da tela mantendo o overlay no OBS ao vivo, inclusive com a proteção de senhas sincronizada.' },
-      ],
-      extraTitle: 'Alternativa de captura de janela com chroma key (KuroCat Live)',
-      extraBody: 'Para softwares de transmissão que não suportam Fontes de Navegador transparentes, o KuroCat também oferece a janela sem bordas «KuroCat Live» com fundos sólidos em azul, verde ou magenta.',
-      faqs: [
-        { q: 'A Fonte de Navegador do OBS envia minhas teclas para a internet?', a: 'Nunca. O servidor de overlay escuta estritamente em 127.0.0.1 (apenas localhost) e fica desativado por padrão até você ligá-lo.' },
-        { q: 'A proteção de senhas também funciona dentro do OBS?', a: 'Sim! Sempre que você focar um campo de senha no Windows ou macOS, o overlay no OBS fecha imediatamente os olhos do gato e esconde teclas e bolhas.' },
-        { q: 'O serviço do OBS consome recursos quando não estou em live?', a: 'Não. Ele permanece desligado por padrão (zero consumo de CPU/porta) e só inicia quando você ativa ou copia a URL.' },
-      ],
-    },
-    ru: {
-      title: 'Прозрачный оверлей KuroCat для OBS — Настройка за 3 шага без хромакея',
-      description: 'Добавьте бесплатного 3D/2D-кота на клавиатуре в OBS Studio без зелёного фона. Встроенный локальный источник браузера (http://127.0.0.1:27421/obs) с настоящей альфа-прозрачностью, режимом «Только OBS» и синхронной защитой паролей.',
-      eyebrow: 'OBS Studio · Alpha-оверлей без хромакея',
-      h1: 'Прозрачный оверлей печатающего кота в OBS за 3 шага',
-      lead: 'Забудьте про зелёную обводку хромакея. В KuroCat встроен локальный источник браузера (по умолчанию выключен — нулевая нагрузка) с чистым альфа-каналом для трансляций в OBS Studio, Twitch, YouTube и VK Play.',
-      breadcrumb: 'Оверлей OBS',
-      stepsTitle: 'Настройка источника браузера в OBS за 3 шага',
-      steps: [
-        { name: 'Скопируйте локальный URL для OBS', text: 'Нажмите правой кнопкой по KuroCat (или по иконке в трее) и выберите «Копировать URL прозрачного источника OBS». Локальный сервер автоматически запустится на http://127.0.0.1:27421/obs.' },
-        { name: 'Добавьте источник «Браузер» в OBS Studio', text: 'В OBS Studio нажмите «+» в списке источников → «Браузер» → вставьте http://127.0.0.1:27421/obs и укажите ширину 800 и высоту 600. Фильтр хромакея не нужен!' },
-        { name: 'По желанию включите режим «Только OBS»', text: 'Хотите оставить рабочий стол чистым во время стрима? Включите «Только OBS», чтобы скрыть питомца на экране, сохранив живой 60fps-оверлей в OBS с синхронной защитой паролей.' },
-      ],
-      extraTitle: 'Запасной вариант захвата окна с хромакеем (KuroCat Live)',
-      extraBody: 'Для программ стриминга без поддержки прозрачных браузерных источников в KuroCat есть отдельное безрамочное окно «KuroCat Live» с переключаемым синим, зелёным или пурпурным фоном.',
-      faqs: [
-        { q: 'Отправляет ли источник OBS нажатия клавиш в интернет?', a: 'Никогда. Сервер оверлея привязан строго к 127.0.0.1 (только локальный ПК) и по умолчанию полностью выключен.' },
-        { q: 'Работает ли скрытие паролей на самом стриме в OBS?', a: 'Да! Как только фокус попадает в поле пароля Windows или macOS, оверлей OBS мгновенно закрывает коту глаза и скрывает все клавиши и всплывающие подсказки.' },
-        { q: 'Тратит ли сервер OBS ресурсы, когда я не стримлю?', a: 'Нет. Пока вы не включите его вручную, локальный сервер не запускается и не занимает ни потоков, ни портов.' },
-      ],
-    },
-    de: {
-      title: 'KuroCat OBS-Overlay ohne Greenscreen — Transparente Tipp-Katze in 3 Schritten einrichten',
-      description: 'Füge OBS Studio kostenlos eine 3D/2D-Tipp-Katze ohne Chroma-Key hinzu. Integrierte lokale Browser-Quelle (http://127.0.0.1:27421/obs) mit echter Alpha-Transparenz, Nur-OBS-Modus und synchronem Passwortschutz.',
-      eyebrow: 'OBS Studio · Alpha-Overlay ohne Chroma-Key',
-      h1: 'Transparentes OBS-Overlay mit Tipp-Katze in 3 Schritten',
-      lead: 'Schluss mit grünen Rändern beim Keying. KuroCat enthält eine lokale Browser-Quelle (standardmäßig aus, null Overhead) mit echter Alpha-Transparenz für Streams in OBS Studio, Twitch, YouTube und Kick.',
-      breadcrumb: 'OBS-Overlay',
-      stepsTitle: 'OBS-Browser-Quelle in 3 Schritten einrichten',
-      steps: [
-        { name: 'Lokale OBS-URL kopieren', text: 'Klicke mit rechts auf KuroCat (oder das Tray-Symbol) und wähle „Transparente OBS-Quellen-URL kopieren“. Dadurch startet der rein lokale Server unter http://127.0.0.1:27421/obs.' },
-        { name: 'Browser-Quelle in OBS Studio hinzufügen', text: 'Klicke in OBS Studio bei Quellen auf „+“ → Browser → füge http://127.0.0.1:27421/obs ein und stelle 800 × 600 ein. Kein Chroma-Key-Filter nötig!' },
-        { name: 'Optional: Nur-OBS-Modus aktivieren', text: 'Du willst beim Streamen einen freien Desktop? Aktiviere den „Nur-OBS-Modus“, um die Desktop-Katze auszublenden — das OBS-Overlay läuft samt Passwortschutz live weiter.' },
-      ],
-      extraTitle: 'Chroma-Key-Fensteraufnahme als Fallback (KuroCat Live)',
-      extraBody: 'Für Streaming-Tools ohne transparente Browser-Quellen bietet KuroCat zusätzlich das rahmenlose Fenster „KuroCat Live“ mit umschaltbarem Blau-, Grün- oder Magenta-Hintergrund.',
-      faqs: [
-        { q: 'Sendet die OBS-Browser-Quelle meine Tasteneingaben ins Internet?', a: 'Niemals. Der Overlay-Server bindet ausschließlich an 127.0.0.1 (Localhost) und bleibt deaktiviert, bis du ihn bewusst einschaltest.' },
-        { q: 'Funktioniert der Passwort-Sichtschutz auch im OBS-Stream?', a: 'Ja! Sobald unter Windows oder macOS ein Passwortfeld fokussiert wird, schließt auch das OBS-Overlay sofort die Augen der Katze und blendet alle Tasten und Bubbles aus.' },
-        { q: 'Verbraucht der OBS-Dienst Ressourcen, wenn ich nicht streame?', a: 'Nein. Standardmäßig ist der Server komplett aus und belegt weder Threads noch Ports.' },
-      ],
-    },
-  }[locale];
-
-  const bodyHtml = `
-    <section class="card">
-      <h2>${esc(copy.stepsTitle)}</h2>
-      <div class="code-box">
-        <button class="copy-btn" type="button" data-copy="${esc(obsUrl)}">${esc(nav.copy)}</button>
-        <pre>${esc(obsUrl)}</pre>
-      </div>
-      <div class="grid-3">
-        ${copy.steps.map((s, i) => `<div class="mini-card"><h3><span class="step-num">${i + 1}</span>${esc(s.name)}</h3><p>${esc(s.text)}</p></div>`).join('\n        ')}
-      </div>
-    </section>
-
-    <section class="card">
-      <h2>${esc(copy.extraTitle)}</h2>
-      <p>${esc(copy.extraBody)}</p>
-    </section>
-  `;
-
-  return renderPage({
-    locale,
-    slug: 'obs',
-    title: copy.title,
-    description: copy.description,
-    eyebrow: copy.eyebrow,
-    h1: copy.h1,
-    lead: copy.lead,
-    breadcrumbLabel: copy.breadcrumb,
-    bodyHtml,
-    faqs: copy.faqs,
-    howToSteps: copy.steps,
-    today,
-  });
-}
-
 function buildMcpPage(locale, today) {
   const nav = NAV_I18N[locale];
   const mcpHttpCfg = `{
@@ -2657,8 +2408,6 @@ export function generateAllSubpages(distDir, today) {
   const builders = {
     download: buildDownloadPage,
     'vs/bongo-cat': buildVsBongoCatPage,
-    obs: buildObsPage,
-    mcp: buildMcpPage,
     security: buildSecurityPage,
   };
   let count = 0;

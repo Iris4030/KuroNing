@@ -3,6 +3,7 @@ export interface AudioOutputInfo {
   deviceName: string | null;
   dataSource: string | null;
   transport: string | null;
+  outputTerminals?: string[];
 }
 
 const headphones = /headphones?|headsets?|earphones?|earbuds?|airpods|powerbeats|beats (solo|studio|fit|flex)|quietcomfort|\b(?:wh|wf|mdr)[ -]?\d|\bqc[ -]?\d|arctis|hyperx cloud|razer kraken|耳机|耳機|ヘッドホン|イヤホン|헤드폰|이어폰/i;
@@ -15,6 +16,9 @@ export function usesHeadphoneOutput(output: AudioOutputInfo): boolean | null {
   if (virtual.test(output.deviceName ?? '')) return null;
   if (headphones.test(output.dataSource ?? '')) return true;
   if (speakers.test(output.dataSource ?? '')) return false;
+  const terminals = output.outputTerminals ?? [];
+  if (terminals.includes('hdph') && !terminals.some(t=>['spkr','lfes','rspk','hdmi','dprt'].includes(t))) return true;
+  if (terminals.some(t=>['spkr','lfes','rspk','hdmi','dprt'].includes(t)) && !terminals.includes('hdph')) return false;
   if (speakers.test(output.deviceName ?? '')) return false;
   if (headphones.test(output.deviceName ?? '')) return true;
   if (['hdmi', 'dprt', 'airp'].includes(output.transport?.trim() ?? '')) return false;

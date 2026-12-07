@@ -1,0 +1,74 @@
+import type { BoyClockAnchor } from './boyClockLayout';
+import { SUNFLOWER_PHASES, sunflowerAt, nextSunflowerUpdate, positionSunflower, type SunflowerPhaseId } from './sunflowerClock';
+import './sunflowerWidget.css';
+
+/** A passive clock decoration. It creates no audio, hit region or render loop. */
+export class SunflowerWidget {
+  private element = document.createElement('div');
+  private image = document.createElement('img');
+  private phase = sunflowerAt(new Date());
+  private override: SunflowerPhaseId | null = null;
+  private active = false;
+  private sleeping = false;
+  private timeout: ReturnType<typeof setTimeout> | null = null;
+  private layoutSignature = '';
+
+  constructor(private clock: HTMLElement, private getAnchor: () => BoyClockAnchor | null) {
+    this.element.id = 'sunflower-widget';
+    this.element.setAttribute('role', 'img');
+    this.image.alt = '';this.image.draggable = false;
+    this.element.append(this.image);clock.prepend(this.element);
+    const refresh = () => this.refresh();
+    window.addEventListener('focus', refresh);
+    window.addEventListener('pageshow', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('pagehide', () => this.cancelTimer(), { once: true });
+    this.refresh();
+  }
+
+  public setActive(active: boolean): void { this.active = active;this.refresh(); }
+  public setSleeping(sleeping: boolean): void { this.sleeping = sleeping;this.refresh(); }
+
+  public previewPhase(id: unknown): void {
+    if (!import.meta.env.DEV) return;
+    this.override = SUNFLOWER_PHASES.find(phase => phase.id === id)?.id ?? null;
+    this.refresh();
+  }
+
+  public visibleBounds(): DOMRect[] {
+    return this.active && !this.clock.hidden && this.clock.style.visibility !== 'hidden'
+      ? [this.element.getBoundingClientRect()] : [];
+  }
+
+  public refresh(): void {
+    this.cancelTimer();
+    const date = new Date();
+    const phase = SUNFLOWER_PHASES.find(item => item.id === this.override) ?? sunflowerAt(date);
+    if (this.element.dataset.phase !== phase.id) {
+      this.phase = phase;this.image.src = phase.src;
+      this.element.dataset.phase = phase.id;
+      this.layoutSignature = '';
+    }
+    this.element.setAttribute('aria-label', `向日葵 · ${phase.label}${this.override ? '（时段预览）' : '（系统时间）'}`);
+    this.reposition();
+    if (this.active && !this.sleeping && !document.hidden && !this.override) {
+      this.timeout = setTimeout(() => this.refresh(), nextSunflowerUpdate(date));
+    }
+  }
+
+  public reposition(): void {
+    if (!this.active || this.clock.hidden) return;
+    const anchor = this.getAnchor();if (!anchor) return;
+    const [left, top, right, bottom] = this.phase.bounds;
+    const clock = this.clock.getBoundingClientRect();
+    const box = positionSunflower(clock, {left:0,top:0,right:innerWidth,bottom:innerHeight}, anchor, (right-left)/(bottom-top));
+    const factor = box.height / (bottom-top);
+    const signature = [box.x-clock.left,box.y-clock.top,box.width,box.height,factor,this.phase.id].join(':');
+    if (signature === this.layoutSignature) return;
+    this.layoutSignature = signature;
+    Object.assign(this.element.style, {left:`${box.x-clock.left}px`,top:`${box.y-clock.top}px`,width:`${box.width}px`,height:`${box.height}px`});
+    Object.assign(this.image.style, {left:`${-left*factor}px`,top:`${-top*factor}px`,width:`${1080*factor}px`,height:`${1080*factor}px`});
+  }
+
+  private cancelTimer(): void { if (this.timeout !== null) clearTimeout(this.timeout);this.timeout = null; }
+}

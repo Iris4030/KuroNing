@@ -1,9 +1,11 @@
+> 当前 KuroNing 本地版本：仅保留经典小黑猫、Ning、线条少年，AI/MCP 已移除。Mac 默认隐藏 Dock，Command＋Option＋H 临时切换普通应用模式。细节见 [本轮变更](docs/three-character-version/README.md)。
+
 <div align="center">
   <img src="website/public/assets/kurocat-icon.png" alt="KuroCat" width="84" height="84" />
   <h1>KuroCat — 开源 3D 桌面打字小黑猫 &amp; AI 伴侣</h1>
   <p>
     <strong>免费开源的 3D / 2D 透明置顶桌面打字小黑猫 &amp; AI 编程伴侣</strong><br />
-    <sub>轻量 Rust + Tauri v2 打造 · 6 款猫咪 + 大肥鱼鲸鱼娘 · 输密码自动闭眼 · OBS 免抠像 · 内置 MCP AI 捏猫</sub>
+    <sub>轻量 Rust + Tauri v2 打造 · 经典小黑猫 + Ning + 线条少年 · 输密码自动闭眼</sub>
   </p>
 
   <p>
@@ -26,8 +28,7 @@
     <a href="https://kurocat.org/"><strong>🌐 官网在线试玩</strong></a> &nbsp;·&nbsp;
     <a href="https://kurocat.org/download/"><strong>📥 官方下载与校验</strong></a> &nbsp;·&nbsp;
     <a href="https://kurocat.org/vs/bongo-cat/"><strong>⚡ vs Bongo Cat</strong></a> &nbsp;·&nbsp;
-    <a href="https://kurocat.org/obs/"><strong>🎥 OBS 透明源</strong></a> &nbsp;·&nbsp;
-    <a href="https://kurocat.org/mcp/"><strong>🤖 AI / MCP</strong></a> &nbsp;·&nbsp;
+     &nbsp;·&nbsp;
     <a href="https://github.com/qianyiai/homebrew-tap"><strong>🍺 Homebrew</strong></a>
   </p>
 
@@ -127,17 +128,15 @@ brew install --cask qianyiai/tap/kurocat
   xattr -cr /Applications/KuroCat.app && open /Applications/KuroCat.app
   ```
 - **开启全局键鼠响应**：在「系统设置 → 隐私与安全性」中同时勾选 **辅助功能** 与 **输入监控** 里的 `KuroCat`（兼容 Karabiner-Elements；若覆盖升级后失效，选中 `KuroCat` 点 `-` 移除再重新 `+` 添加）。
-- **macOS Stdio MCP 路径**：`/Applications/KuroCat.app/Contents/MacOS/KuroCat`（参数 `--mcp`）。
 
 </details>
 
 <details>
-<summary>🎮 <b>游戏全屏 · OBS 免抠像直播 · 强反作弊网游护航</b></summary>
+<summary>🎮 <b>游戏全屏 · 强反作弊网游护航</b></summary>
 
 <br />
 
 - **游戏全屏置顶**：Win10/11 全屏优化（FSO）或无边框窗口化下自动置顶且不抢焦点，建议开启 **锁定鼠标穿透**（按住 `Alt` 临时拖动）。若游戏以管理员运行，右键系统托盘点 **以管理员身份重启** 即可捕获键鼠。
-- **OBS 透明直播源**：右键小猫或托盘点 **复制 OBS 透明源地址**（开启本机 `http://127.0.0.1:27421/obs`），在 OBS 添加浏览器源即享原生 Alpha 透明通道（免绿幕抠像，支持 **仅 OBS 显示** 与密码防偷窥同步）。
 - **强内核反作弊网游**（无畏契约、三角洲行动等）：游玩前建议右键托盘点击 **暂停监听并隐藏（游戏反作弊护航）**，彻底卸载底层钩子。
 
 </details>
@@ -175,67 +174,11 @@ brew install --cask qianyiai/tap/kurocat
 - **🎨 7 款内置皮肤 + MCP 无限捏猫**：经典小黑猫、布偶猫、大橘猫、三花猫、奶牛猫、暹罗猫 + **🐳 大肥鱼（鲸鱼娘）**，支持摸头眯眼与 24.5Hz 呼噜声。
 - **⌨️ 65% / 108 键双视角 + 独立键鼠**：一键切换全尺寸小键盘与正反视角，支持自定义尾巴拍键，鼠标左/右/中键独立分色按压与错落 3D 按键气泡。
 - **🙈 系统级输密码防偷窥**：自动感知 Win / Mac 密码框，底层钩子直接拦截不外传按键——猫咪闭眼、大肥鱼双手捂眼并遮蔽键帽。
-- **🎥 OBS 透明源 & 多屏无感升级**：原生 Alpha 透明直播源、多显示器工作区固定、macOS 全屏空间悬浮、SHA-256 校验一键自动更新。
 
 ---
 
 <a id="mcp"></a>
 
-## 🤖 AI 伴侣与 MCP 捏猫
-
-KuroCat 单文件原生内置 **Stdio** 与 **本机 Streamable HTTP（`127.0.0.1:27420`）** 双模式 MCP Server，无需安装 Node.js 或 Python：
-
-1. 运行 KuroCat，右键小猫 → 开启 **「开启 MCP 扩展」** → 点击 **「复制 MCP 配置」**（或点 **「发给 AI 自动配置」**）。
-2. 粘贴到 **Claude Desktop / Cursor / Antigravity / Windsurf / Cline** 后，直接发照片或用自然语言指挥 AI：
-
-> 💬 *「看这张我家三花猫的照片，用 KuroCat MCP 按它的花色、耳型和斑点给我捏一只专属 3D 桌宠并切过去！」*  
-> 💬 *「把桌宠缩放到 85%，切换为 108 键面向观众视角，并关闭悬浮按键气泡。」*
-
-<details>
-<summary>📋 <b>展开查看 Stdio / HTTP 配置 JSON 与 10 项内置 MCP 工具清单</b></summary>
-
-<br />
-
-**方式 A：Stdio 模式（所有 MCP 客户端通用）**
-```json
-{
-  "mcpServers": {
-    "kurocat": {
-      "command": "C:\\Users\\<你的用户名>\\AppData\\Local\\KuroCat\\KuroCat.exe",
-      "args": ["--mcp"]
-    }
-  }
-}
-```
-
-**方式 B：本机 Streamable HTTP 模式（桌宠运行时直连）**
-```json
-{
-  "mcpServers": {
-    "kurocat": {
-      "url": "http://127.0.0.1:27420/mcp"
-    }
-  }
-}
-```
-
-| 工具名 | 功能说明 |
-| --- | --- |
-| `list_cats` | 列出所有内置与自定义皮肤及当前激活角色 |
-| `get_cat_schema` | 获取完整花纹、16 处斑点坐标与 7 项 2D/3D 脸型耳型轮廓规范 |
-| `upsert_cat` | 创建或全量覆盖自定义猫咪并 0.4s 热更新上屏 |
-| `patch_cat` | 局部微调现有猫咪（支持微调内置皮肤） |
-| `switch_cat` | 按 ID 立即切换桌面当前显示的猫咪 |
-| `delete_cat` | 删除自定义猫咪（或重置被覆写的内置皮肤） |
-| `get_settings` / `update_settings` | 读取或修改缩放比例、键盘配列、气泡、呼噜声、穿透锁定与开机自启 |
-| `set_agent_status` | 同步 AI 编程代理状态（思考/编码/执行命令/待确认/出错/完工） |
-| `trigger_action` | 触发摸头、开心、生气、打瞌睡等桌面互动动作 |
-
-自定义猫咪配置保存在 `%APPDATA%\kuro-cat-pet\cats.json`（Windows）或 `~/Library/Application Support/kuro-cat-pet/cats.json`（macOS），支持手动编辑热重载。
-
-</details>
-
----
 
 ## 📈 实时增长曲线
 

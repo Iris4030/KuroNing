@@ -7,29 +7,19 @@ fn default_cat_breed() -> String {
     "black".to_string()
 }
 
-fn default_mcp_enabled() -> bool {
-    true
-}
+
 
 fn default_privacy_password_guard() -> bool {
     true
 }
 
-fn default_mcp_port() -> u16 {
-    27420
-}
 
-fn default_obs_enabled() -> bool {
-    false
-}
 
-fn default_obs_port() -> u16 {
-    27421
-}
 
-fn default_obs_hide_pet() -> bool {
-    false
-}
+
+
+
+
 
 pub fn default_opacity() -> f64 {
     1.0
@@ -47,17 +37,9 @@ pub fn normalize_opacity(raw: f64) -> f64 {
     normalized.clamp(0.20, 1.0)
 }
 
-fn default_live_chroma_color() -> String {
-    "blue".to_string()
-}
 
-pub fn normalize_live_chroma_color(raw: &str) -> String {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "green" => "green".to_string(),
-        "magenta" => "magenta".to_string(),
-        _ => "blue".to_string(),
-    }
-}
+
+
 
 pub fn default_render_mode() -> String {
     "3d".to_string()
@@ -125,11 +107,7 @@ pub fn default_keyboard_layout() -> String {
 }
 
 pub fn normalize_keyboard_layout(raw: &str) -> String {
-    if raw.trim() == "108" {
-        "108".to_string()
-    } else {
-        "65".to_string()
-    }
+    match raw.trim() { "98"=>"98", "108"=>"108", "macbook"=>"macbook", _=>"65" }.to_string()
 }
 
 pub fn default_keyboard_orientation() -> String {
@@ -194,6 +172,12 @@ pub struct AppSettings {
     #[cfg(target_os = "macos")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub display_id: Option<String>,
+    #[cfg(target_os = "macos")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mac_origin_x: Option<f64>,
+    #[cfg(target_os = "macos")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mac_origin_y: Option<f64>,
     #[cfg(windows)]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub windows_display_id: Option<String>,
@@ -203,16 +187,30 @@ pub struct AppSettings {
     pub always_on_top: bool,
     pub click_through_locked: bool,
     pub show_key_bubbles: bool,
+    #[serde(default = "default_visibility_hotkey")]
+    pub visibility_hotkey: String,
+    #[serde(default)]
+    pub visibility_hotkey_macos: Option<String>,
+    #[serde(default)]
+    pub visibility_hotkey_windows: Option<String>,
     pub sound_enabled: bool,
     #[serde(default)]
     pub typing_sound_enabled: bool,
+    #[serde(default)]
+    pub trackpad_enabled: bool,
+    #[serde(default)]
+    pub white_keyboard: bool,
+    #[serde(default = "default_tablet_mode")]
+    pub tablet_mode: String,
+    #[serde(default = "default_gamepad_mode")]
+    pub gamepad_mode: String,
+    #[serde(default = "default_hover_fade_mode")]
+    pub hover_fade_mode: String,
+    #[serde(default = "default_yield_on_fullscreen")]
+    pub yield_on_fullscreen: bool,
     pub autostart: bool,
     #[serde(default = "default_cat_breed")]
     pub cat_breed: String,
-    #[serde(default = "default_mcp_enabled")]
-    pub mcp_enabled: bool,
-    #[serde(default = "default_mcp_port")]
-    pub mcp_port: u16,
     #[serde(default = "default_keyboard_layout")]
     pub keyboard_layout: String,
     #[serde(default = "default_keyboard_orientation")]
@@ -223,18 +221,6 @@ pub struct AppSettings {
     pub tail_key_mode: String,
     #[serde(default = "default_tail_key_ids")]
     pub tail_key_ids: Vec<String>,
-    #[serde(default = "default_obs_enabled")]
-    pub obs_enabled: bool,
-    #[serde(default = "default_obs_port")]
-    pub obs_port: u16,
-    #[serde(default = "default_obs_hide_pet")]
-    pub obs_hide_pet: bool,
-    #[serde(default)]
-    pub live_capture_enabled: bool,
-    #[serde(default = "default_live_chroma_color")]
-    pub live_chroma_color: String,
-    #[serde(default)]
-    pub live_hide_pet: bool,
     #[serde(default = "default_render_mode")]
     pub render_mode: String,
     #[serde(default = "default_collar_color")]
@@ -254,6 +240,10 @@ impl Default for AppSettings {
             y: None,
             #[cfg(target_os = "macos")]
             display_id: None,
+            #[cfg(target_os = "macos")]
+            mac_origin_x: None,
+            #[cfg(target_os = "macos")]
+            mac_origin_y: None,
             #[cfg(windows)]
             windows_display_id: None,
             scale: 1.0,
@@ -261,23 +251,30 @@ impl Default for AppSettings {
             always_on_top: true,
             click_through_locked: false,
             show_key_bubbles: true,
+            visibility_hotkey: default_visibility_hotkey(),
+            visibility_hotkey_macos: None,
+            visibility_hotkey_windows: None,
             sound_enabled: true,
             typing_sound_enabled: false,
+            trackpad_enabled: false,
+            white_keyboard: false,
+            tablet_mode: default_tablet_mode(),
+            gamepad_mode: default_gamepad_mode(),
+            hover_fade_mode: default_hover_fade_mode(),
+            yield_on_fullscreen: true,
             autostart: false,
             cat_breed: default_cat_breed(),
-            mcp_enabled: default_mcp_enabled(),
-            mcp_port: default_mcp_port(),
             keyboard_layout: default_keyboard_layout(),
             keyboard_orientation: default_keyboard_orientation(),
             privacy_password_guard: default_privacy_password_guard(),
             tail_key_mode: default_tail_key_mode(),
             tail_key_ids: default_tail_key_ids(),
-            obs_enabled: default_obs_enabled(),
-            obs_port: default_obs_port(),
-            obs_hide_pet: default_obs_hide_pet(),
-            live_capture_enabled: false,
-            live_chroma_color: default_live_chroma_color(),
-            live_hide_pet: false,
+
+
+
+
+
+
             render_mode: default_render_mode(),
             collar_color: default_collar_color(),
             headphone_mode: default_headphone_mode(),
@@ -322,11 +319,13 @@ pub fn load_settings() -> AppSettings {
     if let Ok(content) = fs::read_to_string(&path) {
         if let Ok(mut parsed) = serde_json::from_str::<AppSettings>(&content) {
             parsed.scale = parsed.scale.clamp(0.20, 1.50);
+            parsed.cat_breed = crate::cats::normalize_cat_id(&parsed.cat_breed).into();
+            parsed.gamepad_mode = "off".into();
+            parsed.visibility_hotkey = visibility_hotkey_for_platform(&parsed, visibility_hotkey_platform());
             parsed.opacity = normalize_opacity(parsed.opacity);
             parsed.tail_key_mode = normalize_tail_key_mode(&parsed.tail_key_mode);
             parsed.tail_key_ids = normalize_tail_key_ids(&parsed.tail_key_ids);
             parsed.render_mode = normalize_render_mode(&parsed.render_mode);
-            parsed.live_chroma_color = normalize_live_chroma_color(&parsed.live_chroma_color);
             parsed.collar_color = normalize_collar_color(&parsed.collar_color);
             parsed.headphone_mode = normalize_headphone_mode(&parsed.headphone_mode);
             parsed.fps_cap = normalize_fps_cap(parsed.fps_cap);
@@ -625,58 +624,6 @@ mod tests {
     }
 
     #[test]
-    fn live_capture_defaults_normalize_and_round_trip() {
-        // Legacy JSON missing liveCapture* fields deserializes with safe defaults
-        let legacy = r#"{
-            "x": null,
-            "y": null,
-            "scale": 1.0,
-            "alwaysOnTop": true,
-            "clickThroughLocked": false,
-            "showKeyBubbles": true,
-            "soundEnabled": true,
-            "autostart": false
-        }"#;
-        let parsed: AppSettings = serde_json::from_str(legacy).expect("legacy json should parse");
-        assert!(!parsed.live_capture_enabled);
-        assert_eq!(parsed.live_chroma_color, "blue");
-        assert!(!parsed.live_hide_pet);
-
-        // Normalization accepts blue / green / magenta case-insensitively and defaults to blue
-        assert_eq!(normalize_live_chroma_color("blue"), "blue");
-        assert_eq!(normalize_live_chroma_color(" GREEN "), "green");
-        assert_eq!(normalize_live_chroma_color("MaGeNtA"), "magenta");
-        assert_eq!(normalize_live_chroma_color("red"), "blue");
-        assert_eq!(normalize_live_chroma_color(""), "blue");
-
-        // CamelCase round-trip
-        let mut s = AppSettings::default();
-        s.live_capture_enabled = true;
-        s.live_chroma_color = normalize_live_chroma_color("MAGENTA");
-        s.live_hide_pet = true;
-
-        let serialized = serde_json::to_value(&s).expect("settings should serialize");
-        assert_eq!(
-            serialized.get("liveCaptureEnabled").and_then(|v| v.as_bool()),
-            Some(true)
-        );
-        assert_eq!(
-            serialized.get("liveChromaColor").and_then(|v| v.as_str()),
-            Some("magenta")
-        );
-        assert_eq!(
-            serialized.get("liveHidePet").and_then(|v| v.as_bool()),
-            Some(true)
-        );
-
-        let round_tripped: AppSettings =
-            serde_json::from_value(serialized).expect("round-trip should parse");
-        assert!(round_tripped.live_capture_enabled);
-        assert_eq!(round_tripped.live_chroma_color, "magenta");
-        assert!(round_tripped.live_hide_pet);
-    }
-
-    #[test]
     fn opacity_defaults_normalize_and_round_trip() {
         let legacy = r#"{
             "x": null,
@@ -705,5 +652,285 @@ mod tests {
         let round_tripped: AppSettings =
             serde_json::from_value(serialized).expect("round-trip should parse");
         assert!((round_tripped.opacity - 0.55).abs() < 1e-6);
+    }
+}
+
+
+pub fn default_tablet_mode() -> String {
+    "auto".to_string()
+}
+
+
+pub fn normalize_tablet_mode(raw: &str) -> String {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "mouse" => "mouse".to_string(),
+        "tablet" => "tablet".to_string(),
+        _ => "auto".to_string(),
+    }
+}
+
+
+pub fn default_gamepad_mode() -> String {
+    "off".to_string()
+}
+
+
+pub fn normalize_gamepad_mode(raw: &str) -> String {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "off" => "off".to_string(),
+        "on" => "on".to_string(),
+        _ => "auto".to_string(),
+    }
+}
+
+
+pub fn default_hover_fade_mode() -> String {
+    "off".to_string()
+}
+
+
+pub fn normalize_hover_fade_mode(raw: &str) -> String {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "ctrl" => "ctrl".to_string(),
+        "locked" => "locked".to_string(),
+        _ => "off".to_string(),
+    }
+}
+
+
+pub fn default_pause_hotkey() -> String {
+    "Alt+Shift+P".to_string()
+}
+
+pub fn normalize_pause_hotkey(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty()
+        || trimmed.eq_ignore_ascii_case("none")
+        || trimmed.eq_ignore_ascii_case("off")
+    {
+        return String::new();
+    }
+    let mut has_ctrl = false;
+    let mut has_alt = false;
+    let mut has_shift = false;
+    let mut key: Option<String> = None;
+
+    for part in trimmed.split('+') {
+        let token = part.trim();
+        if token.is_empty() {
+            continue;
+        }
+        let lower = token.to_ascii_lowercase();
+        match lower.as_str() {
+            "ctrl" | "control" | "cmd" | "command" | "meta" | "super" => {
+                has_ctrl = true;
+                continue;
+            }
+            "alt" | "option" | "opt" => {
+                has_alt = true;
+                continue;
+            }
+            "shift" => {
+                has_shift = true;
+                continue;
+            }
+            _ => {}
+        }
+        if key.is_some() {
+            return String::new();
+        }
+        let canonical = canonicalize_hotkey_key(&lower);
+        if canonical.is_none() {
+            return String::new();
+        }
+        key = canonical;
+    }
+
+    let Some(k) = key else {
+        return String::new();
+    };
+    let is_standalone_safe = matches!(
+        k.as_str(),
+        "F1" | "F2"
+            | "F3"
+            | "F4"
+            | "F5"
+            | "F6"
+            | "F7"
+            | "F8"
+            | "F9"
+            | "F10"
+            | "F11"
+            | "F12"
+            | "Pause"
+            | "ScrollLock"
+    );
+    if !is_standalone_safe && !has_ctrl && !has_alt && !has_shift {
+        return String::new();
+    }
+
+    let mut out: Vec<&str> = Vec::with_capacity(4);
+    if has_ctrl {
+        out.push("Ctrl");
+    }
+    if has_alt {
+        out.push("Alt");
+    }
+    if has_shift {
+        out.push("Shift");
+    }
+    out.push(&k);
+    out.join("+")
+}
+
+pub fn parse_pause_hotkey_vk(raw: &str) -> Option<(bool, bool, bool, u32)> {
+    let norm = normalize_pause_hotkey(raw);
+    if norm.is_empty() {
+        return None;
+    }
+    let mut ctrl = false;
+    let mut alt = false;
+    let mut shift = false;
+    let mut vk: Option<u32> = None;
+    for part in norm.split('+') {
+        match part {
+            "Ctrl" => ctrl = true,
+            "Alt" => alt = true,
+            "Shift" => shift = true,
+            k => {
+                vk = hotkey_key_to_win_vk(k);
+            }
+        }
+    }
+    Some((ctrl, alt, shift, vk?))
+}
+
+fn default_yield_on_fullscreen() -> bool { true }
+
+fn canonicalize_hotkey_key(lower: &str) -> Option<String> {
+    if lower.len() == 1 {
+        let ch = lower.chars().next()?;
+        if ch.is_ascii_alphabetic() {
+            return Some(ch.to_ascii_uppercase().to_string());
+        }
+        if ch.is_ascii_digit() {
+            return Some(ch.to_string());
+        }
+    }
+    if let Some(rest) = lower.strip_prefix("key") {
+        if rest.len() == 1 && rest.chars().next()?.is_ascii_alphabetic() {
+            return Some(rest.to_ascii_uppercase());
+        }
+    }
+    if let Some(rest) = lower.strip_prefix("digit") {
+        if rest.len() == 1 && rest.chars().next()?.is_ascii_digit() {
+            return Some(rest.to_string());
+        }
+    }
+    if let Some(rest) = lower.strip_prefix('f') {
+        if let Ok(n) = rest.parse::<u8>() {
+            if (1..=12).contains(&n) {
+                return Some(format!("F{n}"));
+            }
+        }
+    }
+    let named = match lower {
+        "pause" => "Pause",
+        "scrolllock" | "scroll" => "ScrollLock",
+        "insert" | "ins" => "Insert",
+        "delete" | "del" => "Delete",
+        "home" => "Home",
+        "end" => "End",
+        "pageup" | "pgup" => "PageUp",
+        "pagedown" | "pgdn" => "PageDown",
+        "space" | "spacebar" => "Space",
+        "backquote" | "`" | "~" => "Backquote",
+        "minus" | "-" => "Minus",
+        "equal" | "=" => "Equal",
+        "bracketleft" | "[" => "BracketLeft",
+        "bracketright" | "]" => "BracketRight",
+        "semicolon" | ";" => "Semicolon",
+        "quote" | "'" => "Quote",
+        "comma" | "," => "Comma",
+        "period" | "." => "Period",
+        "slash" | "/" => "Slash",
+        "backslash" | "\\" => "Backslash",
+        _ => return None,
+    };
+    Some(named.to_string())
+}
+fn hotkey_key_to_win_vk(key: &str) -> Option<u32> {
+    if key.len() == 1 {
+        let b = key.as_bytes()[0];
+        if b.is_ascii_uppercase() || b.is_ascii_digit() {
+            return Some(u32::from(b));
+        }
+    }
+    if let Some(rest) = key.strip_prefix('F') {
+        if let Ok(n) = rest.parse::<u32>() {
+            if (1..=12).contains(&n) {
+                return Some(0x70 + (n - 1));
+            }
+        }
+    }
+    let code = match key {
+        "Pause" => 0x13,
+        "ScrollLock" => 0x91,
+        "Insert" => 0x2D,
+        "Delete" => 0x2E,
+        "Home" => 0x24,
+        "End" => 0x23,
+        "PageUp" => 0x21,
+        "PageDown" => 0x22,
+        "Space" => 0x20,
+        "Backquote" => 0xC0,
+        "Minus" => 0xBD,
+        "Equal" => 0xBB,
+        "BracketLeft" => 0xDB,
+        "BracketRight" => 0xDD,
+        "Semicolon" => 0xBA,
+        "Quote" => 0xDE,
+        "Comma" => 0xBC,
+        "Period" => 0xBE,
+        "Slash" => 0xBF,
+        "Backslash" => 0xDC,
+        _ => return None,
+    };
+    Some(code)
+}
+
+pub fn default_visibility_hotkey() -> String {
+    if cfg!(target_os = "macos") { "Super+KeyH" } else { "Control+KeyH" }.into()
+}
+
+pub fn visibility_hotkey_platform() -> &'static str {
+    if cfg!(target_os = "macos") { "macos" } else if cfg!(windows) { "windows" } else { "linux" }
+}
+pub fn visibility_hotkey_for_platform(settings: &AppSettings, platform: &str) -> String {
+    let saved = match platform { "macos" => &settings.visibility_hotkey_macos, "windows" => &settings.visibility_hotkey_windows, _ => return settings.visibility_hotkey.clone() };
+    if let Some(saved) = saved { return if platform == "macos" && saved == crate::mac_application_mode::SHORTCUT { "Super+KeyH".into() } else { saved.clone() }; }
+    // Migrate a legacy preference only on the OS where it was previously used.
+    if settings.visibility_hotkey_macos.is_none() && settings.visibility_hotkey_windows.is_none() && platform == visibility_hotkey_platform() {
+        return if platform == "macos" && settings.visibility_hotkey == crate::mac_application_mode::SHORTCUT { "Super+KeyH".into() } else { settings.visibility_hotkey.clone() };
+    }
+    if platform == "macos" { "Super+KeyH" } else { "Control+KeyH" }.into()
+}
+pub fn set_visibility_hotkey_for_platform(settings: &mut AppSettings, platform: &str, value: &str) {
+    match platform { "macos" => settings.visibility_hotkey_macos = Some(value.into()), "windows" => settings.visibility_hotkey_windows = Some(value.into()), _ => {} }
+    settings.visibility_hotkey = value.into();
+}
+#[cfg(test)]
+mod visibility_preference_tests {
+    use super::*;
+    #[test] fn platform_bindings_are_independent_and_legacy_binding_is_preserved() {
+        let mut settings = AppSettings::default();settings.visibility_hotkey = "Alt+KeyK".into();
+        assert_eq!(visibility_hotkey_for_platform(&settings, visibility_hotkey_platform()), "Alt+KeyK");
+        set_visibility_hotkey_for_platform(&mut settings, "macos", "Super+KeyJ");
+        assert_eq!(visibility_hotkey_for_platform(&settings, "windows"), "Control+KeyH");
+        set_visibility_hotkey_for_platform(&mut settings, "windows", "Control+KeyK");
+        assert_eq!(visibility_hotkey_for_platform(&settings, "macos"), "Super+KeyJ");
+        assert_eq!(visibility_hotkey_for_platform(&settings, "windows"), "Control+KeyK");
+        let copy: AppSettings = serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
+        assert_eq!(visibility_hotkey_for_platform(&copy, "macos"), "Super+KeyJ");
     }
 }

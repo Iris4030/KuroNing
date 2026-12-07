@@ -10,6 +10,7 @@ interface WaterWidgetOptions {
   stage: HTMLElement;
   getAnchor(): BoyClockAnchor | null;
   isClockVisible(): boolean;
+  getDecorations?(): ReadonlyArray<{left:number;top:number;right:number;bottom:number}>;
   onStateChange(): void;
   onLayout(): void;
 }
@@ -49,6 +50,8 @@ export class WaterReminderWidget {
     this.sync();
   }
 
+  public refreshAfterWake(): void { this.sync(); }
+
   public getState(): WaterSettingsState { return this.timer.snapshot(); }
   public setActive(active: boolean): void { this.active=active;this.sync(); }
 
@@ -67,12 +70,13 @@ export class WaterReminderWidget {
     const anchor = this.options.getAnchor(),state=this.timer.snapshot();
     if(!this.active||!state.enabled||!anchor) { this.widget.hidden=true;this.options.onLayout();return; }
     const stage = this.options.stage.getBoundingClientRect();
-    const p=positionWaterReminder(stage,anchor,this.options.isClockVisible());
+    const p=positionWaterReminder(stage,anchor,this.options.isClockVisible(),this.options.getDecorations?.());
     this.widget.hidden=!p;if(!p){this.options.onLayout();return;}
     const signature=JSON.stringify([p,stage.left,stage.top]);
     if(signature!==this.layoutSignature) {
       this.layoutSignature=signature;this.widget.style.left=`${p.x-stage.left}px`;this.widget.style.top=`${p.y-stage.top}px`;
       this.widget.style.width=`${p.width}px`;this.widget.style.height=`${p.height}px`;
+      this.widget.style.setProperty('--water-scale', String(anchor.scale));
       this.actions.style.left=`${p.actionsX}px`;this.actions.style.top=`${p.actionsY}px`;
       this.actions.style.width=`${p.actionsWidth}px`;this.actions.style.height=`${p.actionsHeight}px`;
     }
@@ -93,8 +97,8 @@ export class WaterReminderWidget {
     if(signature!==this.signature){
       this.signature=signature;this.widget.dataset.cup=state.cup;this.widget.dataset.phase=state.phase;
       this.actions.hidden=!state.showActions;
-      this.cup.title=!state.enabled?'喝水提醒已关闭':state.phase==='due'?'空杯 · 该喝水了':
-        state.phase==='snoozed'?`空杯 · 稍后 ${state.label} 再提醒`:`满杯 · ${state.label} 后提醒`;
+      this.cup.title=!state.enabled?'喝水提醒已关闭':state.phase==='due'?'满杯 · 该喝水了':
+        state.phase==='snoozed'?`满杯 · 稍后 ${state.label} 再提醒`:`空杯 · ${state.label} 后提醒`;
       this.cup.setAttribute('aria-label',`向日葵水杯，${this.cup.title}`);
     }
     syncWaterSettingsView(document,state);this.reposition();this.options.onStateChange();

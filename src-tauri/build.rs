@@ -26,5 +26,15 @@ fn main() {
             }
         }
     }
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        println!("cargo:rerun-if-changed=native/trackpad.c");
+        println!("cargo:rerun-if-changed=native/mac_modifier_mapping.c");
+        cc::Build::new()
+            .file("native/trackpad.c")
+            .file("native/mac_modifier_mapping.c")
+            .compile("kurocat_native");
+        println!("cargo:rustc-link-lib=framework=CoreFoundation");
+        println!("cargo:rustc-link-lib=framework=IOKit");
+    }
     tauri_build::build()
 }

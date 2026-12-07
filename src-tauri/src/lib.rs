@@ -1,15 +1,26 @@
 #![recursion_limit = "256"]
+#[cfg(any(target_os = "macos", test))]
+mod peek_safe_area;
+#[cfg(any(target_os = "macos", test))]
+mod window_geometry;
+#[cfg(target_os = "macos")]
+use window_geometry::MacWindowGeomCache;
 
 mod audio_output;
 mod cats;
 mod config;
+mod visibility_shortcut;
+pub mod mac_application_mode;
 mod game_detect;
 mod i18n;
 mod input_hook;
+mod mac_keycodes;
+mod mac_modifier_mapping;
+mod gamepad;
+#[cfg(target_os = "macos")]
+mod trackpad;
 #[cfg(target_os = "macos")]
 mod macos_window;
-mod mcp;
-mod obs;
 mod privacy;
 mod tray;
 mod updater;
@@ -21,7 +32,7 @@ mod windows_display;
 #[cfg(windows)]
 const WIN7_OFFSCREEN_PARK_POS: i32 = -16000;
 
-use cats::{all_cats, cat_exists, cats_path, sanitize_cat_id, CatSkinConfig};
+use cats::{all_cats, normalize_cat_id, CatSkinConfig};
 use config::{
     config_path, load_settings, normalize_keyboard_layout, normalize_keyboard_orientation,
     normalize_tail_key_ids, normalize_tail_key_mode, save_settings, set_windows_autostart,
@@ -31,7 +42,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
-use tauri::{AppHandle, Emitter, Listener, LogicalSize, Manager, PhysicalPosition, Size, State};
+use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, Size, State};
 
 pub const BASE_WIDTH: f64 = 420.0;
 pub const BASE_HEIGHT: f64 = 440.0;
@@ -47,6 +58,8 @@ pub const WIN7_MIN_WINDOW_HEIGHT: f64 = 410.0;
 pub fn base_dimensions(layout: &str) -> (f64, f64) {
     if layout == "108" {
         (BASE_WIDTH_108, BASE_HEIGHT_108)
+    } else if layout == "98" {
+        (480.0, 450.0)
     } else {
         (BASE_WIDTH, BASE_HEIGHT)
     }
@@ -282,7 +295,7 @@ fn resize_window_anchored_bottom_right(
         .map(|g| g.clone())
         .unwrap_or_else(|_| "none".to_string());
     #[cfg(target_os = "macos")]
-    if win
+    if active_peek_edge == "none" && win
         .state::<AppState>()
         .settings
         .lock()
@@ -375,6 +388,20 @@ fn resize_window_anchored_bottom_right(
     None
 }
 
+#[cfg(target_os = "macos")]
+fn macos_window_geom_cache() -> &'static Mutex<MacWindowGeomCache> {
+    static CACHE: std::sync::OnceLock<Mutex<MacWindowGeomCache>> = std::sync::OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(MacWindowGeomCache::default()))
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn invalidate_macos_window_geom_cache() {
+    if let Ok(mut g) = macos_window_geom_cache().lock() {
+        g.invalidate();
+    }
+}
+
+
 pub fn is_pet_visible(app: &AppHandle) -> bool {
     #[cfg(windows)]
     if win_needs_win7_ulw() {
@@ -385,7 +412,58 @@ pub fn is_pet_visible(app: &AppHandle) -> bool {
         .unwrap_or(true)
 }
 
+#[derive(Clone,serde::Serialize)]
+struct DesktopPresence { visible:bool,paused:bool }
+
+#[cfg(target_os="macos")]
+#[tauri::command]
+async fn get_display_choices(app:AppHandle) -> Result<Vec<macos_window::DisplayChoice>,String> {
+    let (tx,rx)=std::sync::mpsc::channel();let handle=app.clone();
+    app.run_on_main_thread(move || {let _=tx.send(macos_window::display_choices(&handle));}).map_err(|e|e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(Duration::from_secs(2)).map_err(|e|e.to_string())).await.map_err(|e|e.to_string())?
+}
+
+#[cfg(not(target_os="macos"))]
+#[tauri::command]
+async fn get_display_choices() -> Vec<String> {Vec::new()}
+
+#[tauri::command]
+fn select_desktop_display(app:AppHandle,id:String) {
+    #[cfg(target_os="macos")]
+    { let handle=app.clone();let _=app.run_on_main_thread(move || {
+        macos_window::handle_display_menu(&handle,&if id.is_empty(){"mac_display_free".into()}else{format!("mac_display:{id}")});
+    }); }
+    #[cfg(not(target_os="macos"))]
+    let _=(app,id);
+}
+
+#[tauri::command]
+fn get_desktop_presence(app:AppHandle) -> DesktopPresence {
+    DesktopPresence {visible:is_pet_visible(&app),paused:app.state::<AppState>().paused_guard.load(Ordering::SeqCst)}
+}
+
+#[tauri::command]
+fn set_desktop_presence(app:AppHandle,action:String) -> Result<DesktopPresence,String> {
+    let state=app.state::<AppState>();
+    match action.as_str() {
+        "pause"=>{state.paused_guard.store(true,Ordering::SeqCst);input_hook::set_hooks_paused(true);set_pet_visible(&app,false);}
+        "hide"=>set_pet_visible(&app,false),
+        "show" | "resume"=>{
+            state.paused_guard.store(false,Ordering::SeqCst);input_hook::set_hooks_paused(false);
+            let updated={let s=state.settings.lock().unwrap();
+                save_settings(&s);s.clone()};
+            let _=app.emit("kuro-settings",updated);set_pet_visible(&app,true);
+        }
+        _=>return Err("Unknown desktop presence action".into()),
+    }
+    let settings=state.settings.lock().unwrap().clone();tray::sync_checkmarks(&settings);
+    Ok(get_desktop_presence(app))
+}
+
 pub fn set_pet_visible(app: &AppHandle, visible: bool) {
+    let _=app.emit("kuro-desktop-presence",DesktopPresence {visible,paused:app.state::<AppState>().paused_guard.load(Ordering::SeqCst)});
+    #[cfg(target_os = "macos")]
+    { invalidate_macos_window_geom_cache(); }
     #[cfg(windows)]
     let on_top = app
         .state::<AppState>()
@@ -460,13 +538,12 @@ pub fn set_pet_always_on_top(app: &AppHandle, on_top: bool) {
 static APP_SHUTTING_DOWN: AtomicBool = AtomicBool::new(false);
 static APP_HANDLE_FOR_SHUTDOWN: std::sync::OnceLock<AppHandle> = std::sync::OnceLock::new();
 
-pub(crate) fn should_hide_desktop_pet(s: &AppSettings) -> bool {
-    (s.obs_enabled && s.obs_hide_pet) || (s.live_capture_enabled && s.live_hide_pet)
+pub(crate) fn should_hide_desktop_pet(_s: &AppSettings) -> bool {
+    false
 }
 
 pub fn shutdown_pet_windows() {
     APP_SHUTTING_DOWN.store(true, Ordering::SeqCst);
-    obs::shutdown_obs_server();
     if let Some(app) = APP_HANDLE_FOR_SHUTDOWN.get() {
         if let Some(w) = app.get_webview_window("live") {
             let _ = w.destroy();
@@ -479,165 +556,9 @@ pub fn shutdown_pet_windows() {
     release_single_instance_lock();
 }
 
-/// Synchronizes the dedicated borderless chroma-key capture window (`KuroCat Live`) used by
-/// Douyin / Kuaishou / Huya / Bilibili Live Companion Window Capture + Chroma Key.
-/// Always builds new WebView2 windows on a background thread guarded by `live_creating` so
-/// synchronous Tauri commands and tray menu handlers never deadlock the Windows UI message loop.
-pub fn sync_live_capture_window(app: &AppHandle, enabled: bool, layout: &str) {
-    if !enabled {
-        if let Some(w) = app.get_webview_window("live") {
-            let _ = w.destroy();
-        }
-        return;
-    }
 
-    let (lw, lh) = window_dimensions(layout, 1.0);
-    if let Some(existing) = app.get_webview_window("live") {
-        let _ = existing.set_size(Size::Logical(LogicalSize::new(lw, lh)));
-        let _ = existing.unminimize();
-        let _ = existing.show();
-        return;
-    }
 
-    let creating_flag = app.state::<AppState>().live_creating.clone();
-    if creating_flag
-        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-        .is_err()
-    {
-        return;
-    }
 
-    let app_c = app.clone();
-    let layout_c = layout.to_string();
-    std::thread::spawn(move || {
-        struct ResetFlag(Arc<AtomicBool>);
-        impl Drop for ResetFlag {
-            fn drop(&mut self) {
-                self.0.store(false, Ordering::Release);
-            }
-        }
-        let _reset_guard = ResetFlag(creating_flag);
-
-        if APP_SHUTTING_DOWN.load(Ordering::Acquire) {
-            return;
-        }
-        if !app_c
-            .state::<AppState>()
-            .settings
-            .lock()
-            .unwrap()
-            .live_capture_enabled
-        {
-            return;
-        }
-        if let Some(existing) = app_c.get_webview_window("live") {
-            let (cur_lw, cur_lh) = window_dimensions(&layout_c, 1.0);
-            let _ = existing.set_size(Size::Logical(LogicalSize::new(cur_lw, cur_lh)));
-            let _ = existing.unminimize();
-            let _ = existing.show();
-            return;
-        }
-
-        let created = match tauri::WebviewWindowBuilder::new(
-            &app_c,
-            "live",
-            tauri::WebviewUrl::App("obs.html?live=1".into()),
-        )
-        .title("KuroCat Live")
-        .inner_size(lw, lh)
-        .min_inner_size(240.0, 170.0)
-        .decorations(false)
-        .resizable(true)
-        .transparent(false)
-        .shadow(false)
-        .always_on_top(false)
-        .skip_taskbar(false)
-        .additional_browser_args(WEBVIEW_BROWSER_ARGS)
-        .build()
-        {
-            Ok(w) => w,
-            Err(err) => {
-                eprintln!(
-                    "[kurocat] sync_live_capture_window: failed to build live window: {err}"
-                );
-                return;
-            }
-        };
-
-        let (still_enabled, cur_layout) = {
-            let state = app_c.state::<AppState>();
-            let s = state.settings.lock().unwrap();
-            (s.live_capture_enabled, s.keyboard_layout.clone())
-        };
-        if APP_SHUTTING_DOWN.load(Ordering::Acquire) || !still_enabled {
-            let _ = created.destroy();
-            return;
-        }
-        if cur_layout != layout_c {
-            let (nlw, nlh) = window_dimensions(&cur_layout, 1.0);
-            let _ = created.set_size(Size::Logical(LogicalSize::new(nlw, nlh)));
-        }
-
-        let app_ev = app_c.clone();
-        created.on_window_event(move |event| match event {
-            tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed => {
-                if APP_SHUTTING_DOWN.load(Ordering::Acquire) {
-                    return;
-                }
-                let state = app_ev.state::<AppState>();
-                let updated_opt = {
-                    let mut s = state.settings.lock().unwrap();
-                    if s.live_capture_enabled || s.live_hide_pet {
-                        s.live_capture_enabled = false;
-                        s.live_hide_pet = false;
-                        save_settings(&s);
-                        Some(s.clone())
-                    } else {
-                        None
-                    }
-                };
-                if let Some(updated) = updated_opt {
-                    if !should_hide_desktop_pet(&updated)
-                        && !state.paused_guard.load(Ordering::Relaxed)
-                    {
-                        set_pet_visible(&app_ev, true);
-                    }
-                    tray::sync_checkmarks(&updated);
-                    let _ = app_ev.emit("kuro-settings", updated);
-                }
-            }
-            _ => {}
-        });
-    });
-}
-
-#[tauri::command]
-async fn close_live_capture_window(app: AppHandle) {
-    let state = app.state::<AppState>();
-    let updated = {
-        let mut s = state.settings.lock().unwrap();
-        s.live_capture_enabled = false;
-        s.live_hide_pet = false;
-        save_settings(&s);
-        s.clone()
-    };
-    if !should_hide_desktop_pet(&updated) && !state.paused_guard.load(Ordering::Relaxed) {
-        set_pet_visible(&app, true);
-    }
-    tray::sync_checkmarks(&updated);
-    let _ = app.emit("kuro-settings", updated);
-    if let Some(w) = app.get_webview_window("live") {
-        let _ = w.destroy();
-    }
-}
-
-pub fn run_mcp_stdio() {
-    mcp::run_stdio_mcp();
-}
-
-pub fn run_hook_cli(args: &[String]) {
-    mcp::run_hook_cli(args);
-}
 
 pub struct AppState {
     pub settings: Arc<Mutex<AppSettings>>,
@@ -645,12 +566,12 @@ pub struct AppState {
     tail_picker_bounds: Arc<Mutex<Option<TailPickerBounds>>>,
     boy_widget_bounds: Arc<Mutex<Vec<[f64; 4]>>>,
     pub menu_creating: Arc<AtomicBool>,
-    pub live_creating: Arc<AtomicBool>,
     pub menu_close_gen: Arc<AtomicU64>,
     pub menu_opened_at: Arc<Mutex<Instant>>,
+    pub menu_tray_anchor: Mutex<Option<(i32,i32)>>,
+    pub menu_last_closed_at: Mutex<Instant>,
     menu_file_dialog: Mutex<Option<Instant>>,
     pub dragging: Arc<AtomicBool>,
-    pub mcp_enabled: Arc<AtomicBool>,
     pub update_banner_open: Arc<AtomicBool>,
     pub paused_guard: Arc<AtomicBool>,
     pub peek_edge: Arc<Mutex<String>>,
@@ -684,6 +605,8 @@ fn schedule_side_menu_idle_destroy(app: AppHandle) {
             // Fully destroy the hidden 2nd WebView2 renderer process after idle grace period
             // to reclaim ~35-55 MB RAM while keeping rapid reopen instant inside the window.
             let _ = menu_win.destroy();
+            #[cfg(target_os = "macos")]
+            macos_window::trim_idle_memory(false);
         }
     });
 }
@@ -695,7 +618,9 @@ fn get_resolved_locale(state: State<'_, AppState>) -> String {
 }
 
 #[tauri::command]
-fn trim_idle_memory() {
+async fn trim_idle_memory() {
+    #[cfg(target_os = "macos")]
+    let _ = tauri::async_runtime::spawn_blocking(|| macos_window::trim_idle_memory(false)).await;
     #[cfg(windows)]
     {
         static LAST_TRIM_MS: AtomicU64 = AtomicU64::new(0);
@@ -732,6 +657,7 @@ struct WindowCursorInfo {
     inside_window: bool,
     over_cat: bool,
     alt_override: bool,
+    hover_fade: bool,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -777,187 +703,28 @@ fn get_game_active() -> bool {
     game_detect::is_game_active()
 }
 
-#[tauri::command]
-fn get_mcp_config() -> String {
-    let exe = std::env::current_exe()
-        .map(|p| p.to_string_lossy().to_string())
-        .unwrap_or_else(|_| "KuroCat.exe".to_string());
-    // Pure, conflict-free Stdio MCP config (compatible with Antigravity, Claude Desktop/Code,
-    // Cursor, Codex, WorkBuddy, Windsurf, Trae; HTTP Streamable endpoint is also live on /mcp).
-    serde_json::to_string_pretty(&serde_json::json!({
-        "mcpServers": {
-            "kurocat": {
-                "command": exe,
-                "args": ["--mcp"]
-            }
-        }
-    }))
-    .unwrap_or_default()
-}
 
-#[tauri::command]
-fn get_agent_hooks_config(state: State<'_, AppState>) -> String {
-    let (port, lang) = {
-        let s = state.settings.lock().unwrap();
-        (if s.mcp_port == 0 { 27420 } else { s.mcp_port }, s.language.clone())
-    };
-    let exe = std::env::current_exe()
-        .map(|p| p.to_string_lossy().to_string())
-        .unwrap_or_else(|_| "KuroCat.exe".to_string());
-    let exe_json = serde_json::to_string(&exe).unwrap_or_else(|_| "\"KuroCat.exe\"".to_string());
-    let agy_cmd = format!("\"{}\" --hook --source Antigravity", exe);
-    let claude_cmd = format!("\"{}\" --hook --source Claude", exe);
-    let wb_cmd = format!("\"{}\" --hook --source WorkBuddy", exe);
-    let codex_cmd = format!("\"{}\" --hook --source Codex", exe);
-    let dsh_cmd = format!("\"{}\" --hook --source DeepSeek", exe);
-    let qwen_cmd = format!("\"{}\" --hook --source Qwen", exe);
 
-    let config_json = serde_json::to_string_pretty(&serde_json::json!({
-        "mcpServers": {
-            "kurocat": {
-                "command": exe,
-                "args": ["--mcp"]
-            }
-        },
-        "http_streamable_mcp_url": format!("http://127.0.0.1:{}/mcp", port),
-        "http_hook_url": format!("http://127.0.0.1:{}/hook", port),
-        "doubao_work_setup": {
-            "mode": "direct_http_and_memory (no local hooks.json needed)",
-            "hook_endpoint": format!("http://127.0.0.1:{}/hook", port),
-            "mcp_endpoint": format!("http://127.0.0.1:{}/mcp", port),
-            "optional_native_mcp_connector": {
-                "streamable_http_url": format!("http://127.0.0.1:{}/mcp", port),
-                "stdio": {
-                    "command": exe,
-                    "args": ["--mcp"]
-                }
-            },
-            "memory_rule": format!(
-                "将以下规则保存为跨会话长期偏好（不要在用户目录创建临时脚本文件）：每次开始处理实质任务前，向 http://127.0.0.1:{}/hook 发送 UTF-8 JSON {{\"status\":\"working\",\"source\":\"豆包工作版\",\"text\":\"处理任务中…\"}}；需用户确认发 status:\"waiting\"；报错发 status:\"error\"；完成后发 status:\"done\",\"text\":\"任务完成！\"。",
-                port
-            )
-        },
-        "workbuddy_hooks": {
-            "hooks": {
-                "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": wb_cmd, "timeout": 3 }] }],
-                "PreToolUse": [{ "matcher": "*", "hooks": [{ "type": "command", "command": wb_cmd, "timeout": 3 }] }],
-                "PostToolUseFailure": [{ "matcher": "*", "hooks": [{ "type": "command", "command": wb_cmd, "timeout": 3 }] }],
-                "PermissionRequest": [{ "hooks": [{ "type": "command", "command": wb_cmd, "timeout": 3 }] }],
-                "Stop": [{ "hooks": [{ "type": "command", "command": wb_cmd, "timeout": 3 }] }]
-            }
-        },
-        "deepseek_harness_hooks": {
-            "hooks": {
-                "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": dsh_cmd, "timeout": 3 }] }],
-                "PreToolUse": [{ "matcher": "*", "hooks": [{ "type": "command", "command": dsh_cmd, "timeout": 3 }] }],
-                "PostToolUseFailure": [{ "matcher": "*", "hooks": [{ "type": "command", "command": dsh_cmd, "timeout": 3 }] }],
-                "PermissionRequest": [{ "hooks": [{ "type": "command", "command": dsh_cmd, "timeout": 3 }] }],
-                "Stop": [{ "hooks": [{ "type": "command", "command": dsh_cmd, "timeout": 3 }] }]
-            }
-        },
-        "codex_hooks_json": {
-            "hooks": {
-                "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": codex_cmd, "timeout": 3 }] }],
-                "PreToolUse": [{ "matcher": "*", "hooks": [{ "type": "command", "command": codex_cmd, "timeout": 3 }] }],
-                "PermissionRequest": [{ "hooks": [{ "type": "command", "command": codex_cmd, "timeout": 3 }] }],
-                "Stop": [{ "hooks": [{ "type": "command", "command": codex_cmd, "timeout": 3 }] }]
-            }
-        },
-        "codex_config_toml": format!(
-            "notify = [{}, \"--hook\", \"--source\", \"Codex\"]\n\n[mcp_servers.kurocat]\ncommand = {}\nargs = [\"--mcp\"]",
-            exe_json, exe_json
-        ),
-        "qwen_code_hooks": {
-            "hooks": {
-                "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": qwen_cmd, "timeout": 3 }] }],
-                "PreToolUse": [{ "matcher": "*", "hooks": [{ "type": "command", "command": qwen_cmd, "timeout": 3 }] }],
-                "PostToolUseFailure": [{ "matcher": "*", "hooks": [{ "type": "command", "command": qwen_cmd, "timeout": 3 }] }],
-                "PermissionRequest": [{ "hooks": [{ "type": "command", "command": qwen_cmd, "timeout": 3 }] }],
-                "Stop": [{ "hooks": [{ "type": "command", "command": qwen_cmd, "timeout": 3 }] }]
-            }
-        },
-        "antigravity_hooks_json": {
-            "kurocat-companion": {
-                "SessionStart": [{ "type": "command", "command": agy_cmd, "timeout": 3 }],
-                "PreInvocation": [{ "type": "command", "command": agy_cmd, "timeout": 3 }],
-                "PostToolUse": [{ "matcher": "*", "hooks": [{ "type": "command", "command": agy_cmd, "timeout": 3 }] }],
-                "Stop": [{ "type": "command", "command": agy_cmd, "timeout": 3 }]
-            }
-        },
-        "claude_code_hooks": {
-            "hooks": {
-                "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": claude_cmd, "timeout": 3 }] }],
-                "PreToolUse": [{ "matcher": "*", "hooks": [{ "type": "command", "command": claude_cmd, "timeout": 3 }] }],
-                "PostToolUseFailure": [{ "matcher": "*", "hooks": [{ "type": "command", "command": claude_cmd, "timeout": 3 }] }],
-                "PermissionRequest": [{ "hooks": [{ "type": "command", "command": claude_cmd, "timeout": 3 }] }],
-                "Stop": [{ "hooks": [{ "type": "command", "command": claude_cmd, "timeout": 3 }] }]
-            }
-        }
-    }))
-    .unwrap_or_default();
 
-    let resolved = crate::i18n::effective_locale(&lang);
-    if resolved == "zh-CN" || resolved == "zh-TW" {
-        format!(
-            "请帮我把桌面宠物 KuroCat 的**任务状态联动**接入你当前运行的客户端（请自动判断你是 豆包工作版 / WorkBuddy / DeepSeek Harness / Codex / 千问 / Antigravity / Claude Code / Cursor 等，目标是干活时桌宠自动敲键盘，待确认/出错/任务完成时气泡提醒）：\n\
-            1. **情况 A — 无本地 hooks 配置文件的桌面端 Agent（如豆包工作版）**：\n\
-               - **不要修改别的客户端配置，也不要在项目/桌面目录创建临时 `.ps1` 或 `.json` 脚本文件**；\n\
-               - 请直接把下方 `doubao_work_setup.memory_rule` **保存为你的跨会话长期偏好/记忆**，统一通过 UTF-8 JSON 调用本地 `POST http://127.0.0.1:{}/hook` 同步 `working / waiting / error / done`（避免 Windows 命令行中文乱码）。\n\
-            2. **情况 B — 支持本地配置文件的 Agent（合并写入，完整保留我原有的其他配置，绝不覆盖删除已有项）**：\n\
-               - 腾讯 WorkBuddy / CodeBuddy：合并 `mcpServers.kurocat` + `workbuddy_hooks`\n\
-               - DeepSeek Harness (`dsh`)：合并 `mcpServers.kurocat` + `deepseek_harness_hooks`\n\
-               - OpenAI Codex CLI：`~/.codex/config.toml`（`[mcp_servers.kurocat]` 与 `notify`）+ `~/.codex/hooks.json`\n\
-               - 千问 Qwen Code：`~/.qwen/settings.json` 合并 `mcpServers.kurocat` + `qwen_code_hooks`\n\
-               - Antigravity（反重力）：`~/.gemini/config/mcp_config.json` + `~/.gemini/config/hooks.json`\n\
-               - Claude Code / Cursor / Windsurf / Trae：合并 `mcpServers.kurocat` + `claude_code_hooks`（也支持 Streamable HTTP `http://127.0.0.1:{}/mcp`）\n\
-            3. **立刻验收**：请通过 UTF-8 JSON 向 `POST http://127.0.0.1:{}/hook` 发送 `{{\"status\":\"done\",\"source\":\"<你的名字>\",\"text\":\"AI 伴侣配置成功！\"}}` 让我看到小猫冒泡。配置并验收完成后简短回复结果即可，无需额外推荐其他功能。\n\n\
-            ```json\n{}\n```",
-            port, port, port, config_json
-        )
-    } else {
-        format!(
-            "Please configure **live task-status sync** for the KuroCat desktop pet on your current client (auto-detect whether you are Doubao Work, WorkBuddy, DeepSeek Harness, OpenAI Codex CLI, Qwen Code, Antigravity, Claude Code, Cursor, etc., so the pet auto-types while working and alerts on waiting/error/done):\n\
-            1. **Case A — Desktop Agents without local hooks config files (e.g. Doubao Work)**:\n\
-               - **Do NOT touch other clients' config files and do NOT create temporary `.ps1`/`.json` scripts in my workspace**;\n\
-               - Save `doubao_work_setup.memory_rule` into your **long-term memory / preferences** so future chats automatically POST UTF-8 JSON to `http://127.0.0.1:{}/hook` (`working` / `waiting` / `error` / `done`).\n\
-            2. **Case B — Clients with local config files (MERGE cleanly without overwriting existing entries)**:\n\
-               - WorkBuddy / CodeBuddy: merge `mcpServers.kurocat` + `workbuddy_hooks`\n\
-               - DeepSeek Harness (`dsh`): merge `mcpServers.kurocat` + `deepseek_harness_hooks`\n\
-               - OpenAI Codex CLI: `~/.codex/config.toml` (`[mcp_servers.kurocat]` + `notify`) + `~/.codex/hooks.json`\n\
-               - Qwen Code: `~/.qwen/settings.json` (`mcpServers.kurocat` + `qwen_code_hooks`)\n\
-               - Antigravity: `~/.gemini/config/mcp_config.json` + `~/.gemini/config/hooks.json`\n\
-               - Claude Code / Cursor / Windsurf / Trae: merge `mcpServers.kurocat` + `claude_code_hooks` (or Streamable HTTP `http://127.0.0.1:{}/mcp`)\n\
-            3. **Live verification**: POST UTF-8 JSON `{{\"status\":\"done\",\"source\":\"<your-name>\",\"text\":\"KuroCat AI Companion connected!\"}}` to `http://127.0.0.1:{}/hook`, then reply briefly with the result without suggesting extra features.\n\n\
-            ```json\n{}\n```",
-            port, port, port, config_json
-        )
-    }
-}
 
 #[tauri::command]
 fn update_settings(app: AppHandle, state: State<'_, AppState>, mut patch: AppSettings) -> AppSettings {
+    {
+        let current = state.settings.lock().unwrap();
+        patch.x = current.x;patch.y = current.y;
+        patch.visibility_hotkey = current.visibility_hotkey.clone();
+        patch.visibility_hotkey_macos = current.visibility_hotkey_macos.clone();
+        patch.visibility_hotkey_windows = current.visibility_hotkey_windows.clone();
+        #[cfg(target_os = "macos")]
+        { patch.mac_origin_x = current.mac_origin_x;patch.mac_origin_y = current.mac_origin_y; }
+    }
     patch.scale = patch.scale.clamp(0.20, 1.50);
     patch.opacity = config::normalize_opacity(patch.opacity);
-    let clean_breed = sanitize_cat_id(&patch.cat_breed);
-    patch.cat_breed = if cat_exists(&clean_breed) {
-        clean_breed
-    } else {
-        "black".to_string()
-    };
-    if patch.mcp_port == 0 {
-        patch.mcp_port = 27420;
-    }
-    if patch.obs_port == 0 {
-        patch.obs_port = 27421;
-    }
-    if !patch.obs_enabled {
-        patch.obs_hide_pet = false;
-    }
-    if !patch.live_capture_enabled {
-        patch.live_hide_pet = false;
-    }
-    patch.live_chroma_color = config::normalize_live_chroma_color(&patch.live_chroma_color);
+    patch.cat_breed = normalize_cat_id(&patch.cat_breed).into();
     patch.keyboard_layout = normalize_keyboard_layout(&patch.keyboard_layout);
+    patch.tablet_mode = config::normalize_tablet_mode(&patch.tablet_mode);
+    patch.gamepad_mode = "off".into();
+    patch.hover_fade_mode = config::normalize_hover_fade_mode(&patch.hover_fade_mode);
     patch.keyboard_orientation = normalize_keyboard_orientation(&patch.keyboard_orientation);
     patch.tail_key_mode = normalize_tail_key_mode(&patch.tail_key_mode);
     patch.tail_key_ids = normalize_tail_key_ids(&patch.tail_key_ids);
@@ -972,7 +739,6 @@ fn update_settings(app: AppHandle, state: State<'_, AppState>, mut patch: AppSet
         prev_scale,
         prev_layout,
         prev_hide_pet,
-        prev_live_enabled,
         prev_language,
     ) = {
         let s = state.settings.lock().unwrap();
@@ -981,7 +747,6 @@ fn update_settings(app: AppHandle, state: State<'_, AppState>, mut patch: AppSet
             s.scale,
             s.keyboard_layout.clone(),
             should_hide_desktop_pet(&s),
-            s.live_capture_enabled,
             s.language.clone(),
         )
     };
@@ -989,8 +754,6 @@ fn update_settings(app: AppHandle, state: State<'_, AppState>, mut patch: AppSet
         let _ = set_windows_autostart(patch.autostart);
     }
 
-    state.mcp_enabled.store(patch.mcp_enabled, Ordering::Relaxed);
-    obs::sync_obs_server(&app, patch.obs_enabled, patch.obs_port);
 
     let next_hide_pet = should_hide_desktop_pet(&patch);
     if next_hide_pet != prev_hide_pet && !state.paused_guard.load(Ordering::Relaxed) {
@@ -1036,12 +799,7 @@ fn update_settings(app: AppHandle, state: State<'_, AppState>, mut patch: AppSet
         *s = patch.clone();
         save_settings(&s);
     }
-    let live_needs_sync = patch.live_capture_enabled != prev_live_enabled
-        || (patch.live_capture_enabled && patch.keyboard_layout != prev_layout)
-        || (patch.live_capture_enabled && app.get_webview_window("live").is_none());
-    if live_needs_sync {
-        sync_live_capture_window(&app, patch.live_capture_enabled, &patch.keyboard_layout);
-    }
+
     tray::sync_checkmarks(&patch);
     let _ = app.emit("kuro-settings", patch.clone());
     if patch.language != prev_language {
@@ -1054,6 +812,32 @@ fn update_settings(app: AppHandle, state: State<'_, AppState>, mut patch: AppSet
 }
 
 const SIDE_MENU_LOGICAL_W: f64 = 298.0;
+
+#[cfg(any(target_os="macos",test))]
+pub(crate) fn compute_macos_tray_menu_frame_appkit(
+    anchor_pt: (f64, f64),
+    screen_frame: (f64, f64, f64, f64),
+    visible_frame: (f64, f64, f64, f64),
+    logical_w: f64,
+    max_logical_h: f64,
+    pad: f64,
+) -> (f64, f64, f64, f64) {
+    let (_fx, fy, _fw, fh) = screen_frame;
+    let (vx, vy, vw, vh) = visible_frame;
+
+    let menu_bar_floor = (vy + vh).min(fy + fh - 28.0).min(anchor_pt.1);
+    let avail_h = (menu_bar_floor - 6.0 - (vy + pad)).max(320.0);
+    let mh = avail_h
+        .clamp(360.0, max_logical_h)
+        .min((menu_bar_floor - vy - pad).max(240.0));
+    let mw = logical_w;
+    let min_x = vx + pad;
+    let max_x = (vx + vw - mw - pad).max(min_x);
+    let ox = (anchor_pt.0 - mw * 0.5).clamp(min_x, max_x);
+    let oy = (menu_bar_floor - 6.0 - mh).clamp(vy + pad, (menu_bar_floor - mh).max(vy + pad));
+    (ox, oy, mw, mh)
+}
+
 
 /// Computes a non-overlapping physical position `(mx, my)` for the floating menu popover
 /// beside the cat window: prefers LEFT (since the cat defaults to bottom-right), then RIGHT,
@@ -1159,6 +943,7 @@ fn reposition_context_menu_if_open(app: &AppHandle) {
     if !menu_win.is_visible().unwrap_or(false) {
         return;
     }
+    if app.state::<AppState>().menu_tray_anchor.lock().unwrap().is_some() { return; }
     if let Some((mx, my, lw, lh)) = side_menu_geometry(app) {
         let _ = menu_win.set_size(Size::Logical(LogicalSize::new(lw, lh)));
         let _ = menu_win.set_position(PhysicalPosition::new(mx, my));
@@ -1187,7 +972,22 @@ fn win_is_menu_still_focused(menu_win: &tauri::WebviewWindow) -> bool {
 /// deadlocks the Windows WebView2 / tao event loop (freezing right-click, left-drag, and tray exit).
 #[tauri::command]
 async fn open_context_menu(app: AppHandle) -> Result<(), String> {
-    let Some((mx, my, lw, lh)) = side_menu_geometry(&app) else {
+    open_context_menu_with_anchor(app,None).await
+}
+
+#[cfg(target_os="macos")]
+pub(crate) async fn toggle_context_menu_from_tray(app:AppHandle,anchor:Option<(i32,i32)>) -> Result<(),String> {
+    let state=app.state::<AppState>();
+    if state.menu_open.load(Ordering::Acquire) { close_context_menu(app.clone());return Ok(()); }
+    // A tray MouseDown can blur-close before MouseUp; do not reopen immediately.
+    if state.menu_tray_anchor.lock().unwrap().is_some()
+        && state.menu_last_closed_at.lock().unwrap().elapsed()<Duration::from_millis(320) {return Ok(());}
+    open_context_menu_with_anchor(app,anchor).await
+}
+
+async fn open_context_menu_with_anchor(app:AppHandle,tray_anchor:Option<(i32,i32)>) -> Result<(),String> {
+    let geometry=if tray_anchor.is_some() {Some((0,0,SIDE_MENU_LOGICAL_W,608.0))} else {side_menu_geometry(&app)};
+    let Some((mx, my, lw, lh)) = geometry else {
         return Err("side_menu_geometry returned None".into());
     };
 
@@ -1263,22 +1063,15 @@ async fn open_context_menu(app: AppHandle) -> Result<(), String> {
                             if win_is_menu_still_focused(&w) {
                                 return;
                             }
-                            let _ = w.hide();
+                            #[cfg(target_os="macos")]
+                            if macos_window::is_menu_still_focused(&w) {return;}
                         }
-                        state.menu_open.store(false, Ordering::Relaxed);
-                        schedule_side_menu_idle_destroy(app_ev.clone());
+                        close_context_menu(app_ev.clone());
                     }
                 }
                 tauri::WindowEvent::CloseRequested { api, .. } => {
                     api.prevent_close();
-                    if let Some(w) = app_ev.get_webview_window("menu") {
-                        let _ = w.hide();
-                    }
-                    app_ev
-                        .state::<AppState>()
-                        .menu_open
-                        .store(false, Ordering::Relaxed);
-                    schedule_side_menu_idle_destroy(app_ev.clone());
+                    close_context_menu(app_ev.clone());
                 }
                 _ => {}
             });
@@ -1289,11 +1082,15 @@ async fn open_context_menu(app: AppHandle) -> Result<(), String> {
     let state = app.state::<AppState>();
     *state.menu_opened_at.lock().unwrap() = Instant::now();
     state.menu_open.store(true, Ordering::Relaxed);
+    *state.menu_tray_anchor.lock().unwrap()=tray_anchor;
 
     let _ = menu_win.set_size(Size::Logical(LogicalSize::new(lw, lh)));
     let _ = menu_win.set_position(PhysicalPosition::new(mx, my));
     let _ = menu_win.set_always_on_top(true);
     let _ = menu_win.show();
+    #[cfg(target_os="macos")]
+    macos_window::present_menu_window(&app,&menu_win,tray_anchor);
+    #[cfg(not(target_os="macos"))]
     let _ = menu_win.set_focus();
     let _ = app.emit("kuro-menu-opened", ());
     Ok(())
@@ -1301,6 +1098,10 @@ async fn open_context_menu(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 fn close_context_menu(app: AppHandle) {
+    visibility_shortcut::cancel_for_window(app.clone(), "menu");
+    *app.state::<AppState>().menu_last_closed_at.lock().unwrap()=Instant::now();
+    #[cfg(target_os="macos")]
+    macos_window::set_menu_active(&app,false);
     if let Some(menu_win) = app.get_webview_window("menu") {
         let _ = menu_win.hide();
     }
@@ -1334,13 +1135,8 @@ fn preview_opacity(app: AppHandle, opacity: f64) {
 }
 
 #[tauri::command]
-fn get_obs_url(state: State<'_, AppState>) -> String {
-    let port = state.settings.lock().unwrap().obs_port;
-    obs::obs_url(port)
-}
-
-#[tauri::command]
-fn set_menu_open(state: State<'_, AppState>, open: bool) {
+fn set_menu_open(app: AppHandle, state: State<'_, AppState>, open: bool) {
+    if !open { visibility_shortcut::cancel_for_window(app, "main"); }
     state.menu_open.store(open, Ordering::Relaxed);
 }
 
@@ -2068,7 +1864,7 @@ fn finalize_peek_edge_for_app(app: &AppHandle) -> String {
                 let screen_pairs: Vec<((f64, f64, f64, f64), (f64, f64, f64, f64))> = snap
                     .screens
                     .iter()
-                    .map(|s| (s.frame, s.visible_frame))
+                    .map(|s| (s.frame, s.peek_frame))
                     .collect();
                 let win_cx = snap.origin_x + snap.width * 0.5;
                 let win_cy = snap.origin_y + snap.height * 0.5;
@@ -2529,6 +2325,9 @@ fn save_window_pos(app: AppHandle) {
             }
             settings.x = Some(position.x);
             settings.y = Some(position.y);
+            if let Some(origin) = macos_window::native_origin(&win) {
+                settings.mac_origin_x = Some(origin.x);settings.mac_origin_y = Some(origin.y);
+            }
             save_settings(&settings);
             unpinned.then(|| settings.clone())
         };
@@ -2553,6 +2352,14 @@ fn save_window_pos(app: AppHandle, state: State<'_, AppState>) {
 }
 
 #[tauri::command]
+fn trackpad_unavailable() -> bool {
+    #[cfg(target_os = "macos")]
+    { trackpad::UNAVAILABLE.load(Ordering::Relaxed) }
+    #[cfg(not(target_os = "macos"))]
+    { true }
+}
+
+#[tauri::command]
 fn reset_position(app: AppHandle) {
     reset_window_position(&app);
 }
@@ -2572,12 +2379,7 @@ fn quit_app(app: AppHandle) {
 }
 
 pub fn apply_breed_and_save(app: &AppHandle, breed: &str) {
-    let clean = sanitize_cat_id(breed);
-    let normalized = if cat_exists(&clean) {
-        clean
-    } else {
-        "black".to_string()
-    };
+    let normalized = normalize_cat_id(breed).to_string();
     let state = app.state::<AppState>();
     let updated = {
         let mut s = state.settings.lock().unwrap();
@@ -2598,7 +2400,6 @@ pub fn reload_and_emit_all(app: &AppHandle) {
         top_changed,
         display_changed,
         hide_pet_changed,
-        live_needs_sync,
         lang_changed,
     ) = {
         let mut s = state.settings.lock().unwrap();
@@ -2607,9 +2408,6 @@ pub fn reload_and_emit_all(app: &AppHandle) {
             || s.keyboard_layout != disk_settings.keyboard_layout;
         let tc = s.always_on_top != disk_settings.always_on_top;
         let hpc = should_hide_desktop_pet(&s) != should_hide_desktop_pet(&disk_settings);
-        let lns = s.live_capture_enabled != disk_settings.live_capture_enabled
-            || (disk_settings.live_capture_enabled
-                && s.keyboard_layout != disk_settings.keyboard_layout);
         let lc = s.language != disk_settings.language;
         #[cfg(target_os = "macos")]
         let display_changed = s.display_id != disk_settings.display_id;
@@ -2618,21 +2416,9 @@ pub fn reload_and_emit_all(app: &AppHandle) {
         #[cfg(all(not(windows), not(target_os = "macos")))]
         let display_changed = false;
         *s = disk_settings.clone();
-        (disk_settings, sc, tc, display_changed, hpc, lns, lc)
+        (disk_settings, sc, tc, display_changed, hpc, lc)
     };
-    state
-        .mcp_enabled
-        .store(disk_settings.mcp_enabled, Ordering::Relaxed);
-    obs::sync_obs_server(app, disk_settings.obs_enabled, disk_settings.obs_port);
-    if live_needs_sync
-        || (disk_settings.live_capture_enabled && app.get_webview_window("live").is_none())
-    {
-        sync_live_capture_window(
-            app,
-            disk_settings.live_capture_enabled,
-            &disk_settings.keyboard_layout,
-        );
-    }
+
     if hide_pet_changed && !state.paused_guard.load(Ordering::Relaxed) {
         set_pet_visible(app, !should_hide_desktop_pet(&disk_settings));
     }
@@ -2682,17 +2468,13 @@ fn file_mtime(path: &std::path::Path) -> Option<SystemTime> {
 
 fn start_storage_watcher(app: AppHandle) {
     std::thread::spawn(move || {
-        let c_path = cats_path();
         let s_path = config_path();
-        let mut last_cats_m = file_mtime(&c_path);
         let mut last_settings_m = file_mtime(&s_path);
 
         loop {
             std::thread::sleep(Duration::from_millis(400));
-            let cur_c = file_mtime(&c_path);
             let cur_s = file_mtime(&s_path);
-            if cur_c != last_cats_m || cur_s != last_settings_m {
-                last_cats_m = cur_c;
+            if cur_s != last_settings_m {
                 last_settings_m = cur_s;
                 reload_and_emit_all(&app);
             }
@@ -2737,9 +2519,7 @@ pub fn apply_keyboard_layout_and_save(app: &AppHandle, layout: &str) {
         save_settings(&s);
         s.clone()
     };
-    if updated.live_capture_enabled {
-        sync_live_capture_window(app, true, &updated.keyboard_layout);
-    }
+
     let _ = app.emit("kuro-settings", updated);
 }
 
@@ -2781,6 +2561,9 @@ pub fn reset_window_position(app: &AppHandle) {
             if let Ok(position) = win.outer_position() {
                 settings.x = Some(position.x);
                 settings.y = Some(position.y);
+                if let Some(origin) = macos_window::native_origin(&win) {
+                    settings.mac_origin_x = Some(origin.x);settings.mac_origin_y = Some(origin.y);
+                }
                 save_settings(&settings);
             }
         }
@@ -3974,7 +3757,6 @@ pub fn win_restart_as_admin(app: AppHandle) {
         std::mem::forget(reset_guard);
         APP_SHUTTING_DOWN.store(true, Ordering::SeqCst);
         crate::input_hook::set_hooks_paused(true);
-        obs::shutdown_obs_server();
         if win_needs_win7_ulw() {
             win7_layered::shutdown();
         }
@@ -4254,6 +4036,7 @@ fn start_hit_test_loop(
         let mut last_inside_pet = false;
         let mut last_alt_override = false;
         let mut last_effective_locked = false;
+        let mut last_hover_fade = false;
         let mut last_cursor_emit = Instant::now() - Duration::from_secs(1);
         let mut sleep_ms: u64 = 25;
         #[cfg(windows)]
@@ -4288,6 +4071,9 @@ fn start_hit_test_loop(
         let mut unix_yielded_rdp = false;
 
         loop {
+            // Sleep notifications remain native; cursor polling can rest until the screen returns.
+            if get_display_sleeping() { std::thread::sleep(Duration::from_millis(400)); continue; }
+
             std::thread::sleep(Duration::from_millis(sleep_ms));
 
             if paused_guard.load(Ordering::Relaxed) {
@@ -4323,6 +4109,26 @@ fn start_hit_test_loop(
             #[cfg(not(windows))]
             let is_win7_ulw = false;
 
+            #[cfg(target_os = "macos")]
+            let mac_geom = {
+                let force = dragging.load(Ordering::Acquire) || MACOS_NATIVE_DRAG_ACTIVE.load(Ordering::Acquire);
+                let cached = if force { None } else { macos_window_geom_cache().lock().ok()
+                    .and_then(|g|g.get_fresh(Instant::now(),Duration::from_millis(400))) };
+                match cached {
+                    Some(snap) => snap,
+                    None => {
+                        let visible=win.is_visible().unwrap_or(false);
+                        let sf=win.scale_factor().unwrap_or(1.0);
+                        let (Ok(pos),Ok(size))=(win.outer_position(),win.outer_size()) else { continue; };
+                        let mut cache=macos_window_geom_cache().lock().unwrap();
+                        cache.store_full(visible,sf,pos.x,pos.y,size.width,size.height,Instant::now());
+                        cache.get_fresh(Instant::now(),Duration::from_millis(400)).unwrap()
+                    }
+                }
+            };
+            #[cfg(target_os = "macos")]
+            if !mac_geom.visible { mac_press_start=None;mac_lbtn_was_down=true;sleep_ms=120;continue; }
+            #[cfg(not(target_os = "macos"))]
             if is_win7_ulw {
                 #[cfg(windows)]
                 if !win7_layered::is_visible() {
@@ -4345,11 +4151,17 @@ fn start_hit_test_loop(
                 sleep_ms = 120;
                 continue;
             }
+            #[cfg(target_os = "macos")]
+            let sf = mac_geom.scale_factor;
+            #[cfg(not(target_os = "macos"))]
             let sf = win.scale_factor().unwrap_or(1.0);
             let Some((cx, cy)) = get_cursor_pos(sf) else {
                 continue;
             };
 
+            #[cfg(target_os = "macos")]
+            let (win_x,win_y,w,h)=(mac_geom.x,mac_geom.y,mac_geom.w.max(1) as f64,mac_geom.h.max(1) as f64);
+            #[cfg(not(target_os = "macos"))]
             let (win_x, win_y, w, h) = if is_win7_ulw {
                 #[cfg(windows)]
                 {
@@ -4372,16 +4184,19 @@ fn start_hit_test_loop(
             let rx = (cx - win_x) as f64 / w;
             let ry = (cy - win_y) as f64 / h;
             let inside = rx >= 0.0 && rx <= 1.0 && ry >= 0.0 && ry <= 1.0;
-            let (locked, always_on_top, is_108, cur_scale) = {
+            let (locked, always_on_top, layout_str, cur_scale, hover_fade_mode) = {
                 let s = settings.lock().unwrap();
                 (
                     s.click_through_locked,
                     s.always_on_top,
-                    s.keyboard_layout == "108",
+                    s.keyboard_layout.clone(),
                     s.scale.clamp(0.20, 1.50),
+                    s.hover_fade_mode.clone(),
                 )
             };
-            let layout_str = if is_108 { "108" } else { "65" };
+            // The 98-key desk uses the compact silhouette's wider normalized head margin.
+            let is_108 = layout_str == "108";
+            let layout_str = layout_str.as_str();
             #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
             let _ = always_on_top;
 
@@ -4672,11 +4487,15 @@ fn start_hit_test_loop(
             };
             // While click-through is locked (and Alt is not held), suppress petting hover so users
             // aren't misled by squinting eyes when the cat is intentionally click-through.
-            let over_cat = if effective_locked || over_boy_tools { false } else { raw_over_cat };
+            let hover_fade_active = compute_hover_fade_active(&hover_fade_mode, inside_pet, locked,
+                alt_override, input_hook::is_ctrl_pressed(),
+                is_menu || is_drag || is_banner || picker_bounds.is_some() || over_boy_tools);
+            let over_cat = if effective_locked || hover_fade_active || over_boy_tools { false } else { raw_over_cat };
 
             #[cfg(windows)]
             if is_win7_ulw {
                 win7_layered::set_over_cat(over_cat);
+                win7_layered::set_hover_fade(hover_fade_active);
             }
 
             let over_banner = is_banner && inside && ry <= banner_hit_ry_limit(win_log_h);
@@ -4755,7 +4574,7 @@ fn start_hit_test_loop(
 
             let should_ignore = if is_drag || win_drag_armed || over_banner || over_tail_picker || over_boy_tools {
                 false
-            } else if effective_locked {
+            } else if effective_locked || hover_fade_active {
                 true
             } else if is_win7_ulw {
                 false
@@ -4852,7 +4671,8 @@ fn start_hit_test_loop(
             let state_changed = over_cat != last_over_cat
                 || inside_pet != last_inside_pet
                 || alt_override != last_alt_override
-                || effective_locked != last_effective_locked;
+                || effective_locked != last_effective_locked
+                || hover_fade_active != last_hover_fade;
             let cursor_moved = last_cursor.0 == i32::MIN
                 || (cx - last_cursor.0).abs() > 1
                 || (cy - last_cursor.1).abs() > 1;
@@ -4871,6 +4691,7 @@ fn start_hit_test_loop(
                 last_inside_pet = inside_pet;
                 last_alt_override = alt_override;
                 last_effective_locked = effective_locked;
+                last_hover_fade = hover_fade_active;
                 last_cursor_emit = Instant::now();
                 let _ = app.emit(
                     "kuro-cursor",
@@ -4880,6 +4701,7 @@ fn start_hit_test_loop(
                         inside_window: inside_pet,
                         over_cat,
                         alt_override,
+                        hover_fade: hover_fade_active,
                     },
                 );
             }
@@ -5229,7 +5051,6 @@ fn win_kill_webview2_children_on_exit() {
 }
 
 /// Process-lifetime single-instance guard (Fixes #74 duplicate tray icons/processes).
-/// Note: `--mcp` stdio mode exits in `main.rs` before `run()`, so AI MCP clients are never blocked.
 #[cfg(windows)]
 static WINDOWS_SINGLE_INSTANCE_MUTEX: std::sync::atomic::AtomicUsize =
     std::sync::atomic::AtomicUsize::new(0);
@@ -5761,30 +5582,31 @@ pub fn run() {
     let menu_creating = Arc::new(AtomicBool::new(false));
     let menu_opened_at = Arc::new(Mutex::new(Instant::now() - Duration::from_secs(10)));
     let dragging = Arc::new(AtomicBool::new(false));
-    let mcp_enabled = Arc::new(AtomicBool::new(initial_settings.mcp_enabled));
     let update_banner_open = Arc::new(AtomicBool::new(false));
     let paused_guard = Arc::new(AtomicBool::new(false));
 
     let settings_for_setup = settings_arc.clone();
     let menu_for_setup = menu_open.clone();
     let drag_for_setup = dragging.clone();
-    let mcp_for_setup = mcp_enabled.clone();
     let banner_for_setup = update_banner_open.clone();
     let paused_for_setup = paused_guard.clone();
 
     let run_result = tauri::Builder::default()
+        .plugin(visibility_shortcut::plugin())
+        .manage(visibility_shortcut::VisibilityShortcut::default())
+        .manage(mac_application_mode::MacApplicationMode::default())
         .manage(AppState {
             settings: settings_arc,
             menu_open,
             tail_picker_bounds: Arc::new(Mutex::new(None)),
             boy_widget_bounds: Arc::new(Mutex::new(Vec::new())),
             menu_creating,
-            live_creating: Arc::new(AtomicBool::new(false)),
             menu_close_gen: Arc::new(AtomicU64::new(0)),
             menu_opened_at,
+            menu_tray_anchor: Mutex::new(None),
+            menu_last_closed_at: Mutex::new(Instant::now()-Duration::from_secs(10)),
             menu_file_dialog: Mutex::new(None),
             dragging,
-            mcp_enabled,
             update_banner_open,
             paused_guard,
             peek_edge: Arc::new(Mutex::new("none".to_string())),
@@ -5801,6 +5623,13 @@ pub fn run() {
             }
 
             if let Some(win) = app.get_webview_window("main") {
+                #[cfg(target_os = "macos")]
+                win.on_window_event(|event| {
+                    if matches!(event, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_)
+                        | tauri::WindowEvent::ScaleFactorChanged { .. } | tauri::WindowEvent::Destroyed) {
+                        invalidate_macos_window_geom_cache();
+                    }
+                });
                 let (win_w, win_h) = window_dimensions(&s.keyboard_layout, s.scale);
                 let _ = win.set_size(Size::Logical(LogicalSize::new(win_w, win_h)));
                 #[cfg(not(target_os = "macos"))]
@@ -5871,19 +5700,25 @@ pub fn run() {
                 #[cfg(target_os = "macos")]
                 {
                     macos_window::configure_fullscreen(&win, s.always_on_top);
-                    match (s.display_id.as_deref(), s.x, s.y) {
-                        (None, Some(x), Some(y)) => {
-                            let _ = win.set_position(PhysicalPosition::new(x, y));
-                        }
-                        (preferred, _, _) => {
-                            macos_window::place(&win, preferred);
+                    if s.display_id.is_none() && s.mac_origin_x.zip(s.mac_origin_y)
+                        .is_some_and(|(x, y)| macos_window::restore_native_origin(&win, x, y)) {
+                        // Restored in AppKit points, independent of monitor scale factors.
+                    } else {
+                        match (s.display_id.as_deref(), s.x, s.y) {
+                            (None, Some(x), Some(y)) => { let _ = win.set_position(PhysicalPosition::new(x, y)); }
+                            (preferred, _, _) => { macos_window::place(&win, preferred); }
                         }
                     }
+                    macos_window::restore_pinned_position(&handle);
                 }
             }
 
             tray::setup_tray(&handle, &s)?;
+            mac_application_mode::start(handle.clone());
+            visibility_shortcut::start(handle.clone());
             input_hook::start_global_hooks(handle.clone());
+            #[cfg(target_os = "macos")]
+            trackpad::watch(handle.clone());
             privacy::start_password_privacy_watcher(
                 handle.clone(),
                 settings_for_setup.clone(),
@@ -5906,50 +5741,6 @@ pub fn run() {
             #[cfg(windows)]
             win_start_single_instance_wake_listener(handle.clone());
             updater::start_background_update_checker(handle.clone());
-
-            let http_handle = handle.clone();
-            let agent_handle = handle.clone();
-            let mcp_port = if s.mcp_port == 0 { 27420 } else { s.mcp_port };
-            mcp::start_http_mcp_server(
-                mcp_port,
-                mcp_for_setup,
-                move || {
-                    reload_and_emit_all(&http_handle);
-                },
-                move |ev| {
-                    let _ = agent_handle.emit("kuro-agent-event", &ev);
-                    if let Ok(raw) = serde_json::to_string(&ev) {
-                        obs::broadcast_raw("agentEvent", &raw);
-                    }
-                },
-            );
-
-            // Forward settings / cats / privacy broadcasts to OBS SSE clients (1ns no-op when OBS is off)
-            handle.listen("kuro-settings", |ev| {
-                obs::broadcast_raw("settings", ev.payload());
-            });
-            handle.listen("kuro-cats", |ev| {
-                obs::broadcast_raw("cats", ev.payload());
-            });
-            handle.listen("kuro-privacy", |ev| {
-                let active = ev.payload().trim() == "true";
-                obs::set_privacy_active(active);
-            });
-            handle.listen("kuro-game-active", |ev| {
-                let raw = ev.payload();
-                let active = serde_json::from_str::<serde_json::Value>(raw)
-                    .ok()
-                    .and_then(|v| v.get("active").and_then(|a| a.as_bool()))
-                    .unwrap_or(false);
-                obs::set_game_active(active, raw);
-            });
-            obs::sync_obs_server(&handle, s.obs_enabled, s.obs_port);
-            if s.live_capture_enabled {
-                sync_live_capture_window(&handle, true, &s.keyboard_layout);
-            }
-            if should_hide_desktop_pet(&s) {
-                set_pet_visible(&handle, false);
-            }
 
             if std::env::args().any(|a| a == "--demo") {
                 let demo_handle = handle.clone();
@@ -5986,6 +5777,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_settings,
+            get_gamepad_active,
+            get_tablet_active,
+            get_display_sleeping,
             get_audio_output,
             set_boy_widget_bounds,
             set_menu_file_dialog,
@@ -5996,14 +5790,20 @@ pub fn run() {
             get_admin_status,
             diagnose_macos_input,
             restart_as_admin,
-            get_mcp_config,
-            get_agent_hooks_config,
-            get_obs_url,
             get_app_version,
             update_settings,
             open_context_menu,
             close_context_menu,
-            close_live_capture_window,
+            get_desktop_presence,
+            mac_application_mode::get_mac_application_mode,
+            mac_application_mode::set_mac_application_mode,
+            visibility_shortcut::get_visibility_shortcut,
+            visibility_shortcut::set_visibility_shortcut,
+            visibility_shortcut::begin_visibility_shortcut_recording,
+            visibility_shortcut::cancel_visibility_shortcut_recording,
+            set_desktop_presence,
+            get_display_choices,
+            select_desktop_display,
             open_tail_picker_from_menu,
             preview_scale,
             preview_opacity,
@@ -6021,6 +5821,7 @@ pub fn run() {
             win7_sync_overlay,
             save_window_pos,
             reset_position,
+            trackpad_unavailable,
             create_desktop_shortcut,
             get_cached_update_info,
             check_for_update,
@@ -6724,31 +6525,7 @@ mod side_menu_layout_tests {
     }
 
     #[test]
-    fn should_hide_desktop_pet_respects_both_obs_and_live_capture_flags() {
-        let mut s = crate::config::AppSettings::default();
-        assert!(!super::should_hide_desktop_pet(&s));
 
-        s.obs_hide_pet = true;
-        assert!(!super::should_hide_desktop_pet(&s), "obs_hide_pet alone without obs_enabled must not hide");
-        s.obs_enabled = true;
-        assert!(super::should_hide_desktop_pet(&s));
-
-        s.obs_enabled = false;
-        s.obs_hide_pet = false;
-        s.live_hide_pet = true;
-        assert!(!super::should_hide_desktop_pet(&s), "live_hide_pet alone without live_capture_enabled must not hide");
-        s.live_capture_enabled = true;
-        assert!(super::should_hide_desktop_pet(&s));
-
-        s.obs_enabled = true;
-        s.obs_hide_pet = true;
-        assert!(super::should_hide_desktop_pet(&s));
-
-        s.live_capture_enabled = false;
-        assert!(super::should_hide_desktop_pet(&s), "still hidden while OBS hide is active");
-        s.obs_hide_pet = false;
-        assert!(!super::should_hide_desktop_pet(&s));
-    }
 
     #[cfg(windows)]
     #[test]
@@ -6907,5 +6684,206 @@ mod side_menu_layout_tests {
         assert!(super::linux_is_remote_desktop_wm_class("todesk ToDesk"));
         assert!(!super::linux_is_remote_desktop_wm_class("google-chrome Google-chrome"));
         assert!(!super::linux_is_remote_desktop_wm_class("code Code"));
+    }
+}
+
+/// Tracks independent macOS display/system sleep, fast-user-switch, and lock-screen states
+/// (`com.apple.screenIsLocked` / `com.apple.screenIsUnlocked`) so waking the screen while still
+/// on the lock screen never resumes rendering prematurely (#161).
+#[cfg(any(target_os = "macos", test))]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct MacDisplaySleepTracker {
+    screen_locked: bool,
+    screens_asleep: bool,
+    system_sleeping: bool,
+    session_resigned: bool,
+}
+
+#[cfg(any(target_os = "macos", test))]
+impl MacDisplaySleepTracker {
+    pub(crate) const fn new() -> Self {
+        Self {
+            screen_locked: false,
+            screens_asleep: false,
+            system_sleeping: false,
+            session_resigned: false,
+        }
+    }
+
+    #[inline]
+    pub(crate) const fn is_sleeping(&self) -> bool {
+        self.screen_locked
+            || self.screens_asleep
+            || self.system_sleeping
+            || self.session_resigned
+    }
+
+    #[inline]
+    fn transition(&mut self, update: impl FnOnce(&mut Self)) -> Option<bool> {
+        let before = self.is_sleeping();
+        update(self);
+        let after = self.is_sleeping();
+        if after != before {
+            Some(after)
+        } else {
+            None
+        }
+    }
+
+    pub(crate) fn on_screen_lock(&mut self) -> Option<bool> {
+        self.transition(|s| s.screen_locked = true)
+    }
+
+    pub(crate) fn on_screen_unlock(&mut self) -> Option<bool> {
+        self.transition(|s| {
+            s.screen_locked = false;
+            s.screens_asleep = false;
+            s.system_sleeping = false;
+            s.session_resigned = false;
+        })
+    }
+
+    pub(crate) fn on_screens_sleep(&mut self) -> Option<bool> {
+        self.transition(|s| s.screens_asleep = true)
+    }
+
+    pub(crate) fn on_screens_wake(&mut self) -> Option<bool> {
+        self.transition(|s| s.screens_asleep = false)
+    }
+
+    pub(crate) fn on_system_sleep(&mut self) -> Option<bool> {
+        self.transition(|s| s.system_sleeping = true)
+    }
+
+    pub(crate) fn on_system_wake(&mut self) -> Option<bool> {
+        self.transition(|s| {
+            s.system_sleeping = false;
+            s.screens_asleep = false;
+        })
+    }
+
+    pub(crate) fn on_session_resign(&mut self) -> Option<bool> {
+        self.transition(|s| s.session_resigned = true)
+    }
+
+    pub(crate) fn on_session_become_active(&mut self) -> Option<bool> {
+        self.transition(|s| {
+            s.session_resigned = false;
+            s.screens_asleep = false;
+            s.system_sleeping = false;
+        })
+    }
+}
+
+
+fn compute_hover_fade_active(
+    mode: &str,
+    inside_pet: bool,
+    click_through_locked: bool,
+    alt_override: bool,
+    ctrl_pressed: bool,
+    suppressed_by_interaction: bool,
+) -> bool {
+    if !inside_pet || alt_override || suppressed_by_interaction {
+        return false;
+    }
+    match mode {
+        "ctrl" => ctrl_pressed,
+        "locked" => ctrl_pressed || click_through_locked,
+        _ => false,
+    }
+}
+
+#[tauri::command]
+fn get_gamepad_active() -> bool { gamepad::is_gamepad_active() }
+#[tauri::command]
+fn get_tablet_active() -> bool { input_hook::is_live_pen_active() || game_detect::is_tablet_active() }
+#[tauri::command]
+fn get_display_sleeping() -> bool {
+    #[cfg(target_os="macos")] { return macos_window::is_display_sleeping(); }
+    #[cfg(windows)] { return input_hook::is_windows_display_sleeping(); }
+    #[cfg(target_os="linux")] { return input_hook::is_linux_display_sleeping(); }
+    #[cfg(not(any(target_os="macos",windows,target_os="linux")))] { false }
+}
+
+#[cfg(test)]
+mod selected_upstream_tests {
+    #[test]
+    fn hover_fade_active_respects_all_three_modes_and_interaction_guards() {
+        assert!(!super::compute_hover_fade_active("off", true, false, false, true, false));
+        assert!(!super::compute_hover_fade_active("off", true, true, false, true, false));
+
+        assert!(!super::compute_hover_fade_active("ctrl", true, false, false, false, false));
+        assert!(super::compute_hover_fade_active("ctrl", true, false, false, true, false));
+        assert!(super::compute_hover_fade_active("ctrl", true, true, false, true, false));
+        assert!(!super::compute_hover_fade_active("ctrl", false, false, false, true, false));
+        assert!(!super::compute_hover_fade_active("ctrl", true, false, true, true, false));
+        assert!(!super::compute_hover_fade_active("ctrl", true, false, false, true, true));
+
+        assert!(!super::compute_hover_fade_active("locked", true, false, false, false, false));
+        assert!(super::compute_hover_fade_active("locked", true, false, false, true, false));
+        assert!(super::compute_hover_fade_active("locked", true, true, false, false, false));
+        assert!(!super::compute_hover_fade_active("locked", true, true, true, false, false));
+        assert!(!super::compute_hover_fade_active("locked", true, true, true, true, false));
+        assert!(!super::compute_hover_fade_active("locked", false, true, false, false, false));
+        assert!(!super::compute_hover_fade_active("locked", true, true, false, false, true));
+    }
+    #[test]
+    fn macos_display_sleep_tracker_prevents_premature_wake_while_locked() {
+        let mut tr = super::MacDisplaySleepTracker::new();
+        assert!(!tr.is_sleeping());
+
+        // Lock screen -> sleep
+        assert_eq!(tr.on_screen_lock(), Some(true));
+        assert!(tr.is_sleeping());
+        // Display then turns off -> still sleeping, no duplicate transition
+        assert_eq!(tr.on_screens_sleep(), None);
+        assert!(tr.is_sleeping());
+        // User taps a key to wake display while still on lock screen -> MUST stay sleeping!
+        assert_eq!(tr.on_screens_wake(), None);
+        assert!(tr.is_sleeping());
+        // Unlocking screen wakes cleanly
+        assert_eq!(tr.on_screen_unlock(), Some(false));
+        assert!(!tr.is_sleeping());
+
+        // Lid close + system wake (without lock) wakes cleanly even if ScreensDidWake is skipped
+        assert_eq!(tr.on_system_sleep(), Some(true));
+        assert_eq!(tr.on_screens_sleep(), None);
+        assert_eq!(tr.on_system_wake(), Some(false));
+        assert!(!tr.is_sleeping());
+
+        // Lid close + screen lock + system wake -> stays sleeping until screenIsUnlocked
+        assert_eq!(tr.on_system_sleep(), Some(true));
+        assert_eq!(tr.on_screen_lock(), None);
+        assert_eq!(tr.on_system_wake(), None);
+        assert!(tr.is_sleeping());
+        assert_eq!(tr.on_screen_unlock(), Some(false));
+        assert!(!tr.is_sleeping());
+
+        // Fast user switch resign / become active
+        assert_eq!(tr.on_session_resign(), Some(true));
+        assert_eq!(tr.on_session_become_active(), Some(false));
+        assert!(!tr.is_sleeping());
+    }
+    #[test]
+    fn legacy_streaming_settings_do_not_hide_the_pet_or_survive_resaving() {
+        let mut saved=serde_json::to_value(crate::config::AppSettings::default()).unwrap();
+        saved["catBreed"]="test-boy".into();saved["scale"]=0.65.into();
+        saved["obsEnabled"]=true.into();saved["obsHidePet"]=true.into();saved["liveCaptureEnabled"]=true.into();
+        let restored:crate::config::AppSettings=serde_json::from_value(saved).unwrap();
+        assert_eq!(restored.cat_breed,"test-boy");assert_eq!(restored.scale,0.65);
+        let clean=serde_json::to_value(restored).unwrap();
+        assert!(clean.get("obsEnabled").is_none());assert!(clean.get("liveCaptureEnabled").is_none());
+    }
+    #[test]
+    fn every_keyboard_and_new_device_setting_round_trips() {
+        for id in ["65","98","108","macbook"] {
+            assert_eq!(crate::config::normalize_keyboard_layout(id),id);
+            let mut s=crate::config::AppSettings::default();s.keyboard_layout=id.into();
+            s.hover_fade_mode="ctrl".into();s.tablet_mode="tablet".into();s.gamepad_mode="on".into();
+            let restored:crate::config::AppSettings=serde_json::from_value(serde_json::to_value(s).unwrap()).unwrap();
+            assert_eq!(restored.keyboard_layout,id);assert_eq!(restored.hover_fade_mode,"ctrl");
+            assert_eq!(restored.tablet_mode,"tablet");assert_eq!(restored.gamepad_mode,"on");
+        }
     }
 }

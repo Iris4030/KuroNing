@@ -21,11 +21,6 @@ struct TrayCheckHandles {
     typing_sound_toggle: CheckMenuItem<Wry>,
     always_on_top: CheckMenuItem<Wry>,
     autostart: CheckMenuItem<Wry>,
-    obs_toggle: CheckMenuItem<Wry>,
-    obs_hide_pet: CheckMenuItem<Wry>,
-    live_capture_toggle: CheckMenuItem<Wry>,
-    live_hide_pet: CheckMenuItem<Wry>,
-    mcp_toggle: CheckMenuItem<Wry>,
     scale_25: CheckMenuItem<Wry>,
     scale_50: CheckMenuItem<Wry>,
     scale_75: CheckMenuItem<Wry>,
@@ -67,13 +62,6 @@ pub fn sync_checkmarks(s: &AppSettings) {
             let _ = h.typing_sound_toggle.set_checked(s.typing_sound_enabled);
             let _ = h.always_on_top.set_checked(s.always_on_top);
             let _ = h.autostart.set_checked(s.autostart);
-            let _ = h.obs_toggle.set_checked(s.obs_enabled);
-            let _ = h.obs_hide_pet.set_checked(s.obs_enabled && s.obs_hide_pet);
-            let _ = h.live_capture_toggle.set_checked(s.live_capture_enabled);
-            let _ = h
-                .live_hide_pet
-                .set_checked(s.live_capture_enabled && s.live_hide_pet);
-            let _ = h.mcp_toggle.set_checked(s.mcp_enabled);
             let _ = h.scale_25.set_checked((s.scale - 0.25).abs() < 0.015);
             let _ = h.scale_50.set_checked((s.scale - 0.50).abs() < 0.015);
             let _ = h.scale_75.set_checked((s.scale - 0.75).abs() < 0.015);
@@ -180,91 +168,17 @@ fn build_tray_menu(
         initial.autostart,
         None::<&str>,
     )?;
-    let mcp_toggle = CheckMenuItem::with_id(
-        app,
-        "mcp_toggle",
-        t(lang, "tray.mcp_toggle"),
-        true,
-        initial.mcp_enabled,
-        None::<&str>,
-    )?;
-
-    let obs_port = if initial.obs_port == 0 { 27421 } else { initial.obs_port };
-    let obs_toggle = CheckMenuItem::with_id(
-        app,
-        "obs_toggle",
-        tf(lang, "tray.obs_toggle", &[("port", obs_port.to_string())]),
-        true,
-        initial.obs_enabled,
-        None::<&str>,
-    )?;
-    let obs_hide_pet = CheckMenuItem::with_id(
-        app,
-        "obs_hide_pet",
-        t(lang, "tray.obs_hide_pet"),
-        true,
-        initial.obs_enabled && initial.obs_hide_pet,
-        None::<&str>,
-    )?;
-    let obs_open_browser = MenuItem::with_id(
-        app,
-        "obs_open_browser",
-        t(lang, "tray.obs_open_browser"),
-        true,
-        None::<&str>,
-    )?;
-    let obs_sep = PredefinedMenuItem::separator(app)?;
-    let live_capture_toggle = CheckMenuItem::with_id(
-        app,
-        "live_capture_toggle",
-        t(lang, "tray.live_capture_toggle"),
-        true,
-        initial.live_capture_enabled,
-        None::<&str>,
-    )?;
-    let live_hide_pet = CheckMenuItem::with_id(
-        app,
-        "live_hide_pet",
-        t(lang, "tray.live_hide_pet"),
-        true,
-        initial.live_capture_enabled && initial.live_hide_pet,
-        None::<&str>,
-    )?;
-    let obs_menu = Submenu::with_items(
-        app,
-        t(lang, "tray.obs_menu"),
-        true,
-        &[
-            &obs_toggle,
-            &obs_hide_pet,
-            &obs_open_browser,
-            &obs_sep,
-            &live_capture_toggle,
-            &live_hide_pet,
-        ],
-    )?;
-
     let breed_black = MenuItem::with_id(app, "breed_black", t(lang, "breeds.black"), true, None::<&str>)?;
-    let breed_ragdoll = MenuItem::with_id(app, "breed_ragdoll", t(lang, "breeds.ragdoll"), true, None::<&str>)?;
-    let breed_orange = MenuItem::with_id(app, "breed_orange", t(lang, "breeds.orange-tabby"), true, None::<&str>)?;
-    let breed_calico = MenuItem::with_id(app, "breed_calico", t(lang, "breeds.calico"), true, None::<&str>)?;
-    let breed_tuxedo = MenuItem::with_id(app, "breed_tuxedo", t(lang, "breeds.tuxedo"), true, None::<&str>)?;
-    let breed_siamese = MenuItem::with_id(app, "breed_siamese", t(lang, "breeds.siamese"), true, None::<&str>)?;
-    let breed_dafeiyu = MenuItem::with_id(app, "breed_dafeiyu", t(lang, "breeds.dafeiyu"), true, None::<&str>)?;
-    let breed_pink_boy = MenuItem::with_id(app, "breed_pink_boy", "粉色少年", true, None::<&str>)?;
+    let breed_test_boy = MenuItem::with_id(app,"breed_test_boy","Ning",true,None::<&str>)?;
+    let breed_outline_boy = MenuItem::with_id(app, "breed_outline_boy", "线条少年", true, None::<&str>)?;
     let breed_menu = Submenu::with_items(
         app,
         t(lang, "tray.breed_menu"),
         true,
         &[
             &breed_black,
-            &breed_ragdoll,
-            &breed_orange,
-            &breed_calico,
-            &breed_tuxedo,
-            &breed_siamese,
-            &breed_dafeiyu,
-            &breed_pink_boy,
+            &breed_outline_boy,
+            &breed_test_boy,
         ],
     )?;
 
@@ -281,16 +195,21 @@ fn build_tray_menu(
         &[&scale_25, &scale_50, &scale_75, &scale_100, &scale_125, &scale_150],
     )?;
 
+    let kb_98=MenuItem::with_id(app,"kb_98","98 键",true,None::<&str>)?;
+    let kb_macbook=MenuItem::with_id(app,"kb_macbook","MacBook",true,None::<&str>)?;
     let kb_65 = MenuItem::with_id(app, "kb_65", t(lang, "tray.kb_65"), true, None::<&str>)?;
     let kb_108 = MenuItem::with_id(app, "kb_108", t(lang, "tray.kb_108"), true, None::<&str>)?;
     let kb_sep = PredefinedMenuItem::separator(app)?;
     let kb_cat = MenuItem::with_id(app, "kb_cat", t(lang, "tray.kb_cat"), true, None::<&str>)?;
     let kb_viewer = MenuItem::with_id(app, "kb_viewer", t(lang, "tray.kb_viewer"), true, None::<&str>)?;
+    let hover_off=MenuItem::with_id(app,"hover_fade_off","悬停透明：关闭",true,None::<&str>)?;
+    let hover_ctrl=MenuItem::with_id(app,"hover_fade_ctrl","悬停透明：按住 Ctrl",true,None::<&str>)?;
+    let hover_locked=MenuItem::with_id(app,"hover_fade_locked","悬停透明：锁定穿透时",true,None::<&str>)?;
     let kb_menu = Submenu::with_items(
         app,
         t(lang, "tray.kb_menu"),
         true,
-        &[&kb_65, &kb_108, &kb_sep, &kb_cat, &kb_viewer],
+        &[&kb_65, &kb_98, &kb_108, &kb_macbook, &hover_off, &hover_ctrl, &hover_locked, &kb_sep, &kb_cat, &kb_viewer],
     )?;
 
     let tail_smart = MenuItem::with_id(app, "tail_smart", t(lang, "tray.tail_smart"), true, None::<&str>)?;
@@ -313,9 +232,10 @@ fn build_tray_menu(
         ],
     )?;
 
+    let fps_force_60=MenuItem::with_id(app,"fps_force_60","60 FPS · 优先流畅",true,None::<&str>)?;
     let fps_60 = CheckMenuItem::with_id(app, "fps_60", t(lang, "tray.fps_60"), true, initial.fps_cap != 30, None::<&str>)?;
     let fps_30 = CheckMenuItem::with_id(app, "fps_30", t(lang, "tray.fps_30"), true, initial.fps_cap == 30, None::<&str>)?;
-    let fps_menu = Submenu::with_items(app, t(lang, "tray.fps_menu"), true, &[&fps_60, &fps_30])?;
+    let fps_menu = Submenu::with_items(app, t(lang, "tray.fps_menu"), true, &[&fps_60, &fps_30, &fps_force_60])?;
 
     let lang_auto = CheckMenuItem::with_id(app, "lang_auto", t(lang, "tray.lang_auto"), true, initial.language == "auto", None::<&str>)?;
     let lang_sep = PredefinedMenuItem::separator(app)?;
@@ -427,7 +347,6 @@ fn build_tray_menu(
             &display_menu,
             &sys_sep,
             &autostart,
-            &mcp_toggle,
             &desktop_shortcut,
             &reset_pos,
         ],
@@ -444,7 +363,6 @@ fn build_tray_menu(
             &mac_input_menu,
             &sys_sep,
             &autostart,
-            &mcp_toggle,
             &reset_pos,
         ],
     )?;
@@ -458,7 +376,6 @@ fn build_tray_menu(
             &lang_menu,
             &sys_sep,
             &autostart,
-            &mcp_toggle,
             &reset_pos,
         ],
     )?;
@@ -480,7 +397,6 @@ fn build_tray_menu(
             &kb_menu,
             &tail_menu,
             &interact_menu,
-            &obs_menu,
             &system_menu,
             &sep2,
             &check_update,
@@ -501,7 +417,6 @@ fn build_tray_menu(
             &kb_menu,
             &tail_menu,
             &interact_menu,
-            &obs_menu,
             &system_menu,
             &sep2,
             &check_update,
@@ -522,7 +437,6 @@ fn build_tray_menu(
             &kb_menu,
             &tail_menu,
             &interact_menu,
-            &obs_menu,
             &system_menu,
             &sep2,
             &check_update,
@@ -539,11 +453,6 @@ fn build_tray_menu(
         typing_sound_toggle,
         always_on_top,
         autostart,
-        obs_toggle,
-        obs_hide_pet,
-        live_capture_toggle,
-        live_hide_pet,
-        mcp_toggle,
         scale_25,
         scale_50,
         scale_75,
@@ -615,19 +524,32 @@ pub fn setup_tray(app: &AppHandle, initial: &AppSettings) -> tauri::Result<()> {
 
     let icon = Image::from_bytes(include_bytes!("../icons/tray-icon.png"))?;
 
-    // Keep tray checkmarks synchronized when settings change from right-click menu, toast, or MCP.
+    // Keep tray checkmarks synchronized when settings change from right-click menu, toast.
     app.listen("kuro-settings", move |ev| {
         if let Ok(s) = serde_json::from_str::<AppSettings>(ev.payload()) {
             sync_checkmarks(&s);
         }
     });
 
-    TrayIconBuilder::with_id("kuro-tray")
-        .icon(icon)
-        .tooltip(default_tray_tooltip(&initial.language))
-        .menu(&menu)
-        .show_menu_on_left_click(cfg!(target_os = "macos"))
-        .on_tray_icon_event(move |tray, event| {
+    let builder=TrayIconBuilder::with_id("kuro-tray")
+        .icon(icon).tooltip(default_tray_tooltip(&initial.language))
+        .show_menu_on_left_click(false);
+    #[cfg(not(target_os="macos"))]
+    let builder=builder.menu(&menu);
+    #[cfg(target_os="macos")]
+    let _=menu;
+    builder.on_tray_icon_event(move |tray, event| {
+            #[cfg(target_os="macos")]
+            if let TrayIconEvent::Click {button,button_state:MouseButtonState::Up,rect,..}=&event {
+                if matches!(button,MouseButton::Left|MouseButton::Right) {
+                    if *button==MouseButton::Right {crate::macos_window::clear_status_item_highlight();}
+                    let anchor=crate::macos_window::extract_tray_click_anchor_points(rect);
+                    let app=tray.app_handle().clone();
+                    tauri::async_runtime::spawn(async move {let _=crate::toggle_context_menu_from_tray(app,anchor).await;});
+                }
+                return;
+            }
+            #[cfg(not(target_os="macos"))]
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
@@ -651,16 +573,6 @@ pub fn setup_tray(app: &AppHandle, initial: &AppSettings) -> tauri::Result<()> {
                     set_pet_visible(app, true);
                 } else {
                     let next_vis = !is_pet_visible(app);
-                    if next_vis {
-                        let mut s = state.settings.lock().unwrap();
-                        if s.obs_hide_pet || s.live_hide_pet {
-                            s.obs_hide_pet = false;
-                            s.live_hide_pet = false;
-                            crate::config::save_settings(&s);
-                            sync_checkmarks(&s);
-                            let _ = app.emit("kuro-settings", s.clone());
-                        }
-                    }
                     set_pet_visible(app, next_vis);
                 }
             }
@@ -686,16 +598,6 @@ pub fn setup_tray(app: &AppHandle, initial: &AppSettings) -> tauri::Result<()> {
                         set_pet_visible(app, true);
                     } else {
                         let next_vis = !is_pet_visible(app);
-                        if next_vis {
-                            let mut s = state.settings.lock().unwrap();
-                            if s.obs_hide_pet || s.live_hide_pet {
-                                s.obs_hide_pet = false;
-                                s.live_hide_pet = false;
-                                crate::config::save_settings(&s);
-                                sync_checkmarks(&s);
-                                let _ = app.emit("kuro-settings", s.clone());
-                            }
-                        }
                         set_pet_visible(app, next_vis);
                     }
                 }
@@ -803,151 +705,23 @@ pub fn setup_tray(app: &AppHandle, initial: &AppSettings) -> tauri::Result<()> {
                         let _ = app.emit("kuro-settings", updated);
                     }
                 }
-                "obs_toggle" => {
-                    let (enabled, port, updated) = {
-                        let mut s = state.settings.lock().unwrap();
-                        s.obs_enabled = !s.obs_enabled;
-                        if !s.obs_enabled {
-                            s.obs_hide_pet = false;
-                        }
-                        if s.obs_port == 0 {
-                            s.obs_port = 27421;
-                        }
-                        crate::config::save_settings(&s);
-                        (s.obs_enabled, s.obs_port, s.clone())
-                    };
-                    crate::obs::sync_obs_server(app, enabled, port);
-                    sync_checkmarks(&updated);
-                    if !enabled
-                        && !crate::should_hide_desktop_pet(&updated)
-                        && !state.paused_guard.load(std::sync::atomic::Ordering::Relaxed)
-                    {
-                        set_pet_visible(app, true);
-                    }
-                    let _ = app.emit("kuro-settings", updated);
-                }
-                "obs_hide_pet" => {
-                    let (port, updated) = {
-                        let mut s = state.settings.lock().unwrap();
-                        let next_hide = !(s.obs_enabled && s.obs_hide_pet);
-                        if next_hide && !s.obs_enabled {
-                            s.obs_enabled = true;
-                        }
-                        if s.obs_port == 0 {
-                            s.obs_port = 27421;
-                        }
-                        s.obs_hide_pet = next_hide;
-                        crate::config::save_settings(&s);
-                        (s.obs_port, s.clone())
-                    };
-                    crate::obs::sync_obs_server(app, updated.obs_enabled, port);
-                    sync_checkmarks(&updated);
-                    if !state.paused_guard.load(std::sync::atomic::Ordering::Relaxed) {
-                        set_pet_visible(app, !crate::should_hide_desktop_pet(&updated));
-                    }
-                    let _ = app.emit("kuro-settings", updated);
-                }
-                "obs_open_browser" => {
-                    let (port, enabled_changed, updated) = {
-                        let mut s = state.settings.lock().unwrap();
-                        if s.obs_port == 0 {
-                            s.obs_port = 27421;
-                        }
-                        let changed = !s.obs_enabled;
-                        if changed {
-                            s.obs_enabled = true;
-                            crate::config::save_settings(&s);
-                        }
-                        (s.obs_port, changed, s.clone())
-                    };
-                    crate::obs::sync_obs_server(app, true, port);
-                    if enabled_changed {
-                        sync_checkmarks(&updated);
-                        let _ = app.emit("kuro-settings", updated);
-                    }
-                    crate::updater::open_url_in_browser(&crate::obs::obs_url(port));
-                }
-                "live_capture_toggle" => {
-                    let (prev_hide, updated) = {
-                        let mut s = state.settings.lock().unwrap();
-                        let prev_hide = crate::should_hide_desktop_pet(&s);
-                        s.live_capture_enabled = !s.live_capture_enabled;
-                        if !s.live_capture_enabled {
-                            s.live_hide_pet = false;
-                        }
-                        crate::config::save_settings(&s);
-                        (prev_hide, s.clone())
-                    };
-                    crate::sync_live_capture_window(
-                        app,
-                        updated.live_capture_enabled,
-                        &updated.keyboard_layout,
-                    );
-                    sync_checkmarks(&updated);
-                    let next_hide = crate::should_hide_desktop_pet(&updated);
-                    if next_hide != prev_hide
-                        && !state.paused_guard.load(std::sync::atomic::Ordering::Relaxed)
-                    {
-                        set_pet_visible(app, !next_hide);
-                    }
-                    let _ = app.emit("kuro-settings", updated);
-                }
-                "live_hide_pet" => {
-                    let (was_enabled, updated) = {
-                        let mut s = state.settings.lock().unwrap();
-                        let was_enabled = s.live_capture_enabled;
-                        let next_hide = !(s.live_capture_enabled && s.live_hide_pet);
-                        if next_hide && !s.live_capture_enabled {
-                            s.live_capture_enabled = true;
-                        }
-                        s.live_hide_pet = next_hide;
-                        crate::config::save_settings(&s);
-                        (was_enabled, s.clone())
-                    };
-                    if updated.live_capture_enabled != was_enabled
-                        || (updated.live_capture_enabled
-                            && app.get_webview_window("live").is_none())
-                    {
-                        crate::sync_live_capture_window(
-                            app,
-                            updated.live_capture_enabled,
-                            &updated.keyboard_layout,
-                        );
-                    }
-                    sync_checkmarks(&updated);
-                    if !state.paused_guard.load(std::sync::atomic::Ordering::Relaxed) {
-                        set_pet_visible(app, !crate::should_hide_desktop_pet(&updated));
-                    }
-                    let _ = app.emit("kuro-settings", updated);
-                }
-                "mcp_toggle" => {
-                    let updated = {
-                        let mut s = state.settings.lock().unwrap();
-                        s.mcp_enabled = !s.mcp_enabled;
-                        let enabled = s.mcp_enabled;
-                        state
-                            .mcp_enabled
-                            .store(enabled, std::sync::atomic::Ordering::Relaxed);
-                        crate::config::save_settings(&s);
-                        s.clone()
-                    };
-                    sync_checkmarks(&updated);
-                    let _ = app.emit("kuro-settings", updated);
-                }
+
                 "breed_black" => apply_breed_and_save(app, "black"),
-                "breed_ragdoll" => apply_breed_and_save(app, "ragdoll"),
-                "breed_orange" => apply_breed_and_save(app, "orange-tabby"),
-                "breed_calico" => apply_breed_and_save(app, "calico"),
-                "breed_tuxedo" => apply_breed_and_save(app, "tuxedo"),
-                "breed_siamese" => apply_breed_and_save(app, "siamese"),
-                "breed_dafeiyu" => apply_breed_and_save(app, "dafeiyu"),
-                "breed_pink_boy" => apply_breed_and_save(app, "pink-boy"),
+                "breed_test_boy" => apply_breed_and_save(app,"test-boy"),
+                "breed_outline_boy" => apply_breed_and_save(app, "outline-boy"),
                 "scale_25" => apply_scale_and_save(app, 0.25),
                 "scale_50" => apply_scale_and_save(app, 0.5),
                 "scale_75" => apply_scale_and_save(app, 0.75),
                 "scale_100" => apply_scale_and_save(app, 1.0),
                 "scale_125" => apply_scale_and_save(app, 1.25),
                 "scale_150" => apply_scale_and_save(app, 1.5),
+                "hover_fade_off" | "hover_fade_ctrl" | "hover_fade_locked" => {
+                    let id=event.id().as_ref();let updated={let mut s=state.settings.lock().unwrap();
+                        s.hover_fade_mode=if id.ends_with("ctrl"){"ctrl"}else if id.ends_with("locked"){"locked"}else{"off"}.into();
+                        crate::config::save_settings(&s);s.clone()};let _=app.emit("kuro-settings",updated);
+                }
+                "kb_98" => apply_keyboard_layout_and_save(app,"98"),
+                "kb_macbook" => apply_keyboard_layout_and_save(app,"macbook"),
                 "kb_65" => apply_keyboard_layout_and_save(app, "65"),
                 "kb_108" => apply_keyboard_layout_and_save(app, "108"),
                 "kb_cat" => apply_keyboard_orientation_and_save(app, "cat"),
@@ -960,6 +734,7 @@ pub fn setup_tray(app: &AppHandle, initial: &AppSettings) -> tauri::Result<()> {
                     set_pet_visible(app, true);
                     let _ = app.emit("kuro-open-tail-picker", ());
                 }
+                "fps_force_60" => apply_fps_cap_and_save(app,60),
                 "fps_60" => apply_fps_cap_and_save(app, 0),
                 "fps_30" => apply_fps_cap_and_save(app, 30),
                 "lang_auto" => apply_language_and_save(app, "auto"),
@@ -1053,4 +828,9 @@ pub fn setup_tray(app: &AppHandle, initial: &AppSettings) -> tauri::Result<()> {
         .build(app)?;
 
     Ok(())
+}
+
+pub fn toggle_pause_guard(app: &AppHandle) -> bool {
+ let state=app.state::<AppState>();let next=!state.paused_guard.load(std::sync::atomic::Ordering::SeqCst);
+ let _=crate::set_desktop_presence(app.clone(),if next { "pause" } else { "resume" }.into());next
 }
