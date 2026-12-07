@@ -505,8 +505,8 @@ export class DaFeiYuRenderer {
       this.bodyTiltTarget = shySway;
       this.bodyDiveY *= Math.exp(-9 * dt);
     } else if (this.pose.lift > 0.05) {
-      this.bodyShiftTarget = this.pose.swing * 3;
-      this.bodyTiltTarget = this.pose.swing * 0.055 * this.pose.lift;
+      this.bodyShiftTarget = this.pose.swing * 5;
+      this.bodyTiltTarget = this.pose.swing * 0.095 * this.pose.lift;
       this.bodyDiveY += (-7 * this.pose.lift - this.bodyDiveY) * (1 - Math.exp(-10 * dt));
     } else if(this.fixedArtwork && (this.pose.angry>0.08 || this.pose.crossEye>0.05)) {
       const anger=this.pose.angry,boop=this.pose.crossEye;
@@ -689,7 +689,7 @@ export class DaFeiYuRenderer {
   public getHitZones(now: number, layout: DaFeiYuLayout) {
     const g = this.computeGeom(now, layout);
     if (this.fixedArtwork) return {
-      nose: { ...g.sourcePointToWorld({ x: 464, y: 643 }), rx: 11, ry: 8 },
+      nose: { ...g.sourcePointToWorld({ x: 464, y: 643 }), rx: 28, ry: 22 },
       chin: { ...g.sourcePointToWorld({ x: 490, y: 741 }), rx: 20, ry: 10 },
       head: { ...g.sourcePointToWorld({ x: 490, y: 440 }), rx: g.characterDrawW * .34, ry: g.characterDrawH * .25 },
       body: { ...g.sourcePointToWorld({ x: 490, y: 940 }), rx: g.characterDrawW * .23, ry: g.characterDrawH * .15 },
@@ -697,7 +697,7 @@ export class DaFeiYuRenderer {
     const zone = (x: number, y: number, rx: number, ry: number) => ({ ...g.spritePointToWorld(x, y), rx, ry });
     const nose = this.facePoint(200, 230.4), chin = this.facePoint(200, 273.92), head = this.facePoint(200, 153.6);
     return {
-      nose: zone(nose.x, nose.y, 11, 8), chin: zone(chin.x, chin.y, 20, 10),
+      nose: zone(nose.x, nose.y, 26, 20), chin: zone(chin.x, chin.y, 20, 10),
       head: zone(head.x, head.y, g.characterDrawW * 0.34, g.characterDrawH * 0.25),
       body: zone(0.5, 0.73, g.characterDrawW * 0.23, g.characterDrawH * 0.15),
     };
@@ -917,7 +917,7 @@ export class DaFeiYuRenderer {
       const anchor = this.computeGeom(now, layout).spritePointToWorld(0.10, 0.21);
       drawAngerMark(ctx, anchor.x, anchor.y, this.pose.angry * (1 + Math.sin(now * 0.012) * 0.07), this.pose.angry * 1.1);
     }
-    if (this.pose.sleep > 0.65) {
+    if (this.pose.sleep > 0.45) {
       const g = this.computeGeom(now, layout), anchor = g.spritePointToWorld(0.90, 0.13);
       ctx.save();ctx.fillStyle = '#d5e2ef';ctx.textAlign = 'center';
       for (let i = 0; i < 3; i++) {

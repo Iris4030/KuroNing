@@ -1,6 +1,6 @@
 import { TYPING_SOUND_WAV_B64, type TypingSoundSlot } from './typingSoundData';
 import { PURR_SOUND_MP3_B64 } from './purrSoundData';
-import { watchAudioContext } from './diagnosticsLogger';
+import { logDiagnostic, logDiagnosticThrottled, watchAudioContext } from './diagnosticsLogger';
 
 const KEY_DOWN_SLOTS: readonly TypingSoundSlot[] = ['k0', 'k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7'];
 const KEY_UP_SLOTS: readonly TypingSoundSlot[] = ['up0', 'up1', 'up2', 'up3'];
@@ -48,6 +48,9 @@ class CatAudio {
       return;
     }
     this.typingSoundEnabled = next;
+    logDiagnostic('audio-setting', '打字与鼠标音效开关发生变化', {
+      typingSoundEnabled:next, contextState:this.ctx?.state ?? 'not-created',
+    }, 'info');
     if (next) {
       this.prewarmTypingBuffers();
     } else {
@@ -92,11 +95,37 @@ class CatAudio {
     try {
       const res = ctx.resume();
       if (res && typeof res.catch === 'function') {
-        void res.catch(() => {});
+        void res.then(() => logDiagnosticThrottled('desktop-audio-resume-ok', 'audio-playback',
+          '桌宠音频上下文恢复成功', { state:ctx.state }, 10_000, 'info')).catch(error =>
+          logDiagnosticThrottled('desktop-audio-resume-failed', 'audio-playback',
+            '桌宠音频上下文恢复失败', { state:ctx.state, error:String(error) }, 5_000, 'warning'));
       }
-    } catch {
+    } catch (error) {
       // Autoplay policy or unavailable audio hardware on macOS WKWebView / Linux WebKitGTK
+      logDiagnosticThrottled('desktop-audio-resume-threw', 'audio-playback', '恢复桌宠音频上下文时抛出异常',
+        { state:ctx.state, error:String(error) }, 5_000, 'warning');
     }
+  }
+
+  private logTypingAudio(trigger: string, message: string, details?: Record<string, unknown>,
+    level: 'error' | 'warning' | 'info' = 'info', intervalMs?: number): void {
+    logDiagnosticThrottled(`typing-audio:${trigger}:${message}`, 'typing-audio', message, {
+      trigger, enabled:this.typingSoundEnabled, contextState:this.ctx?.state ?? 'not-created',
+      decodedBufferCount:this.typingBuffers?.size ?? 0, activeSourceCount:this.activeSources.size,
+      ...details,
+    }, intervalMs ?? (level === 'info' ? 30_000 : 5_000), level);
+  }
+
+  /** Resume from a genuine in-app gesture so later global keyboard events can play. */
+  public unlockTypingAudio(): void {
+    if (!this.typingSoundEnabled) return;
+    const ctx=this.ensureAudioContext();
+    if (!ctx) {
+      this.logTypingAudio('user-gesture', '用户交互时无法创建音频上下文', undefined, 'warning');
+      return;
+    }
+    this.safeResume(ctx);
+    if (this.activeSources.size===0) this.scheduleIdleSuspend(ctx);
   }
 
   private clearIdleSuspendTimer(): void {
@@ -510,12 +539,17 @@ class CatAudio {
   private prewarmTypingBuffers(): void {
     if (!this.typingSoundEnabled) return;
     const ctx = this.ensureAudioContext();
-    if (!ctx) return;
+    if (!ctx) {
+      this.logTypingAudio('decode', '无法创建音频上下文，未能解码打字音效', undefined, 'warning');
+      return;
+    }
     if (this.typingBuffers || this.typingDecodePromise || this.typingDecodeFailedCtx === ctx) return;
 
     const targetCtx = ctx;
+    this.logTypingAudio('decode', '开始解码打字音效资源', { resourceCount:ALL_TYPING_SLOTS.length });
     const decodeTask = (async () => {
       const decodedMap = new Map<TypingSoundSlot, AudioBuffer>();
+      const failures: string[] = [];
       await Promise.all(
         ALL_TYPING_SLOTS.map(async (slot) => {
           if (this.ctx !== targetCtx || !this.typingSoundEnabled) return;
@@ -525,8 +559,9 @@ class CatAudio {
             if (this.ctx === targetCtx && this.typingSoundEnabled) {
               decodedMap.set(slot, buf);
             }
-          } catch {
+          } catch (error) {
             // Ignore per-slot decode failure on restricted WebView backends
+            failures.push(error instanceof Error ? error.message : String(error));
           }
         }),
       );
@@ -536,9 +571,13 @@ class CatAudio {
         } else {
           this.typingDecodeFailedCtx = targetCtx;
         }
+        this.logTypingAudio('decode', decodedMap.size > 0 ? '打字音效资源解码完成' : '所有打字音效资源解码失败',
+          { decodedCount:decodedMap.size, failedCount:failures.length, sampleErrors:failures.slice(0,3) },
+          decodedMap.size > 0 ? 'info' : 'warning', 1_000);
       }
     })()
-      .catch(() => {})
+      .catch(error => this.logTypingAudio('decode', '打字音效解码流程异常',
+        { error:error instanceof Error ? error.message : String(error) }, 'warning', 1_000))
       .finally(() => {
         if (this.typingDecodePromise === decodeTask) {
           this.typingDecodePromise = null;
@@ -553,17 +592,27 @@ class CatAudio {
     return min + Math.random() * (max - min);
   }
 
-  private playTypingSlot(slot: TypingSoundSlot, gain: number, playbackRate: number, pan: number): void {
-    if (!this.typingSoundEnabled) return;
+  private playTypingSlot(slot: TypingSoundSlot, gain: number, playbackRate: number, pan: number, trigger: string): void {
+    if (!this.typingSoundEnabled) {
+      this.logTypingAudio(trigger, '收到音效触发，但打字音效开关处于关闭状态');
+      return;
+    }
     try {
       const ctx = this.getTypingContext();
-      if (!ctx) return;
+      if (!ctx) {
+        this.logTypingAudio(trigger, '打字音效未播放：音频上下文不可用', undefined, 'warning');
+        return;
+      }
       if (!this.typingBuffers) {
+        this.logTypingAudio(trigger, '打字音效未播放：音效缓冲仍在加载', { contextState:ctx.state });
         this.prewarmTypingBuffers();
         return;
       }
       const buf = this.typingBuffers.get(slot);
-      if (!buf) return;
+      if (!buf) {
+        this.logTypingAudio(trigger, '打字音效未播放：所需音效缓冲缺失', { contextState:ctx.state }, 'warning');
+        return;
+      }
 
       const src = ctx.createBufferSource();
       src.buffer = buf;
@@ -603,14 +652,19 @@ class CatAudio {
 
       this.trackSource(src, ctx);
       src.start();
-    } catch {
+      this.logTypingAudio(trigger, '打字音效已提交播放', { contextState:ctx.state });
+    } catch (error) {
       // Never throw on macOS WKWebView / Linux WebKitGTK / missing audio hardware
+      this.logTypingAudio(trigger, '打字音效播放启动失败', {
+        error:error instanceof Error ? error.message : String(error),
+      }, 'warning');
       this.scheduleIdleSuspend();
     }
   }
 
   public playKeyDown(vk: number, pan = 0): void {
-    if (!this.typingSoundEnabled) return;
+    if (!this.typingSoundEnabled) { this.logTypingAudio('keyboard-down', '收到按键音效触发，但打字音效开关处于关闭状态');return; }
+    this.logTypingAudio('keyboard-down', '收到按下事件的打字音效请求');
     try {
       let slot: TypingSoundSlot;
       if (vk === 0x20) {
@@ -624,14 +678,16 @@ class CatAudio {
       }
       const gain = 0.58 * this.randRange(0.93, 1.05);
       const rate = this.randRange(0.985, 1.015);
-      this.playTypingSlot(slot, gain, rate, pan);
-    } catch {
+      this.playTypingSlot(slot, gain, rate, pan, 'keyboard-down');
+    } catch (error) {
       // Never throw on blocked autoplay or missing audio hardware
+      this.logTypingAudio('keyboard-down', '处理按下事件音效时发生异常', { error:String(error) }, 'warning');
     }
   }
 
   public playKeyUp(vk: number, pan = 0): void {
-    if (!this.typingSoundEnabled) return;
+    if (!this.typingSoundEnabled) { this.logTypingAudio('keyboard-up', '收到松键音效触发，但打字音效开关处于关闭状态');return; }
+    this.logTypingAudio('keyboard-up', '收到松键事件的打字音效请求');
     try {
       let slot: TypingSoundSlot;
       if (vk === 0x20) {
@@ -643,33 +699,38 @@ class CatAudio {
       }
       const gain = 0.52 * this.randRange(0.93, 1.05);
       const rate = this.randRange(0.985, 1.015);
-      this.playTypingSlot(slot, gain, rate, pan);
-    } catch {
+      this.playTypingSlot(slot, gain, rate, pan, 'keyboard-up');
+    } catch (error) {
       // Never throw on blocked autoplay or missing audio hardware
+      this.logTypingAudio('keyboard-up', '处理松键事件音效时发生异常', { error:String(error) }, 'warning');
     }
   }
 
   public playMouseDown(button: string): void {
-    if (!this.typingSoundEnabled) return;
+    if (!this.typingSoundEnabled) { this.logTypingAudio('mouse-down', '收到鼠标按下音效触发，但打字音效开关处于关闭状态');return; }
+    this.logTypingAudio('mouse-down', '收到鼠标按下的操作音效请求');
     try {
       const isAlt = button === 'right' || button === 'middle';
       const slot: TypingSoundSlot = isAlt ? 'mouse_down1' : 'mouse_down0';
       const rate = isAlt ? this.randRange(0.96, 0.99) : this.randRange(0.985, 1.015);
       const gain = 0.44 * this.randRange(0.94, 1.04);
-      this.playTypingSlot(slot, gain, rate, 0.24);
-    } catch {
+      this.playTypingSlot(slot, gain, rate, 0.24, 'mouse-down');
+    } catch (error) {
       // Never throw on blocked autoplay or missing audio hardware
+      this.logTypingAudio('mouse-down', '处理鼠标按下音效时发生异常', { error:String(error) }, 'warning');
     }
   }
 
   public playMouseUp(_button: string): void {
-    if (!this.typingSoundEnabled) return;
+    if (!this.typingSoundEnabled) { this.logTypingAudio('mouse-up', '收到鼠标松开音效触发，但打字音效开关处于关闭状态');return; }
+    this.logTypingAudio('mouse-up', '收到鼠标松开的操作音效请求');
     try {
       const rate = this.randRange(0.985, 1.015);
       const gain = 0.48 * this.randRange(0.94, 1.04);
-      this.playTypingSlot('mouse_up0', gain, rate, 0.24);
-    } catch {
+      this.playTypingSlot('mouse_up0', gain, rate, 0.24, 'mouse-up');
+    } catch (error) {
       // Never throw on blocked autoplay or missing audio hardware
+      this.logTypingAudio('mouse-up', '处理鼠标松开音效时发生异常', { error:String(error) }, 'warning');
     }
   }
 

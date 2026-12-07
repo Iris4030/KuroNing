@@ -34,7 +34,7 @@
             data-action="toggle-lock"
             type="button"
             data-i18n-title="menu.toggle_lock"
-            title="锁定鼠标穿透（Alt 解锁）"
+            title="锁定鼠标穿透（按住 Shift 暂时操作）"
             aria-label="Click-through lock"
           >
             <svg class="icon-unlocked" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -61,12 +61,12 @@
         </div>
       </div>
 
-      <!-- 3-Tab Segmented Bar -->
+      <!-- Four-section settings bar -->
       <div id="desktop-recovery" class="desktop-recovery hidden" role="status">
         <span id="desktop-recovery-text"></span>
         <button class="sub-action-btn" data-action="restore-desktop" type="button" data-i18n="menu.desktop_restore">恢复</button>
       </div>
-      <div class="menu-tabs menu-tabs-3" role="tablist" aria-label="Settings">
+      <div class="menu-tabs menu-tabs-4" role="tablist" aria-label="Settings">
         <button class="menu-tab-btn active" data-tab="appearance" type="button" role="tab" aria-selected="true">
           <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 3l1.9 4.6L19 9.5l-4.2 3.1L16 17.8 12 15l-4 2.8 1.2-5.2L5 9.5l5.1-1.9L12 3z"></path>
@@ -79,6 +79,12 @@
             <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"></path>
           </svg>
           <span data-i18n="menu.tab_interact">互动</span>
+        </button>
+        <button class="menu-tab-btn" data-tab="widgets" type="button" role="tab" aria-selected="false">
+          <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="8" height="8" rx="2"></rect><rect x="13" y="3" width="8" height="8" rx="2"></rect><rect x="3" y="13" width="8" height="8" rx="2"></rect><rect x="13" y="13" width="8" height="8" rx="2"></rect>
+          </svg>
+          <span data-i18n="menu.tab_widgets">小组件</span>
         </button>
         <button class="menu-tab-btn" data-tab="system" type="button" role="tab" aria-selected="false">
           <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -158,6 +164,14 @@
             </div>
           </section>
 
+          <section class="menu-card menu-card-compact" id="appearance-keyboard-host">
+            <div class="card-head"><span class="card-title">键盘与布局</span></div>
+            <div id="keyboard-layout-host"></div>
+            <div id="keyboard-orientation-host"></div>
+            <div class="setting-row" data-mac-finish><span class="setting-label">键帽颜色</span><div class="seg-control seg-2"><button class="seg-btn" data-finish="black" type="button">黑色</button><button class="seg-btn" data-finish="white" type="button">白色</button></div></div>
+          </section>
+          <section class="menu-card menu-card-compact" id="count-position-host" data-boy-tools><div class="card-head"><span class="card-title">今日次数</span></div></section>
+
           <section class="menu-card menu-card-compact" id="pointer-card">
             <div class="setting-row" id="pointer-device-row">
               <span class="setting-label" data-i18n="menu.pointer_device">指向设备</span>
@@ -221,7 +235,7 @@
 
           </section>
 
-          <!-- Card 4: Typing & Mouse Sound (Default OFF, visible on Tab 1 for all pets) -->
+          <!-- Typing sound moves to the Interaction section at startup. -->
           <section class="menu-card menu-card-compact" id="typing-sound-card">
             <button class="toggle-row" data-action="toggle-typing-sound" type="button" role="switch" aria-checked="false" id="sw-typing-sound">
               <span class="toggle-label-wrap">
@@ -240,7 +254,7 @@
         <!-- Tab 2: Interaction (Keyboard, Tail, Companion Toggles) -->
         <div class="tab-panel hidden" data-tab-panel="interact">
           <!-- Card 1: Keyboard & Tail -->
-          <section class="menu-card">
+          <section class="menu-card" id="keyboard-tail-card">
             <div class="card-head">
               <span class="card-title" data-i18n="menu.section_keyboard">键盘与尾巴</span>
             </div>
@@ -283,7 +297,7 @@
             </div>
           </section>
 
-          <section id="boy-tools-card" class="menu-card hidden" data-boy-tools></section>
+          <div id="interaction-sound-host"></div>
 
           <!-- Card 2: Companion Toggles -->
           <section class="menu-card">
@@ -309,21 +323,16 @@
             <button class="toggle-row" data-action="toggle-lock" type="button" role="switch" aria-checked="false" id="sw-lock">
               <span class="toggle-label-wrap">
                 <span class="toggle-label" data-i18n="menu.toggle_lock_short">鼠标穿透锁定</span>
-                <kbd class="kbd-chip" id="lock-kbd">Alt</kbd>
+                <kbd class="kbd-chip" id="lock-kbd">Ctrl</kbd>
               </span>
               <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
             </button>
           </section>
           <section class="menu-card device-options">
-            <div class="card-head"><span class="card-title">设备与遮挡</span></div>
-            <div class="setting-row" data-mac-finish><span class="setting-label">MacBook 配色</span><div class="seg-control seg-2"><button class="seg-btn" data-finish="black" type="button">深色</button><button class="seg-btn" data-finish="white" type="button">浅色</button></div></div>
+            <div class="card-head"><span class="card-title">交互辅助</span></div>
             <div class="setting-row"><span class="setting-label">画板</span><div class="seg-control seg-3">
               <button class="seg-btn" data-tabletmode="mouse" type="button">关闭</button><button class="seg-btn" data-tabletmode="auto" type="button">自动</button><button class="seg-btn" data-tabletmode="tablet" type="button">显示</button>
             </div></div>
-            <div class="setting-row"><span class="setting-label">悬停透明</span><div class="seg-control seg-3">
-              <button class="seg-btn" data-hoverfade="off" type="button">关闭</button><button class="seg-btn" data-hoverfade="ctrl" type="button">按住⌃</button><button class="seg-btn" data-hoverfade="locked" type="button">穿透时</button>
-            </div></div>
-            <p class="device-note">按住 Option 可临时恢复操作。提醒按钮、菜单和拖动时保持可见。</p>
           </section>
         </div>
 
@@ -346,6 +355,15 @@
             <div id="visibility-shortcut"></div>
             <div id="mac-application-mode" hidden></div>
             <p id="desktop-presence-error" class="desktop-presence-note" role="alert" hidden></p>
+          </section>
+          <section class="menu-card" id="system-device-host">
+            <div class="card-head"><span class="card-title">设备与操作</span></div>
+            <div id="system-lock-host"></div>
+            <div id="system-tablet-host"></div>
+            <div class="setting-row"><span class="setting-label">悬停透明</span><div class="seg-control seg-3">
+              <button class="seg-btn" data-hoverfade="off" type="button">关闭</button><button class="seg-btn" data-hoverfade="hover" type="button">悬停时</button><button class="seg-btn" data-hoverfade="locked" type="button">穿透时</button>
+            </div></div>
+            <p class="device-note">穿透时按住 Shift 可临时恢复操作；透明度可在外观中手动调整。</p>
           </section>
           <!-- Card 1: General Settings -->
           <section class="menu-card">
@@ -445,6 +463,11 @@
             <pre class="diagnostics-log-list hidden" id="diagnostics-log-list" aria-label="应用诊断日志"></pre>
           </section>
 
+        </div>
+
+        <div class="tab-panel hidden" data-tab-panel="widgets">
+          <div class="widgets-intro">计时器、喝水提醒和宁小葵</div>
+          <section id="boy-tools-card" class="menu-card hidden" data-boy-tools></section>
         </div>
       </div>
 

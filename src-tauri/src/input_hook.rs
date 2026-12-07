@@ -82,6 +82,7 @@ static HOOK_TX: OnceLock<mpsc::SyncSender<RawHookMsg>> = OnceLock::new();
 static KEY_EVENTS_RECEIVED: AtomicU64 = AtomicU64::new(0);
 static ALT_HELD: AtomicBool = AtomicBool::new(false);
 static CTRL_HELD: AtomicBool = AtomicBool::new(false);
+static SHIFT_HELD: AtomicBool = AtomicBool::new(false);
 static HOOKS_PAUSED: AtomicBool = AtomicBool::new(false);
 static PASSWORD_PRIVACY_ACTIVE: AtomicBool = AtomicBool::new(false);
 static PAUSE_HOTKEY_SPEC: OnceLock<std::sync::Mutex<String>> = OnceLock::new();
@@ -461,6 +462,8 @@ pub fn set_password_privacy_active(active: bool) {
 /// Release stale input after capture interruption without recording synthetic keystrokes.
 fn reset_held_input() {
     ALT_HELD.store(false, Ordering::Relaxed);
+    CTRL_HELD.store(false, Ordering::Relaxed);
+    SHIFT_HELD.store(false, Ordering::Relaxed);
     if let Some(tx) = HOOK_TX.get() { let _ = tx.send(RawHookMsg::ResetHeld); }
 }
 
@@ -693,6 +696,10 @@ fn is_ctrl_vk(vk: u32) -> bool {
     matches!(vk, 0x11 | 0xA2 | 0xA3)
 }
 
+fn is_shift_vk(vk: u32) -> bool {
+    matches!(vk, 0x10 | 0xA0 | 0xA1)
+}
+
 /// Cross-platform modifier & trigger tracker used on macOS and Linux so the user's custom
 /// global Pause/Resume hotkey works both to pause AND to resume while `HOOKS_PAUSED` is active
 /// (without forwarding any keystrokes while paused or during password privacy mode).
@@ -820,12 +827,26 @@ pub fn is_ctrl_pressed() -> bool {
     CTRL_HELD.load(Ordering::Relaxed)
 }
 
+pub fn is_shift_pressed() -> bool {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_SHIFT};
+        if unsafe { (GetAsyncKeyState(VK_SHIFT as i32) as u16 & 0x8000) != 0 } { return true; }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if macos_hook::is_shift_pressed() { return true; }
+    }
+    SHIFT_HELD.load(Ordering::Relaxed)
+}
+
 pub fn set_hooks_paused(paused: bool) {
     HOOKS_PAUSED.store(paused, Ordering::SeqCst);
     if paused { reset_held_input(); }
     if paused {
         ALT_HELD.store(false, Ordering::Relaxed);
         CTRL_HELD.store(false, Ordering::Relaxed);
+        SHIFT_HELD.store(false, Ordering::Relaxed);
         #[cfg(windows)]
         WIN_HOOK_LEFT_DOWN.store(false, Ordering::Release);
     }
@@ -1156,6 +1177,7 @@ pub fn start_global_hooks(app: AppHandle) {
                 dedup.clear();
                 ALT_HELD.store(false, Ordering::Relaxed);
                 CTRL_HELD.store(false, Ordering::Relaxed);
+                SHIFT_HELD.store(false, Ordering::Relaxed);
             };
 
         #[cfg(windows)]
@@ -1352,6 +1374,9 @@ pub fn start_global_hooks(app: AppHandle) {
                         if is_ctrl_vk(vk) {
                             CTRL_HELD.store(true, Ordering::Relaxed);
                         }
+                        if is_shift_vk(vk) {
+                            SHIFT_HELD.store(true, Ordering::Relaxed);
+                        }
                         if PASSWORD_PRIVACY_ACTIVE.load(Ordering::Relaxed) {
                             // Private keys remain tagged through exit/reconnect. Never leak their
                             // KeyUp identity when releasing stale state after sleep or privacy exit.
@@ -1396,6 +1421,13 @@ pub fn start_global_hooks(app: AppHandle) {
                             {
                                 CTRL_HELD.store(false, Ordering::Relaxed);
                             }
+                            if is_shift_vk(vk)
+                                && !(dedup.logical_pressed[0x10]
+                                    || dedup.logical_pressed[0xA0]
+                                    || dedup.logical_pressed[0xA1])
+                            {
+                                SHIFT_HELD.store(false, Ordering::Relaxed);
+                            }
                             continue;
                         }
                         if idx < suppressed_hotkey_vks.len() && suppressed_hotkey_vks[idx] {
@@ -1420,6 +1452,13 @@ pub fn start_global_hooks(app: AppHandle) {
                                 || dedup.logical_pressed[0xA3])
                         {
                             CTRL_HELD.store(false, Ordering::Relaxed);
+                        }
+                        if is_shift_vk(vk)
+                            && !(dedup.logical_pressed[0x10]
+                                || dedup.logical_pressed[0xA0]
+                                || dedup.logical_pressed[0xA1])
+                        {
+                            SHIFT_HELD.store(false, Ordering::Relaxed);
                         }
                         if emitted && !was_private {
                             emit_input(&app, InputEvent::KeyUp { vk, scan });
@@ -3456,6 +3495,7 @@ pub mod macos_hook {
     const K_HID_PAGE_KEYBOARD_OR_KEYPAD: u32 = 0x07;
 
     // CGEventFlags modifier masks
+    const FLAG_SHIFT: u64 = 0x00020000;
     const FLAG_CONTROL: u64 = 0x00040000;
     const FLAG_OPTION: u64 = 0x00080000;
 
@@ -4653,6 +4693,11 @@ pub mod macos_hook {
     pub fn is_ctrl_pressed() -> bool {
         let flags = unsafe { CGEventSourceFlagsState(K_CG_EVENT_SOURCE_STATE_COMBINED_SESSION_STATE) };
         (flags & FLAG_CONTROL) != 0
+    }
+
+    pub fn is_shift_pressed() -> bool {
+        let flags = unsafe { CGEventSourceFlagsState(K_CG_EVENT_SOURCE_STATE_COMBINED_SESSION_STATE) };
+        (flags & FLAG_SHIFT) != 0
     }
 
     pub fn is_left_mouse_down() -> bool {

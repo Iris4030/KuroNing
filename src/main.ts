@@ -96,7 +96,7 @@ interface WindowCursorInfo {
   relY: number;
   insideWindow: boolean;
   overCat: boolean;
-  altOverride?: boolean;
+  recoveryOverride?: boolean;
   hoverFade?: boolean;
 }
 
@@ -148,7 +148,7 @@ const ADMIN_HINT_DISMISSED_KEY = 'kurocat_admin_game_hint_dismissed';
 let adminHintShownThisSession = false;
 let sliderDragging = false;
 let opacitySliderDragging = false;
-let altOverride = false;
+let recoveryOverride = false;
 let lastKnownLockState: boolean | null = null;
 let syncWin7OverlayFn: ((focusMenu?: boolean) => void) | null = null;
 let tailPickerOpen = false;
@@ -171,7 +171,7 @@ let settings: AppSettings = {
   typingSoundEnabled: false,
   autostart: false,
   catBreed: 'black',
-  keyboardLayout: '65',
+  keyboardLayout: isMacPlatform() ? 'macbook' : '65',
   keyboardOrientation: 'cat',
   privacyPasswordGuard: true,
   tailKeyMode: 'smart',
@@ -214,9 +214,12 @@ const tailModeBadgeEl = document.getElementById('tail-mode-badge') as HTMLSpanEl
 const tailKeysCountEl = document.getElementById('tail-keys-count') as HTMLSpanElement;
 const engine = new KuroCatEngine(canvas);
 engine.onBoyReaction = reaction => boyReactionSound.play(reaction);
-const unlockBoyVoice = () => { if (isBoySkin(settings.catBreed)) boyReactionSound.unlock(); };
-window.addEventListener('pointerdown', unlockBoyVoice, { capture: true });
-window.addEventListener('keydown', unlockBoyVoice, { capture: true });
+const unlockUserAudio = () => {
+  catAudio.unlockTypingAudio();
+  if (isBoySkin(settings.catBreed)) boyReactionSound.unlock();
+};
+window.addEventListener('pointerdown', unlockUserAudio, { capture: true });
+window.addEventListener('keydown', unlockUserAudio, { capture: true });
 const boyTools = isMacPlatform() ? new DesktopBoyTools(engine, (x, y) => { void openContextMenu(x, y); }) : null;
 engine.onDeepSleep = () => {
   void invoke('trim_idle_memory').catch(() => {});
@@ -649,6 +652,8 @@ function applyPetOpacity(opacityVal: number | undefined): void {
   const cssOpacity = isWin7Ulw ? '1' : clamped.toFixed(3);
   canvas.style.opacity = cssOpacity;
   canvas3d.style.opacity = cssOpacity;
+  const widgets = document.getElementById('desktop-boy-tools');
+  if (widgets) widgets.style.opacity = clamped.toFixed(3);
 }
 
 let adminStatus: { supported: boolean; elevated: boolean } = { supported: false, elevated: false };
@@ -1652,11 +1657,11 @@ async function bootstrap(): Promise<void> {
   let lastPetHover = false;
   await listen<WindowCursorInfo>('kuro-cursor', (ev) => {
     const c = ev.payload;
-    altOverride = Boolean(c.altOverride);
+    recoveryOverride = Boolean(c.recoveryOverride);
     document.body.classList.toggle('hover-faded', Boolean(c.hoverFade));
     if (active3d && engine3d) engine3d.onWindowCursor(c.relX, c.relY, c.overCat);
     else engine.onWindowCursor(c.relX, c.relY, c.overCat);
-    const interactive = !settings.clickThroughLocked || altOverride;
+    const interactive = !settings.clickThroughLocked || recoveryOverride;
     const petHover = c.overCat && interactive;
     if (petHover !== lastPetHover) {
       lastPetHover = petHover;
@@ -1798,7 +1803,7 @@ async function bootstrap(): Promise<void> {
         return;
       }
     }
-    if (settings.clickThroughLocked && !altOverride && !e.altKey) return;
+    if (settings.clickThroughLocked && !recoveryOverride && !e.shiftKey) return;
     if (nativeDragActive || dragInFlight) return;
 
     const downX = e.clientX;
@@ -1891,7 +1896,7 @@ async function bootstrap(): Promise<void> {
     if (tailPickerOpen) {
       closeTailPicker();
     }
-    if (settings.clickThroughLocked && !altOverride && !e.altKey) return;
+    if (settings.clickThroughLocked && !recoveryOverride && !e.shiftKey) return;
     openContextMenu(e.clientX, e.clientY);
   };
   canvas3dContextMenuListener = handleCanvasContextMenu;

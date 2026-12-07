@@ -74,7 +74,7 @@ interface AdminStatus {
   macInputDiag?: boolean;
 }
 
-type MenuTabId = 'appearance' | 'interact' | 'system';
+type MenuTabId = 'appearance' | 'interact' | 'widgets' | 'system';
 
 let inTauri = true;
 initDiagnosticsLogger();
@@ -133,7 +133,7 @@ let settings: AppSettings = {
   typingSoundEnabled: false,
   autostart: false,
   catBreed: 'black',
-  keyboardLayout: '65',
+  keyboardLayout: isMacPlatform() ? 'macbook' : '65',
   keyboardOrientation: 'cat',
   privacyPasswordGuard: true,
   tailKeyMode: 'smart',
@@ -270,14 +270,6 @@ function bindDiagnosticsControls(): void {
   renderDiagnostics();
 }
 
-function formatBreedPillLabel(cat: CatSkinConfig): string {
-  const displayName = localizeBreedName(cat.id, cat.name, cat.builtin);
-  if (cat.emoji) {
-    return displayName.startsWith(cat.emoji) ? displayName : `${cat.emoji} ${displayName}`;
-  }
-  return `🐱 ${displayName}`;
-}
-
 function formatHeaderCatName(cat: CatSkinConfig): string {
   const emoji = cat.emoji || '🐱';
   const displayName = localizeBreedName(cat.id, cat.name, cat.builtin);
@@ -301,6 +293,32 @@ function switchTab(nextTab: MenuTabId): void {
   if (tabBodyEl) {
     tabBodyEl.scrollTop = 0;
   }
+}
+
+/** Keep each setting in its requested section without recreating controls or handlers. */
+function arrangeMenuSections(): void {
+  const appendRow = (selector: string, hostId: string) => {
+    const row = document.querySelector<HTMLElement>(selector)?.closest<HTMLElement>('.setting-row');
+    const host = document.getElementById(hostId);
+    if (row && host) host.append(row);
+  };
+  appendRow('[data-kblayout]', 'keyboard-layout-host');
+  appendRow('[data-kborient]', 'keyboard-orientation-host');
+  appendRow('[data-finish]', 'appearance-keyboard-host');
+  appendRow('[data-tabletmode]', 'system-tablet-host');
+  const lock = document.getElementById('sw-lock');
+  const lockHost = document.getElementById('system-lock-host');
+  if (lock && lockHost) lockHost.append(lock);
+
+  const keyboardCard = document.getElementById('keyboard-tail-card');
+  const keyboardTitle = keyboardCard?.querySelector<HTMLElement>('.card-title');
+  if (keyboardTitle) keyboardTitle.textContent = '尾巴拍键';
+  keyboardCard?.querySelector('.card-divider')?.remove();
+  document.querySelector('.device-options')?.remove();
+
+  const typingSound = document.getElementById('typing-sound-card');
+  const interactionSoundHost = document.getElementById('interaction-sound-host');
+  if (typingSound && interactionSoundHost) interactionSoundHost.append(typingSound);
 }
 
 function renderFooterUpdateState(customLabel?: string, ready = false): void {
@@ -365,7 +383,10 @@ function renderBreedPills(): void {
     btn.type = 'button';
     btn.className = 'breed-pill';
     btn.dataset.breed = cat.id;
-    const label = formatBreedPillLabel(cat);
+    const displayName = localizeBreedName(cat.id, cat.name, cat.builtin);
+    const label = cat.emoji && displayName.startsWith(cat.emoji)
+      ? displayName.slice(cat.emoji.length).trimStart()
+      : displayName;
     btn.textContent = label;
     btn.title = label;
     const accent = cat.accentColor || (cat.id === 'ragdoll' ? '#7ac7ff' : '#c8f538');
@@ -389,7 +410,7 @@ function syncUI(): void {
   applyDomTranslations();
 
   if (lockKbdEl) {
-    lockKbdEl.textContent = isMacPlatform() ? 'Option' : 'Alt';
+    lockKbdEl.textContent = 'Shift';
   }
 
   setToggleSwitch('sw-privacy', settings.privacyPasswordGuard !== false);
@@ -684,7 +705,7 @@ async function bootstrap(): Promise<void> {
     const tabBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-tab]');
     if (tabBtn) {
       const next = tabBtn.dataset.tab;
-      if (next === 'appearance' || next === 'interact' || next === 'system') {
+      if (next === 'appearance' || next === 'interact' || next === 'widgets' || next === 'system') {
         switchTab(next);
       }
       return;
@@ -870,11 +891,15 @@ async function bootstrap(): Promise<void> {
     const qBreed = params.get('breed');
     if (qBreed) settings.catBreed = qBreed;
     const qTab = params.get('tab');
-    if (qTab === 'appearance' || qTab === 'interact' || qTab === 'system') activeTab = qTab;
+    if (qTab === 'appearance' || qTab === 'interact' || qTab === 'widgets' || qTab === 'system') activeTab = qTab;
     catList = [...DEFAULT_BUILTIN_CATS];
   }
   document.querySelector<HTMLAnchorElement>('#my-release-link')!.href = MY_RELEASES_URL;
   new BoyToolsMenuControls(document.querySelector<HTMLElement>('#boy-tools-card')!);
+  arrangeMenuSections();
+  const countRow = document.querySelector<HTMLElement>('#boy-tools-card [data-count-position]')?.closest<HTMLElement>('.setting-row');
+  const countHost = document.getElementById('count-position-host');
+  if (countRow && countHost) countHost.append(countRow);
   syncUI();
   renderFooterUpdateState();
   switchTab(activeTab);

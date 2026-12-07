@@ -657,7 +657,7 @@ struct WindowCursorInfo {
     rel_y: f64,
     inside_window: bool,
     over_cat: bool,
-    alt_override: bool,
+    recovery_override: bool,
     hover_fade: bool,
 }
 
@@ -4135,7 +4135,7 @@ fn start_hit_test_loop(
         let mut last_cursor: (i32, i32) = (i32::MIN, i32::MIN);
         let mut last_over_cat = false;
         let mut last_inside_pet = false;
-        let mut last_alt_override = false;
+        let mut last_recovery_override = false;
         let mut last_effective_locked = false;
         let mut last_hover_fade = false;
         let mut last_cursor_emit = Instant::now() - Duration::from_secs(1);
@@ -4553,8 +4553,8 @@ fn start_hit_test_loop(
             } else if !always_on_top {
                 unix_yielded_rdp = false;
             }
-            let alt_override = input_hook::is_alt_pressed();
-            let effective_locked = locked && !alt_override;
+            let recovery_override = input_hook::is_shift_pressed();
+            let effective_locked = locked && !recovery_override;
             let over_boy_tools = !effective_locked && inside && boy_widget_bounds.lock().unwrap().iter()
                 .any(|r| rx >= r[0] && rx <= r[2] && ry >= r[1] && ry <= r[3]);
 
@@ -4586,10 +4586,10 @@ fn start_hit_test_loop(
             } else {
                 (false, false)
             };
-            // While click-through is locked (and Alt is not held), suppress petting hover so users
+            // While click-through is locked (and Shift is not held), suppress petting hover so users
             // aren't misled by squinting eyes when the cat is intentionally click-through.
             let hover_fade_active = compute_hover_fade_active(&hover_fade_mode, inside_pet, locked,
-                alt_override, input_hook::is_ctrl_pressed(),
+                recovery_override,
                 is_menu || is_drag || is_banner || picker_bounds.is_some() || over_boy_tools);
             let over_cat = if effective_locked || hover_fade_active || over_boy_tools { false } else { raw_over_cat };
 
@@ -4771,7 +4771,7 @@ fn start_hit_test_loop(
 
             let state_changed = over_cat != last_over_cat
                 || inside_pet != last_inside_pet
-                || alt_override != last_alt_override
+                || recovery_override != last_recovery_override
                 || effective_locked != last_effective_locked
                 || hover_fade_active != last_hover_fade;
             let cursor_moved = last_cursor.0 == i32::MIN
@@ -4790,7 +4790,7 @@ fn start_hit_test_loop(
                 last_cursor = (cx, cy);
                 last_over_cat = over_cat;
                 last_inside_pet = inside_pet;
-                last_alt_override = alt_override;
+                last_recovery_override = recovery_override;
                 last_effective_locked = effective_locked;
                 last_hover_fade = hover_fade_active;
                 last_cursor_emit = Instant::now();
@@ -4801,7 +4801,7 @@ fn start_hit_test_loop(
                         rel_y: pet_ry,
                         inside_window: inside_pet,
                         over_cat,
-                        alt_override,
+                        recovery_override,
                         hover_fade: hover_fade_active,
                     },
                 );
@@ -4819,7 +4819,7 @@ fn start_hit_test_loop(
                 || is_drag
                 || is_menu
                 || picker_bounds.is_some()
-                || alt_override
+                || recovery_override
             {
                 25
             } else if game_now {
@@ -6885,16 +6885,15 @@ fn compute_hover_fade_active(
     mode: &str,
     inside_pet: bool,
     click_through_locked: bool,
-    alt_override: bool,
-    ctrl_pressed: bool,
+    recovery_override: bool,
     suppressed_by_interaction: bool,
 ) -> bool {
-    if !inside_pet || alt_override || suppressed_by_interaction {
+    if !inside_pet || recovery_override || suppressed_by_interaction {
         return false;
     }
     match mode {
-        "ctrl" => ctrl_pressed,
-        "locked" => ctrl_pressed || click_through_locked,
+        "hover" => true,
+        "locked" => click_through_locked,
         _ => false,
     }
 }
@@ -6914,24 +6913,14 @@ fn get_display_sleeping() -> bool {
 #[cfg(test)]
 mod selected_upstream_tests {
     #[test]
-    fn hover_fade_active_respects_all_three_modes_and_interaction_guards() {
-        assert!(!super::compute_hover_fade_active("off", true, false, false, true, false));
-        assert!(!super::compute_hover_fade_active("off", true, true, false, true, false));
-
-        assert!(!super::compute_hover_fade_active("ctrl", true, false, false, false, false));
-        assert!(super::compute_hover_fade_active("ctrl", true, false, false, true, false));
-        assert!(super::compute_hover_fade_active("ctrl", true, true, false, true, false));
-        assert!(!super::compute_hover_fade_active("ctrl", false, false, false, true, false));
-        assert!(!super::compute_hover_fade_active("ctrl", true, false, true, true, false));
-        assert!(!super::compute_hover_fade_active("ctrl", true, false, false, true, true));
-
-        assert!(!super::compute_hover_fade_active("locked", true, false, false, false, false));
-        assert!(super::compute_hover_fade_active("locked", true, false, false, true, false));
-        assert!(super::compute_hover_fade_active("locked", true, true, false, false, false));
-        assert!(!super::compute_hover_fade_active("locked", true, true, true, false, false));
-        assert!(!super::compute_hover_fade_active("locked", true, true, true, true, false));
-        assert!(!super::compute_hover_fade_active("locked", false, true, false, false, false));
-        assert!(!super::compute_hover_fade_active("locked", true, true, false, false, true));
+    fn hover_fade_never_uses_a_modifier_key_and_respects_interaction_guards() {
+        assert!(!super::compute_hover_fade_active("off", true, false, false, false));
+        assert!(super::compute_hover_fade_active("hover", true, false, false, false));
+        assert!(!super::compute_hover_fade_active("hover", false, false, false, false));
+        assert!(!super::compute_hover_fade_active("hover", true, false, true, false));
+        assert!(!super::compute_hover_fade_active("locked", true, false, false, false));
+        assert!(super::compute_hover_fade_active("locked", true, true, false, false));
+        assert!(!super::compute_hover_fade_active("locked", true, true, false, true));
     }
     #[test]
     fn macos_display_sleep_tracker_prevents_premature_wake_while_locked() {
@@ -6985,9 +6974,9 @@ mod selected_upstream_tests {
         for id in ["65","98","108","macbook"] {
             assert_eq!(crate::config::normalize_keyboard_layout(id),id);
             let mut s=crate::config::AppSettings::default();s.keyboard_layout=id.into();
-            s.hover_fade_mode="ctrl".into();s.tablet_mode="tablet".into();s.gamepad_mode="on".into();
+            s.hover_fade_mode="hover".into();s.tablet_mode="tablet".into();s.gamepad_mode="on".into();
             let restored:crate::config::AppSettings=serde_json::from_value(serde_json::to_value(s).unwrap()).unwrap();
-            assert_eq!(restored.keyboard_layout,id);assert_eq!(restored.hover_fade_mode,"ctrl");
+            assert_eq!(restored.keyboard_layout,id);assert_eq!(restored.hover_fade_mode,"hover");
             assert_eq!(restored.tablet_mode,"tablet");assert_eq!(restored.gamepad_mode,"on");
         }
     }

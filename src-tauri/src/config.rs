@@ -99,7 +99,9 @@ pub fn normalize_language(raw: &str) -> String {
 }
 
 pub fn default_keyboard_layout() -> String {
-    if cfg!(feature = "layout-108") {
+    if cfg!(target_os = "macos") {
+        "macbook".to_string()
+    } else if cfg!(feature = "layout-108") {
         "108".to_string()
     } else {
         "65".to_string()
@@ -323,6 +325,7 @@ pub fn load_settings() -> AppSettings {
             parsed.gamepad_mode = "off".into();
             parsed.visibility_hotkey = visibility_hotkey_for_platform(&parsed, visibility_hotkey_platform());
             parsed.opacity = normalize_opacity(parsed.opacity);
+            parsed.hover_fade_mode = normalize_hover_fade_mode(&parsed.hover_fade_mode);
             parsed.tail_key_mode = normalize_tail_key_mode(&parsed.tail_key_mode);
             parsed.tail_key_ids = normalize_tail_key_ids(&parsed.tail_key_ids);
             parsed.render_mode = normalize_render_mode(&parsed.render_mode);
@@ -691,7 +694,7 @@ pub fn default_hover_fade_mode() -> String {
 
 pub fn normalize_hover_fade_mode(raw: &str) -> String {
     match raw.trim().to_ascii_lowercase().as_str() {
-        "ctrl" => "ctrl".to_string(),
+        "hover" => "hover".to_string(),
         "locked" => "locked".to_string(),
         _ => "off".to_string(),
     }

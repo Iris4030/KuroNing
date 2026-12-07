@@ -25,6 +25,13 @@ export function syncCountPositionView(root: ParentNode, position: 'below' | 'bub
   });
 }
 
+export function syncSunflowerSettingsView(root: ParentNode, enabled: boolean): void {
+  root.querySelectorAll<HTMLButtonElement>('[data-sunflower-enabled]').forEach(button => {
+    const active = (button.dataset.sunflowerEnabled === 'true') === enabled;
+    button.classList.toggle('active', active);button.setAttribute('aria-pressed', String(active));
+  });
+}
+
 export function syncWaterSettingsView(root: ParentNode, state: WaterSettingsState): void {
   root.querySelectorAll<HTMLButtonElement>('[data-water-enabled]').forEach(button => {
     const active = (button.dataset.waterEnabled === 'true') === state.enabled;

@@ -1,4 +1,4 @@
-import { watchAudioContext } from './diagnosticsLogger';
+import { logDiagnostic, logDiagnosticThrottled, watchAudioContext } from './diagnosticsLogger';
 
 interface SavedSound { name: string; blob: Blob }
 const DATABASE = 'kuroning-countdown-sound';
@@ -65,7 +65,11 @@ export class CountdownSound {
       if (selection === this.selection && saved?.blob instanceof Blob && saved.blob.size <= MAX_BYTES) {
         this.use(saved);
       }
-    } catch { /* Default chime remains available if browser file storage is blocked. */ }
+    } catch (error) {
+      logDiagnostic('countdown-audio', '恢复本地提示音配置失败，将使用默认提示音', {
+        error:error instanceof Error ? error.message : String(error),
+      }, 'warning');
+    }
     finally { db?.close(); }
   }
 
@@ -117,48 +121,110 @@ export class CountdownSound {
 
   /** Called inside a user click so later completion can play without a popup. */
   public unlock(): void {
-    if (this.volume <= 0) return;
+    if (this.volume <= 0) {
+      logDiagnosticThrottled('countdown-audio-unlock-muted', 'countdown-audio', '提示音解锁被跳过：音量为零',
+        { volume:this.volume }, 10_000, 'info');
+      return;
+    }
     try {
       if (this.audio) {
         const audio = this.audio;
         audio.muted = true;
-        void audio.play().then(() => { audio.pause();audio.currentTime = 0;audio.muted = false; })
-          .catch(() => { audio.muted = false; });
+        void audio.play().then(() => {
+          audio.pause();audio.currentTime = 0;audio.muted = false;
+          logDiagnosticThrottled('countdown-audio-unlocked-html', 'countdown-audio', '本地提示音播放权限已解锁',
+            { route:'html-audio', volume:this.volume }, 10_000, 'info');
+        }).catch(error => {
+          audio.muted = false;
+          logDiagnosticThrottled('countdown-audio-unlock-html-failed', 'countdown-audio', '解锁本地提示音失败',
+            { route:'html-audio', error:error instanceof Error ? error.message : String(error) }, 5_000, 'warning');
+        });
         return;
       }
       const context = this.getContext();
       this.clearIdleSuspendTimer();
-      void context.resume().then(() => this.scheduleIdleSuspend()).catch(() => {});
-    } catch { /* The visual reminder still works without an audio device. */ }
+      void context.resume().then(() => {
+        logDiagnosticThrottled('countdown-audio-unlocked-web', 'countdown-audio', '倒计时音频上下文已解锁',
+          { route:'web-audio', state:context.state, volume:this.volume }, 10_000, 'info');
+        this.scheduleIdleSuspend();
+      }).catch(error => logDiagnosticThrottled('countdown-audio-unlock-web-failed', 'countdown-audio',
+        '解锁倒计时音频上下文失败', { route:'web-audio', state:context.state,
+          error:error instanceof Error ? error.message : String(error) }, 5_000, 'warning'));
+    } catch (error) {
+      logDiagnostic('countdown-audio', '解锁倒计时提示音时发生异常', {
+        error:error instanceof Error ? error.message : String(error),
+      }, 'warning');
+    }
   }
 
   public async play(): Promise<void> {
     this.stop();
     this.clearIdleSuspendTimer();
     const version = this.playVersion;
-    if (this.volume <= 0) return;
+    if (this.volume <= 0) {
+      logDiagnosticThrottled('countdown-audio-muted', 'countdown-audio', '提示音未播放：音量为零',
+        { volume:this.volume }, 10_000, 'info');
+      return;
+    }
     if (this.audio) {
       this.audio.muted = false;this.audio.volume = this.volume;this.audio.currentTime = 0;
-      await this.audio.play();
+      logDiagnosticThrottled('countdown-audio-play-request-html', 'countdown-audio', '收到倒计时提示音播放请求',
+        { route:'html-audio', volume:this.volume, audioReadyState:this.audio.readyState }, 5_000, 'info');
+      try { await this.audio.play(); }
+      catch (error) {
+        logDiagnostic('countdown-audio', '本地提示音播放失败', { route:'html-audio', volume:this.volume,
+          audioReadyState:this.audio.readyState, error:error instanceof Error ? error.message : String(error) }, 'warning');
+        throw error;
+      }
       if (version !== this.playVersion) return;
+      logDiagnosticThrottled('countdown-audio-play-started-html', 'countdown-audio', '本地提示音已开始播放',
+        { route:'html-audio', volume:this.volume, audioReadyState:this.audio.readyState }, 5_000, 'info');
       this.stopTimer = setTimeout(() => this.stop(), 15_000);
       return;
     }
-    const context = this.getContext();
-    await context.resume();
+    let context: AudioContext;
+    try { context = this.getContext(); }
+    catch (error) {
+      logDiagnostic('countdown-audio', '倒计时提示音无法创建音频上下文', {
+        route:'web-audio', volume:this.volume, error:error instanceof Error ? error.message : String(error),
+      }, 'warning');
+      throw error;
+    }
+    logDiagnosticThrottled('countdown-audio-play-request-web', 'countdown-audio', '收到倒计时提示音播放请求',
+      { route:'web-audio', volume:this.volume, contextState:context.state }, 5_000, 'info');
+    try { await context.resume(); }
+    catch (error) {
+      logDiagnostic('countdown-audio', '倒计时音频上下文恢复失败，提示音无法播放', {
+        route:'web-audio', volume:this.volume, contextState:context.state,
+        error:error instanceof Error ? error.message : String(error),
+      }, 'warning');
+      throw error;
+    }
     if (version !== this.playVersion) return;
     const ctx = context;
-    for (const [offset, frequency] of [[0, 660], [0.38, 880], [0.76, 660]]) {
-      const oscillator = ctx.createOscillator(), gain = ctx.createGain(), at = ctx.currentTime + offset;
-      oscillator.type = 'sine';oscillator.frequency.value = frequency;
-      gain.gain.setValueAtTime(0, at);gain.gain.linearRampToValueAtTime(this.volume * 0.18, at + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.001, at + 0.42);
-      oscillator.connect(gain);gain.connect(ctx.destination);
-      oscillator.onended = () => { oscillator.disconnect();gain.disconnect();
-        this.oscillators = this.oscillators.filter(o => o !== oscillator);
-        this.scheduleIdleSuspend(); };
-      this.oscillators.push(oscillator);oscillator.start(at);oscillator.stop(at + 0.44);
+    try {
+      for (const [offset, frequency] of [[0, 660], [0.38, 880], [0.76, 660]]) {
+        const oscillator = ctx.createOscillator(), gain = ctx.createGain(), at = ctx.currentTime + offset;
+        oscillator.type = 'sine';oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(0, at);gain.gain.linearRampToValueAtTime(this.volume * 0.18, at + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, at + 0.42);
+        oscillator.connect(gain);gain.connect(ctx.destination);
+        oscillator.onended = () => { oscillator.disconnect();gain.disconnect();
+          this.oscillators = this.oscillators.filter(o => o !== oscillator);
+          this.scheduleIdleSuspend(); };
+        this.oscillators.push(oscillator);oscillator.start(at);oscillator.stop(at + 0.44);
+      }
+    } catch (error) {
+      logDiagnostic('countdown-audio', '创建或启动倒计时提示音振荡器失败', {
+        route:'web-audio', volume:this.volume, contextState:context.state,
+        scheduledOscillators:this.oscillators.length,
+        error:error instanceof Error ? error.message : String(error),
+      }, 'warning');
+      this.stop();
+      throw error;
     }
+    logDiagnosticThrottled('countdown-audio-play-started-web', 'countdown-audio', '倒计时提示音已提交播放',
+      { route:'web-audio', volume:this.volume, contextState:context.state, oscillatorCount:this.oscillators.length }, 5_000, 'info');
   }
 
   public stop(): void {

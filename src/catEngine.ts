@@ -597,6 +597,7 @@ export class KuroCatEngine {
     return { ...positionBoyClock(viewport, keyboard, headBounds, scale,
       Math.max(0, Math.min(1, this.peekAmount)), this.peekVisualEdge === 'left' ? 'left' : 'right', dogBounds),
       mouse: this.peekAmount < 0.35 ? mouse : undefined,
+      keyboardBounds: keyboard,
       obstacles: [headBounds, dogBounds, bodyBounds, ...(this.peekAmount<0.78?[keyboard]:[]), ...(this.peekAmount<0.35?[mouse]:[])] };
   }
 
@@ -1109,7 +1110,7 @@ export class KuroCatEngine {
   }
 
   public setKeyboardConfig(layout: KeyboardLayoutId, orientation: KeyboardOrientation, white = false): void {
-    this.whiteKeyboard = white && layout === 'macbook';
+    this.whiteKeyboard = white;
     const nextLayout: KeyboardLayoutId = normalizeKeyboardLayout(layout);
     const nextOrientation: KeyboardOrientation = orientation === 'viewer' ? 'viewer' : 'cat';
     const layoutChanged = this.keyboardLayout !== nextLayout;
@@ -3038,7 +3039,7 @@ export class KuroCatEngine {
     this.tailGlanceAmount += ((tailGlanceNow ? 1 : 0) - this.tailGlanceAmount) * (1 - Math.exp(-12 * dt));
     if (this.tailGlanceAmount < 0.004 && !tailGlanceNow) this.tailGlanceAmount = 0;
 
-    const sleepAfterMs = this.embedded ? 20_000 : 28_000;
+    const sleepAfterMs = this.embedded ? 16_000 : 24_000;
     const idleMs = now - this.lastInputAt;
     const blockingSleep =
       scruffWanted ||
@@ -5588,17 +5589,21 @@ export class KuroCatEngine {
       const y = -innerH / 2 + screenRowTop * rowH + gap * 0.5 + press * 2.0;
       const h = rSpan * rowH - gap - 0.8;
 
-      let topColor = mac ? finish.top : '#f8f8f5';
-      let sideColor = mac ? finish.side : '#d0d2cc';
+      let topColor = mac ? finish.top : this.whiteKeyboard ? '#f4f2eb' : '#292c32';
+      let sideColor = mac ? finish.side : this.whiteKeyboard ? '#c5c2b9' : '#17191e';
       if (press > 0.14) {
-        topColor = this.customSkin
+        topColor = this.catBreed === 'test-boy'
+          ? '#f9ca35'
+          : this.customSkin
           ? this.customSkin.accentColor
           : false
             ? '#5cc8ff'
             : false
               ? '#7ac7ff'
               : '#d2f244';
-        sideColor = this.customSkin
+        sideColor = this.catBreed === 'test-boy'
+          ? '#d6a51d'
+          : this.customSkin
           ? this.customSkin.accentSideColor
           : false
             ? '#2563eb'
@@ -5612,13 +5617,13 @@ export class KuroCatEngine {
         topColor = '#f4a524';
         sideColor = '#c27a10';
       } else if (key.accent === 'mod') {
-        topColor = '#efefeb';
-        sideColor = '#c7c9c3';
+        topColor = this.whiteKeyboard ? '#dedbd2' : '#41444b';
+        sideColor = this.whiteKeyboard ? '#c7c4bb' : '#25272d';
       }
 
       // When overdrawing an animated key onto the cached base, paint the inner keybed strip behind it
       if (press > 0.01) {
-        targetCtx.fillStyle = mac ? finish.plate : '#d4d6d1';
+        targetCtx.fillStyle = mac ? finish.plate : this.whiteKeyboard ? '#b8bab6' : '#3a3c43';
         targetCtx.fillRect(x - 0.4, -innerH / 2 + screenRowTop * rowH + gap * 0.5 - 0.4, w + 0.8, h + 3.8);
       }
 
@@ -5687,7 +5692,7 @@ export class KuroCatEngine {
           ? '#111214'
           : key.accent === 'orange'
             ? '#ffffff'
-            : '#2c2f36';
+            : this.whiteKeyboard ? '#303238' : '#f4f2eb';
         targetCtx.textAlign = 'center';
         targetCtx.textBaseline = 'middle';
         targetCtx.fillText(legend, 0, 0);
@@ -5731,19 +5736,19 @@ export class KuroCatEngine {
             cg.shadowBlur = 11;
             cg.shadowOffsetY = 5;
           }
-          cg.fillStyle = '#191a1e';
+          cg.fillStyle = this.whiteKeyboard ? '#a7a9aa' : '#191a1e';
           this.trapezoidPath(cg, topHalfW, botHalfW, -halfH + 3.5, halfH + 5.5, 6.5);
           cg.fill();
           cg.restore();
 
-          cg.fillStyle = mac ? finish.shell : '#24262c';
-          cg.strokeStyle = '#363840';
+          cg.fillStyle = mac ? finish.shell : this.whiteKeyboard ? '#d8d9d6' : '#24262c';
+          cg.strokeStyle = mac ? '#363840' : this.whiteKeyboard ? '#a9acae' : '#363840';
           cg.lineWidth = 1.1;
           this.trapezoidPath(cg, topHalfW, botHalfW, -halfH, halfH, 6.5);
           cg.fill();
           cg.stroke();
 
-          cg.fillStyle = mac ? finish.plate : '#d4d6d1';
+          cg.fillStyle = mac ? finish.plate : this.whiteKeyboard ? '#b8bab6' : '#3a3c43';
           this.trapezoidPath(cg, topHalfW - 5, botHalfW - 5, -halfH + 4, halfH - 4, 3.5);
           cg.fill();
 
@@ -5773,19 +5778,19 @@ export class KuroCatEngine {
         ctx.shadowBlur = 0; /* perf: no per-frame blur */
         ctx.shadowOffsetY = 5;
       }
-      ctx.fillStyle = '#191a1e';
+      ctx.fillStyle = this.whiteKeyboard ? '#a7a9aa' : '#191a1e';
       this.trapezoidPath(ctx, topHalfW, botHalfW, -halfH + 3.5, halfH + 5.5, 6.5);
       ctx.fill();
       ctx.restore();
 
-      ctx.fillStyle = mac ? finish.shell : '#24262c';
+      ctx.fillStyle = mac ? finish.shell : this.whiteKeyboard ? '#d8d9d6' : '#24262c';
       ctx.strokeStyle = pickerAccentTop;
       ctx.lineWidth = 2.0;
       this.trapezoidPath(ctx, topHalfW, botHalfW, -halfH, halfH, 6.5);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = mac ? finish.plate : '#d4d6d1';
+      ctx.fillStyle = mac ? finish.plate : this.whiteKeyboard ? '#b8bab6' : '#3a3c43';
       this.trapezoidPath(ctx, topHalfW - 5, botHalfW - 5, -halfH + 4, halfH - 4, 3.5);
       ctx.fill();
 

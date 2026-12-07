@@ -1,7 +1,9 @@
 import type { BoyClockAnchor } from './boyClockLayout';
 
 interface Bounds { left:number;top:number;right:number;bottom:number }
-export const SUNFLOWER_CLOCK_HEIGHT_RATIO = 1.5;
+// The transparent crop includes stem and leaves. At 2.0× clock height the
+// visible pot is approximately the same width as the timer face.
+export const SUNFLOWER_CLOCK_HEIGHT_RATIO = 2.0;
 
 /** One client-pixel anchor for the clock, flower and cup in a rendered frame. */
 export function prepareBoyAccessoryAnchor(anchor: BoyClockAnchor | null, viewport: Bounds): BoyClockAnchor | null {

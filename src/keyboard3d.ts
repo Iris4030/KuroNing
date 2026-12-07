@@ -348,7 +348,7 @@ function getKeycapAtlas(
   c.width = atlasW;
   c.height = atlasH;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#f9f8f3';
+    g.fillStyle = white ? '#f4f2eb' : '#292c32';
   g.fillRect(0, 0, atlasW, atlasH);
 
   const rects = new Map<string, [number, number, number, number]>();
@@ -362,8 +362,14 @@ function getKeycapAtlas(
     const ox = col * CELL;
     const oy = row * CELL;
 
-    g.fillStyle =
-      item.accent === 'orange' ? '#f59b2e' : item.accent === 'mod' ? '#e6e4db' : '#f9f8f3';
+    const finish = macbookFinishes[white ? 'white' : 'black'];
+    g.fillStyle = layoutId === 'macbook'
+      ? finish.top
+      : item.accent === 'orange'
+        ? '#f59b2e'
+        : item.accent === 'mod'
+          ? (white ? '#dedbd2' : '#41444b')
+          : (white ? '#f4f2eb' : '#292c32');
     g.fillRect(ox, oy, CELL, CELL);
 
     // Sculpted concave PBT keycap sheen
@@ -374,7 +380,6 @@ function getKeycapAtlas(
     g.fillRect(ox, oy, CELL, CELL);
 
     if (layoutId === 'macbook') {
-      const finish = macbookFinishes[white ? 'white' : 'black'];
       g.fillStyle = finish.top;
       g.fillRect(ox, oy, CELL, CELL);
       g.save();
@@ -392,7 +397,7 @@ function getKeycapAtlas(
       const len = item.label.length;
       const fontSize = len >= 4 ? 22 : len === 3 ? 26 : len === 2 ? 32 : 39;
       g.font = `700 ${fontSize}px "Segoe UI", system-ui, sans-serif`;
-      g.fillStyle = item.accent === 'orange' ? '#ffffff' : '#2b2d34';
+      g.fillStyle = item.accent === 'orange' ? '#ffffff' : (white ? '#2b2d34' : '#f4f2eb');
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillText(item.label, 0, 1.5);
@@ -785,6 +790,7 @@ export class KeyboardAndMouse3D {
   );
   private readonly dotMatrix = new THREE.Matrix4();
   private hitColor = new THREE.Color('#d4f044');
+  private keyHitColor = new THREE.Color('#d4f044');
   private rightBtnColor = new THREE.Color('#ff7b3b');
   private boardH = 0.115;
   private capH = 0.056;
@@ -1879,8 +1885,9 @@ export class KeyboardAndMouse3D {
     this.tabletPadDirty = false;
   }
 
-  public setAccentColors(primaryHex: string, rightHex: string): void {
+  public setAccentColors(primaryHex: string, rightHex: string, keyHex = primaryHex): void {
     this.hitColor.set(primaryHex);
+    this.keyHitColor.set(keyHex);
     this.rightBtnColor.set(rightHex);
     this.leftBtnMat.color.set(primaryHex);
     this.rightBtnMat.color.set(rightHex);
@@ -1914,7 +1921,6 @@ export class KeyboardAndMouse3D {
   }
 
   public rebuildBoard(layoutId: KeyboardLayoutId, orientation: KeyboardOrientation, white = false): void {
-    white = white && layoutId === 'macbook';
     // Skip redundant rebuild if nothing changed and meshes already exist
     if (
       this.sideInstanced &&
@@ -1928,6 +1934,9 @@ export class KeyboardAndMouse3D {
     this.whiteKeyboard = white;
     const finish = macbookFinishes[white ? 'white' : 'black'];
     this.macSideColor.set(white ? finish.side : '#18191c');
+    this.sideColorBase.set(white ? '#c5c2b9' : '#17191e');
+    this.sideColorMod.set(white ? '#aaa79f' : '#25272d');
+    this.sideColorOrange.set(white ? '#c4741a' : '#a85f10');
     this.layoutId = layoutId;
     this.orientation = orientation;
     this.keys.clear();
@@ -1993,9 +2002,9 @@ export class KeyboardAndMouse3D {
     const bezelGeo = makeRoundedSlabGeo(W - 0.014, D - 0.014, 0.014, 0.060, this.boardH - 0.008);
     const plateGeo = makeRoundedSlabGeo(W - 0.062, D - 0.062, 0.008, 0.044, this.boardH + 0.004);
     const chassisGeo = mergeStaticGeometries([
-      { geo: baseGeo, color: mac ? finish.base : '#202229' },
-      { geo: bezelGeo, color: mac ? finish.bezel : '#2c2f38' },
-      { geo: plateGeo, color: mac ? finish.plate : '#181a20' },
+      { geo: baseGeo, color: mac ? finish.base : white ? '#b8babd' : '#202229' },
+      { geo: bezelGeo, color: mac ? finish.bezel : white ? '#d9dbdd' : '#2c2f38' },
+      { geo: plateGeo, color: mac ? finish.plate : white ? '#a6a9ad' : '#181a20' },
     ]);
     if (mac) {
       // Bake a broad anodized-aluminum highlight into the shared chassis vertex colors.
@@ -2318,7 +2327,7 @@ export class KeyboardAndMouse3D {
         this.topInstanced.setMatrixAt(k.index, this.tmpMat);
         matrixDirty = true;
 
-        this.tmpCol.copy(this.whiteColor).lerp(this.hitColor, k.glow * 0.90);
+        this.tmpCol.copy(this.whiteColor).lerp(this.keyHitColor, k.glow * 0.90);
         const off = k.index * 3;
         this.topTintArray[off] = this.tmpCol.r;
         this.topTintArray[off + 1] = this.tmpCol.g;

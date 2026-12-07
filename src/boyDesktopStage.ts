@@ -227,16 +227,16 @@ if (import.meta.env.DEV) void (async () => {
 })().then(result => report({ type: 'boy-preview-checks', ...result })).catch(error => report({ type: 'boy-preview-checks', passed: false, text: String(error) }));
 
 // Visual hover-fade simulation. Native click-through is verified by the desktop hit-test policy.
-let previewPointer={x:-1,y:-1,ctrl:false,alt:false,buttons:0};
+let previewPointer={x:-1,y:-1,shift:false,buttons:0};
 function updateHoverPreview(){
   const r=canvas.getBoundingClientRect();
   const inside=previewPointer.x>=r.left&&previewPointer.x<=r.right&&previewPointer.y>=r.top&&previewPointer.y<=r.bottom;
   const at=document.elementFromPoint(previewPointer.x,previewPointer.y);
   const tool=Boolean(at?.closest('#clock-widget,#water-widget,#clock-reminder,.water-actions'));
-  document.body.classList.toggle('hover-faded',hoverFadeActive(deviceSettings.hoverFadeMode,inside,Boolean(deviceSettings.clickThroughLocked),previewPointer.ctrl,previewPointer.alt,previewPointer.buttons!==0||tool||Boolean(engine.isDragging)));
+  document.body.classList.toggle('hover-faded',hoverFadeActive(deviceSettings.hoverFadeMode,inside,Boolean(deviceSettings.clickThroughLocked),previewPointer.shift,previewPointer.buttons!==0||tool||Boolean(engine.isDragging)));
 }
-window.addEventListener('pointermove',e=>{previewPointer={x:e.clientX,y:e.clientY,ctrl:e.ctrlKey,alt:e.altKey,buttons:e.buttons};updateHoverPreview();},{capture:true});
-window.addEventListener('keydown',e=>{previewPointer.ctrl=e.ctrlKey;previewPointer.alt=e.altKey;updateHoverPreview();},{capture:true});
-window.addEventListener('keyup',e=>{previewPointer.ctrl=e.ctrlKey;previewPointer.alt=e.altKey;updateHoverPreview();},{capture:true});
-window.addEventListener('blur',()=>{previewPointer.ctrl=false;previewPointer.alt=false;previewPointer.buttons=0;updateHoverPreview();});
+window.addEventListener('pointermove',e=>{previewPointer={x:e.clientX,y:e.clientY,shift:e.shiftKey,buttons:e.buttons};updateHoverPreview();},{capture:true});
+window.addEventListener('keydown',e=>{previewPointer.shift=e.shiftKey;updateHoverPreview();},{capture:true});
+window.addEventListener('keyup',e=>{previewPointer.shift=e.shiftKey;updateHoverPreview();},{capture:true});
+window.addEventListener('blur',()=>{previewPointer.shift=false;previewPointer.buttons=0;updateHoverPreview();});
 window.addEventListener('pointerleave',()=>{previewPointer.x=-1;previewPointer.y=-1;updateHoverPreview();});

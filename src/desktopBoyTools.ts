@@ -14,6 +14,8 @@ import type { BoyClockAnchor } from './boyClockLayout';
 import { logDiagnostic } from './diagnosticsLogger';
 import './desktopBoyTools.css';
 
+const SUNFLOWER_ENABLED_KEY = 'kuroning-sunflower-enabled';
+
 /** The canvas window owns the timer; the original right-click menu edits it. */
 export class DesktopBoyTools {
   private root = document.createElement('div');
@@ -23,6 +25,7 @@ export class DesktopBoyTools {
   private anchor: BoyClockAnchor | null = null;
   private ready = false;
   private active = false;
+  private sunflowerEnabled = true;
   private boundsSignature = '';
   private stateSignature = '';
   private bridge = createBoyToolsBridge();
@@ -39,7 +42,9 @@ export class DesktopBoyTools {
     </div>`;
     document.body.append(this.root);
     this.readAnchor();
-    this.sunflower = new SunflowerWidget(this.root.querySelector<HTMLElement>('#clock-widget')!, () => this.anchor);
+    try { this.sunflowerEnabled = localStorage.getItem(SUNFLOWER_ENABLED_KEY) !== 'false'; } catch { /* Enabled by default. */ }
+    this.sunflower = new SunflowerWidget(this.root, () => this.anchor);
+    this.sunflower.setEnabled(this.sunflowerEnabled);
     try { dailyTypingDisplay.position = localStorage.getItem('kuroning-boy-count-position') === 'bubble' ? 'bubble' : 'below'; } catch { /* Optional. */ }
     syncCountPositionView(this.card, dailyTypingDisplay.position);
     this.card.querySelectorAll<HTMLButtonElement>('[data-count-position]').forEach(button => button.onclick = () => {
@@ -113,6 +118,11 @@ export class DesktopBoyTools {
       try { localStorage.setItem('kuroning-boy-count-position', action.value); } catch { /* Optional. */ }
       this.engine.resize();
     } else if(action.type==='water') this.water.apply(action.action);
+    else if(action.type==='sunflower-enabled') {
+      this.sunflowerEnabled = action.value;
+      this.sunflower.setEnabled(action.value);
+      try { localStorage.setItem(SUNFLOWER_ENABLED_KEY, String(action.value)); } catch { /* Optional. */ }
+    }
     else await this.clock.applySettingsAction(action);
     this.reposition();
     this.publish(this.clock.getSettingsState());
@@ -120,7 +130,8 @@ export class DesktopBoyTools {
 
   private publish(state: ClockSettingsState, force = false): void {
     if(!this.ready)return;
-    const snapshot = { ...state, available: this.active, countPosition: dailyTypingDisplay.position,water:this.water.getState() };
+    const snapshot = { ...state, available: this.active, sunflowerEnabled:this.sunflowerEnabled,
+      countPosition: dailyTypingDisplay.position,water:this.water.getState() };
     const signature = JSON.stringify(snapshot);
     if (!force && signature === this.stateSignature) return;
     this.stateSignature = signature;void this.bridge?.publish(snapshot).catch(() => {});

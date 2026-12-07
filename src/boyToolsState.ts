@@ -18,6 +18,7 @@ export type ClockSettingsAction =
 export type BoyToolsAction = ClockSettingsAction
   | { type: 'get-state' }
   | { type: 'water'; action: WaterSettingsAction }
+  | { type: 'sunflower-enabled'; value: boolean }
   | { type: 'count-position'; value: 'below' | 'bubble' };
 
 export interface ClockSettingsState {
@@ -34,6 +35,7 @@ export interface ClockSettingsState {
 
 export interface BoyToolsState extends ClockSettingsState {
   available: boolean;
+  sunflowerEnabled: boolean;
   countPosition: 'below' | 'bubble';
   water: WaterSettingsState;
 }

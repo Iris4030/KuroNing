@@ -203,13 +203,13 @@ fn build_tray_menu(
     let kb_cat = MenuItem::with_id(app, "kb_cat", t(lang, "tray.kb_cat"), true, None::<&str>)?;
     let kb_viewer = MenuItem::with_id(app, "kb_viewer", t(lang, "tray.kb_viewer"), true, None::<&str>)?;
     let hover_off=MenuItem::with_id(app,"hover_fade_off","悬停透明：关闭",true,None::<&str>)?;
-    let hover_ctrl=MenuItem::with_id(app,"hover_fade_ctrl","悬停透明：按住 Ctrl",true,None::<&str>)?;
+    let hover_cursor=MenuItem::with_id(app,"hover_fade_hover","悬停透明：鼠标经过时",true,None::<&str>)?;
     let hover_locked=MenuItem::with_id(app,"hover_fade_locked","悬停透明：锁定穿透时",true,None::<&str>)?;
     let kb_menu = Submenu::with_items(
         app,
         t(lang, "tray.kb_menu"),
         true,
-        &[&kb_65, &kb_98, &kb_108, &kb_macbook, &hover_off, &hover_ctrl, &hover_locked, &kb_sep, &kb_cat, &kb_viewer],
+        &[&kb_65, &kb_98, &kb_108, &kb_macbook, &hover_off, &hover_cursor, &hover_locked, &kb_sep, &kb_cat, &kb_viewer],
     )?;
 
     let tail_smart = MenuItem::with_id(app, "tail_smart", t(lang, "tray.tail_smart"), true, None::<&str>)?;
@@ -715,9 +715,9 @@ pub fn setup_tray(app: &AppHandle, initial: &AppSettings) -> tauri::Result<()> {
                 "scale_100" => apply_scale_and_save(app, 1.0),
                 "scale_125" => apply_scale_and_save(app, 1.25),
                 "scale_150" => apply_scale_and_save(app, 1.5),
-                "hover_fade_off" | "hover_fade_ctrl" | "hover_fade_locked" => {
+                "hover_fade_off" | "hover_fade_hover" | "hover_fade_locked" => {
                     let id=event.id().as_ref();let updated={let mut s=state.settings.lock().unwrap();
-                        s.hover_fade_mode=if id.ends_with("ctrl"){"ctrl"}else if id.ends_with("locked"){"locked"}else{"off"}.into();
+                        s.hover_fade_mode=if id.ends_with("hover"){"hover"}else if id.ends_with("locked"){"locked"}else{"off"}.into();
                         crate::config::save_settings(&s);s.clone()};let _=app.emit("kuro-settings",updated);
                 }
                 "kb_98" => apply_keyboard_layout_and_save(app,"98"),

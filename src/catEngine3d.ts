@@ -2425,7 +2425,7 @@ export class KuroCatEngine3D {
     const p = resolveFurPalette3D(skin, this.renderStyle);
     this.currentPalette = p;
     this.furSystem.applyPalette(p, skin.spots || []);
-    this.desk.setAccentColors(p.accent, p.accentRight);
+    this.desk.setAccentColors(p.accent, p.accentRight, skin.id === 'test-boy' ? '#f9ca35' : p.accent);
     this.desk.setStyle(this.renderStyle);
 
     this.toeMat.color.set(p.toe);
@@ -2580,7 +2580,7 @@ export class KuroCatEngine3D {
       asleep: this.asleep,
       sleepAmt: this.sleepAmt,
       idleSec: Math.max(0, this.elapsed - this.lastInput),
-      sleepAfterSec: this.embedded ? 18 : 28,
+      sleepAfterSec: this.embedded ? 16 : 24,
     };
   }
 
@@ -3491,7 +3491,7 @@ export class KuroCatEngine3D {
     this.tailGlanceAmt += ((tailGlanceNow ? 1 : 0) - this.tailGlanceAmt) * approach(12, dt);
     if (this.tailGlanceAmt < 0.004 && !tailGlanceNow) this.tailGlanceAmt = 0;
 
-    const sleepAfterSec = this.embedded ? 20 : 28;
+    const sleepAfterSec = this.embedded ? 16 : 24;
     const idleSec = t - this.lastInput;
     const blockingSleep =
       scruffWanted ||

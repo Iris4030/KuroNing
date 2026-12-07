@@ -36,29 +36,48 @@ export function nextSunflowerUpdate(date: Date): number {
 }
 
 type Bounds = { left: number; top: number; right: number; bottom: number };
-export function positionSunflower(clock: Bounds, viewport: Bounds, anchor: BoyClockAnchor, aspect: number) {
-  const height=anchor.size*SUNFLOWER_CLOCK_HEIGHT_RATIO,width=height*aspect,gap=6*anchor.scale;
-  if (anchor.peek !== 'none') return {
-    x:anchor.peek==='left'?clock.right+gap:clock.left-gap-width,
-    y:clock.bottom-height,width,height,
-  };
-  // User's red box: above the keyboard's right corner, left of the timer.
-  // The display size fits the box, with no timer/flower overlap. Only the normal
-  // pose needs a fallback at tiny scales; peeking always follows the shared row.
-  const x=clock.left-anchor.size*.75-width/2;
-  const fit=(p:{x:number;y:number})=>({
-    x:Math.max(viewport.left,Math.min(viewport.right-width,p.x)),
+export interface SunflowerPlacement {
+  x: number; y: number; right: number; bottom: number; width: number; height: number; slot: string;
+}
+
+/**
+ * Anchor the flower to stable keyboard/timer geometry. Moving head, dog and arm
+ * bounds are deliberately excluded: scoring those every frame made the flower
+ * switch sides while the character animated.
+ */
+export function positionSunflower(clock: Bounds, viewport: Bounds, anchor: BoyClockAnchor,
+  aspect: number, previousSlot?: string): SunflowerPlacement {
+  const height=anchor.size*SUNFLOWER_CLOCK_HEIGHT_RATIO,width=height*aspect,gap=Math.max(5,6*anchor.scale);
+  const keyboard=anchor.keyboardBounds;
+  const raw: Array<{slot:string;x:number;y:number}> = keyboard ? [
+    // Preferred red-box area: immediately above the keyboard's right corner.
+    {slot:'keyboard-upper-right',x:keyboard.right-width,y:keyboard.top-height-gap},
+    {slot:'keyboard-upper-left',x:keyboard.left,y:keyboard.top-height-gap},
+    {slot:'keyboard-right',x:keyboard.right+gap,y:keyboard.top},
+    {slot:'keyboard-left',x:keyboard.left-width-gap,y:keyboard.top},
+    {slot:'keyboard-lower-right',x:keyboard.right-width,y:keyboard.bottom+gap},
+    {slot:'clock-left',x:clock.left-width-gap,y:clock.top},
+  ] : [
+    {slot:'clock-upper-left',x:clock.left-width-gap,y:clock.top-height-gap},
+    {slot:'clock-upper-right',x:clock.right+gap,y:clock.top-height-gap},
+    {slot:'clock-left',x:clock.left-width-gap,y:clock.top},
+    {slot:'clock-right',x:clock.right+gap,y:clock.top},
+  ];
+  const fit=(p:{slot:string;x:number;y:number})=>({
+    ...p,x:Math.max(viewport.left,Math.min(viewport.right-width,p.x)),
     y:Math.max(viewport.top,Math.min(viewport.bottom-height,p.y)),
   });
-  const candidates=[
-    {x,y:clock.top-anchor.size*.14-height},
-    {x,y:clock.bottom+gap},
-    {x:clock.left-gap-width,y:clock.bottom-height},
-    {x:clock.right+gap,y:clock.bottom-height},
-  ].map(fit);
-  const score=(p:{x:number;y:number})=>[clock,...(anchor.obstacles??[]).slice(0,2)].reduce((sum,b)=>sum+
+  const candidates=raw.map(fit);
+  const obstacles=[clock,...(keyboard?[keyboard]:[])];
+  const overlap=(p:{x:number;y:number})=>obstacles.reduce((sum,b)=>sum+
     Math.max(0,Math.min(p.x+width,b.right)-Math.max(p.x,b.left))*
     Math.max(0,Math.min(p.y+height,b.bottom)-Math.max(p.y,b.top)),0);
-  const best=candidates.reduce((best,p)=>score(p)+.01<score(best)?p:best);
-  return {...best,width,height};
+  const best=candidates.reduce((current,candidate)=>overlap(candidate)<overlap(current)?candidate:current);
+  // Keep the previous slot through small coordinate changes; switch only if
+  // its placement has become materially worse (for example after a layout swap).
+  const previous=candidates.find(candidate=>candidate.slot===previousSlot);
+  const bestOverlap=overlap(best);
+  const selected=previous && (bestOverlap===0 ? overlap(previous)===0 :
+    overlap(previous)<=bestOverlap+width*height*.08) ? previous : best;
+  return {...selected,width,height,right:selected.x+width,bottom:selected.y+height};
 }

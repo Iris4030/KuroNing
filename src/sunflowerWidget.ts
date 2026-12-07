@@ -10,15 +10,17 @@ export class SunflowerWidget {
   private phase = sunflowerAt(new Date());
   private override: SunflowerPhaseId | null = null;
   private active = false;
+  private enabled = true;
   private sleeping = false;
   private timeout: ReturnType<typeof setTimeout> | null = null;
   private layoutSignature = '';
+  private placementSlot: string | undefined;
 
-  constructor(private clock: HTMLElement, private getAnchor: () => BoyClockAnchor | null) {
+  constructor(private root: HTMLElement, private getAnchor: () => BoyClockAnchor | null) {
     this.element.id = 'sunflower-widget';
     this.element.setAttribute('role', 'img');
     this.image.alt = '';this.image.draggable = false;
-    this.element.append(this.image);clock.prepend(this.element);
+    this.element.append(this.image);root.prepend(this.element);
     const refresh = () => this.refresh();
     window.addEventListener('focus', refresh);
     window.addEventListener('pageshow', refresh);
@@ -28,6 +30,7 @@ export class SunflowerWidget {
   }
 
   public setActive(active: boolean): void { this.active = active;this.refresh(); }
+  public setEnabled(enabled: boolean): void { this.enabled = enabled;this.refresh(); }
   public setSleeping(sleeping: boolean): void { this.sleeping = sleeping;this.refresh(); }
 
   public previewPhase(id: unknown): void {
@@ -37,7 +40,7 @@ export class SunflowerWidget {
   }
 
   public visibleBounds(): DOMRect[] {
-    return this.active && !this.clock.hidden && this.clock.style.visibility !== 'hidden'
+    return this.active && this.enabled
       ? [this.element.getBoundingClientRect()] : [];
   }
 
@@ -56,27 +59,31 @@ export class SunflowerWidget {
       }, 'info');
     }
     this.element.setAttribute('aria-label', `向日葵 · ${phase.label}${this.override ? '（时段预览）' : '（系统时间）'}`);
+    this.element.hidden = !this.active || !this.enabled;
     this.reposition();
-    if (this.active && !this.sleeping && !document.hidden && !this.override) {
+    if (this.active && this.enabled && !this.sleeping && !document.hidden && !this.override) {
       this.timeout = setTimeout(() => this.refresh(), nextSunflowerUpdate(date));
     }
   }
 
   public reposition(): void {
-    if (!this.active || this.clock.hidden) return;
+    if (!this.active || !this.enabled) return;
     const anchor = this.getAnchor();if (!anchor) return;
     const [left, top, right, bottom] = this.phase.bounds;
-    const clock = this.clock.getBoundingClientRect();
-    const box = positionSunflower(clock, {left:0,top:0,right:innerWidth,bottom:innerHeight}, anchor, (right-left)/(bottom-top));
+    const clock = {left:anchor.x,top:anchor.y,right:anchor.x+anchor.size,bottom:anchor.y+anchor.size};
+    const box = positionSunflower(clock, {left:0,top:0,right:innerWidth,bottom:innerHeight}, anchor,
+      (right-left)/(bottom-top), this.placementSlot);
     const factor = box.height / (bottom-top);
-    const signature = [box.x-clock.left,box.y-clock.top,box.width,box.height,factor,this.phase.id].join(':');
+    const rootBounds = this.root.getBoundingClientRect();
+    const localX=box.x-rootBounds.left,localY=box.y-rootBounds.top;
+    const signature = [Math.round(localX*2)/2,Math.round(localY*2)/2,box.width,box.height,factor,this.phase.id,box.slot].join(':');
     if (signature === this.layoutSignature) return;
-    this.layoutSignature = signature;
-    Object.assign(this.element.style, {left:`${box.x-clock.left}px`,top:`${box.y-clock.top}px`,width:`${box.width}px`,height:`${box.height}px`});
+    this.layoutSignature = signature;this.placementSlot=box.slot;
+    Object.assign(this.element.style, {left:`${localX}px`,top:`${localY}px`,width:`${box.width}px`,height:`${box.height}px`});
     Object.assign(this.image.style, {left:`${-left*factor}px`,top:`${-top*factor}px`,width:`${1080*factor}px`,height:`${1080*factor}px`});
     logDiagnosticThrottled('sunflower-layout', 'sunflower-layout', '向日葵位置或尺寸更新', {
-      phase: this.phase.id, placement: box, clock: { left:clock.left, top:clock.top,
-        right:clock.right, bottom:clock.bottom, width:clock.width, height:clock.height },
+      phase: this.phase.id, placement: box, clock,
+      keyboard: anchor.keyboardBounds ?? null,
       anchor: { x:anchor.x, y:anchor.y, size:anchor.size, scale:anchor.scale, peek:anchor.peek },
       viewport: { width:innerWidth, height:innerHeight, dpr:devicePixelRatio },
     }, 5000, 'info');

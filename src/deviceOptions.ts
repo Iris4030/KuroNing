@@ -5,7 +5,7 @@ export interface DeviceSettings {
   trackpadEnabled?: boolean;
   tabletMode?: 'auto' | 'mouse' | 'tablet';
   whiteKeyboard?: boolean;
-  hoverFadeMode?: 'off' | 'ctrl' | 'locked';
+  hoverFadeMode?: 'off' | 'ctrl' | 'hover' | 'locked';
 }
 
 export interface DeviceTarget {
@@ -26,10 +26,10 @@ export function applyDeviceSettings(target: DeviceTarget, settings: DeviceSettin
 }
 
 export function syncDeviceControls(settings: DeviceSettings): void {
-  document.querySelectorAll('[data-mac-finish]').forEach(el=>el.classList.toggle('hidden',settings.keyboardLayout!=='macbook'));
+  document.querySelectorAll('[data-mac-finish]').forEach(el=>el.classList.remove('hidden'));
   const values: Record<string, string> = {
     tabletmode: settings.tabletMode ?? 'mouse',
-    hoverfade: settings.hoverFadeMode ?? 'off',
+    hoverfade: settings.hoverFadeMode === 'locked' ? 'locked' : settings.hoverFadeMode === 'hover' ? 'hover' : 'off',
     finish: settings.whiteKeyboard ? 'white' : 'black',
   };
   for (const [attr, value] of Object.entries(values)) {
@@ -45,14 +45,15 @@ export function deviceSettingsPatch(target: HTMLElement): DeviceSettings | null 
   const d = target.dataset;
   if (d.tabletmode === 'auto' || d.tabletmode === 'mouse' || d.tabletmode === 'tablet')
     return { tabletMode: d.tabletmode };
-  if (d.hoverfade === 'off' || d.hoverfade === 'ctrl' || d.hoverfade === 'locked')
+  if (d.hoverfade === 'off' || d.hoverfade === 'hover' || d.hoverfade === 'locked')
     return { hoverFadeMode: d.hoverfade };
   if (d.finish === 'white' || d.finish === 'black') return { whiteKeyboard: d.finish === 'white' };
   return null;
 }
 
 export function hoverFadeActive(mode: DeviceSettings['hoverFadeMode'], inside: boolean,
-  locked: boolean, ctrl: boolean, alt: boolean, interacting: boolean): boolean {
-  return inside && !alt && !interacting &&
-    (mode === 'ctrl' ? ctrl : mode === 'locked' ? ctrl || locked : false);
+  locked: boolean, recoveryOverride: boolean, interacting: boolean): boolean {
+  if (recoveryOverride) return false;
+  if (!inside || interacting) return false;
+  return mode === 'hover' || (mode === 'locked' && locked);
 }
