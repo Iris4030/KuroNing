@@ -7,6 +7,7 @@ mod window_geometry;
 use window_geometry::MacWindowGeomCache;
 
 mod audio_output;
+mod diagnostics;
 mod cats;
 mod config;
 mod visibility_shortcut;
@@ -672,6 +673,56 @@ struct TailPickerBounds {
 async fn get_audio_output() -> audio_output::AudioOutputInfo { audio_output::read() }
 
 #[tauri::command]
+fn get_diagnostics_snapshot(app: AppHandle) -> serde_json::Value {
+    let state = app.state::<AppState>();
+    let settings = state.settings.lock().ok();
+    let peek_edge = state.peek_edge.lock().map(|edge| edge.clone()).unwrap_or_else(|_| "unknown".into());
+    let (character, scale) = settings.as_ref().map(|settings| (settings.cat_breed.clone(), settings.scale))
+        .unwrap_or_else(|| ("unknown".into(), f64::NAN));
+
+    let window_snapshot = app.get_webview_window("main").map(|window| {
+        let position = window.outer_position().ok();
+        let size = window.outer_size().ok();
+        if position.is_none() || size.is_none() {
+            diagnostics::emit_throttled("native-window-snapshot", "Could not read native window position or size",
+                Some(serde_json::json!({"positionAvailable":position.is_some(),"sizeAvailable":size.is_some()})), Duration::from_secs(30));
+        }
+        let monitor = window.current_monitor().ok().flatten();
+        let work_area = monitor.as_ref().map(|monitor| {
+            let area = monitor.work_area();
+            serde_json::json!({ "x": area.position.x, "y": area.position.y,
+                "width": area.size.width, "height": area.size.height })
+        });
+        let bounds = position.zip(size).map(|(position, size)| serde_json::json!({
+            "x": position.x, "y": position.y, "width": size.width, "height": size.height,
+        }));
+        let overflows_work_area = position.zip(size).zip(monitor.as_ref()).map(|((position, size), monitor)| {
+            let area = monitor.work_area();
+            position.x < area.position.x || position.y < area.position.y ||
+            i64::from(position.x) + i64::from(size.width) > i64::from(area.position.x) + i64::from(area.size.width) ||
+            i64::from(position.y) + i64::from(size.height) > i64::from(area.position.y) + i64::from(area.size.height)
+        });
+        serde_json::json!({ "bounds": bounds, "workArea": work_area, "overflowsWorkArea": overflows_work_area })
+    });
+    if window_snapshot.is_none() {
+        diagnostics::emit_throttled("native-main-window", "Main window was not available for diagnostics snapshot", None, Duration::from_secs(30));
+    }
+
+    #[cfg(target_os = "macos")]
+    let dock = {
+        static CACHED: std::sync::OnceLock<(String, bool, f64, f64)> = std::sync::OnceLock::new();
+        let preferences = CACHED.get_or_init(crate::peek_safe_area::dock_preferences);
+        serde_json::json!({ "edge": preferences.0, "autoHide": preferences.1,
+            "tileSize": preferences.2, "largeSize": preferences.3 })
+    };
+    #[cfg(not(target_os = "macos"))]
+    let dock = serde_json::Value::Null;
+
+    serde_json::json!({ "character": character, "scale": scale, "peekEdge": peek_edge,
+        "dock": dock, "window": window_snapshot, "nativeDiagnostics": diagnostics::take_pending() })
+}
+
+#[tauri::command]
 fn set_menu_file_dialog(state: State<'_, AppState>, open: bool) {
     *state.menu_file_dialog.lock().unwrap() = if open { Some(Instant::now()) } else { None };
 }
@@ -1047,6 +1098,8 @@ async fn open_context_menu_with_anchor(app:AppHandle,tray_anchor:Option<(i32,i32
                 Ok(w) => w,
                 Err(err) => {
                     eprintln!("[kurocat] open_context_menu: failed to build menu window: {err}");
+                    diagnostics::emit_throttled("context-menu", "Could not create the settings menu window",
+                        Some(serde_json::json!({"error":err.to_string()})), Duration::from_secs(20));
                     return Err(err.to_string());
                 }
             };
@@ -5614,6 +5667,7 @@ pub fn run() {
         })
         .setup(move |app| {
             let handle = app.handle().clone();
+            diagnostics::install(handle.clone());
             let _ = APP_HANDLE_FOR_SHUTDOWN.set(handle.clone());
             let s = settings_for_setup.lock().unwrap().clone();
 
@@ -5781,6 +5835,7 @@ pub fn run() {
             get_tablet_active,
             get_display_sleeping,
             get_audio_output,
+            get_diagnostics_snapshot,
             set_boy_widget_bounds,
             set_menu_file_dialog,
             get_resolved_locale,
@@ -5832,6 +5887,7 @@ pub fn run() {
         .run(tauri::generate_context!());
 
     if let Err(err) = run_result {
+        diagnostics::emit("app-run", format!("Tauri runtime exited with an error: {err}"), None);
         #[cfg(windows)]
         {
             let lang = i18n::effective_locale(&load_settings().language);

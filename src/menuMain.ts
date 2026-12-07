@@ -5,6 +5,7 @@ import { normalizeKeyboardLayout, isKeyboardLayoutId } from './keyboardLayout';
 import './previewDiagnostics';
 import { nextDesktopPresence, type DesktopPresence, type PresenceAction } from './desktopPresence';
 import { APP_VERSION, MY_RELEASES_URL } from './appRelease';
+import { clearDiagnostics, createDiagnosticReport, initDiagnosticsLogger, logDiagnostic, logNativeDiagnostic, readDiagnostics } from './diagnosticsLogger';
 import { isBoySkin, normalizeCharacterId, hasBoyTools } from './boySkins';
 import { isBoyBrowserPreview } from './boyBrowserPreview';
 import './style.css';
@@ -76,6 +77,7 @@ interface AdminStatus {
 type MenuTabId = 'appearance' | 'interact' | 'system';
 
 let inTauri = true;
+initDiagnosticsLogger();
 let desktopPresence:DesktopPresence={visible:true,paused:false};
 let presenceBusy=false;
 function syncPresenceUI() {
@@ -162,6 +164,71 @@ const macInputDiagLabelEl = document.getElementById('mac-input-diag-label') as H
 const btnHeaderLockEl = document.getElementById('btn-header-lock') as HTMLButtonElement | null;
 const btnCheckUpdateEl = document.getElementById('btn-check-update') as HTMLButtonElement | null;
 const lockKbdEl = document.getElementById('lock-kbd') as HTMLElement | null;
+const diagnosticsCountEl = document.getElementById('diagnostics-count') as HTMLElement | null;
+const diagnosticsListEl = document.getElementById('diagnostics-log-list') as HTMLPreElement | null;
+const diagnosticsStatusEl = document.getElementById('diagnostics-status') as HTMLElement | null;
+
+function renderDiagnostics(): void {
+  const entries = readDiagnostics();
+  if (diagnosticsCountEl) diagnosticsCountEl.textContent = `${entries.length} / 60`;
+  if (diagnosticsListEl && !diagnosticsListEl.classList.contains('hidden')) {
+    diagnosticsListEl.textContent = entries.length ? [...entries].reverse().map(entry => {
+      const details = entry.details === undefined ? '' : `\n  ${JSON.stringify(entry.details)}`;
+      return `[${entry.timestamp}] [${entry.level}] ${entry.source}: ${entry.message}${details}`;
+    }).join('\n\n') : '暂无日志';
+  }
+}
+
+function bindDiagnosticsControls(): void {
+  const view = document.getElementById('diagnostics-view');
+  const copy = document.getElementById('diagnostics-copy');
+  const clear = document.getElementById('diagnostics-clear');
+  view?.addEventListener('click', event => {
+    event.preventDefault(); event.stopPropagation();
+    diagnosticsListEl?.classList.toggle('hidden');
+    if (view instanceof HTMLButtonElement) view.textContent = diagnosticsListEl?.classList.contains('hidden') ? '查看日志' : '收起日志';
+    renderDiagnostics();
+  });
+  copy?.addEventListener('click', async event => {
+    event.preventDefault(); event.stopPropagation();
+    const button = copy as HTMLButtonElement;
+    button.disabled = true;
+    try {
+      let native: Record<string, unknown> = {};
+      if (inTauri) {
+        try { native = await invoke<Record<string, unknown>>('get_diagnostics_snapshot'); }
+        catch (error) { logDiagnostic('diagnostics-report', 'Native snapshot unavailable', String(error), 'warning'); }
+      }
+      const nativeDiagnostics = native.nativeDiagnostics;
+      if (Array.isArray(nativeDiagnostics)) {
+        for (const entry of nativeDiagnostics) {
+          if (entry && typeof entry === 'object') logNativeDiagnostic(entry as Parameters<typeof logNativeDiagnostic>[0]);
+        }
+      }
+      const report = createDiagnosticReport({ ...native, character: settings.catBreed, scale: settings.scale });
+      try { await navigator.clipboard.writeText(report); }
+      catch {
+        const temp = document.createElement('textarea'); temp.value = report;
+        temp.style.position = 'fixed'; temp.style.opacity = '0'; document.body.append(temp); temp.select();
+        const copied = document.execCommand('copy'); temp.remove();
+        if (!copied) throw new Error('clipboard unavailable');
+      }
+      if (diagnosticsStatusEl) diagnosticsStatusEl.textContent = '诊断报告已复制';
+    } catch (error) {
+      logDiagnostic('diagnostics-report', 'Could not copy report', String(error));
+      if (diagnosticsStatusEl) diagnosticsStatusEl.textContent = '复制失败，请展开日志后手动复制';
+    } finally { button.disabled = false; renderDiagnostics(); }
+  });
+  clear?.addEventListener('click', event => {
+    event.preventDefault(); event.stopPropagation();
+    clearDiagnostics(); renderDiagnostics();
+    if (diagnosticsStatusEl) diagnosticsStatusEl.textContent = '日志已清空';
+  });
+  window.addEventListener('storage', event => {
+    if (event.key === 'kuroning-diagnostics-v1') renderDiagnostics();
+  });
+  renderDiagnostics();
+}
 
 function formatBreedPillLabel(cat: CatSkinConfig): string {
   const displayName = localizeBreedName(cat.id, cat.name, cat.builtin);
@@ -558,6 +625,7 @@ async function triggerManualUpdateCheck(): Promise<void> {
 }
 
 async function bootstrap(): Promise<void> {
+  bindDiagnosticsControls();
   if (isMacPlatform()) {
     const shortcutBtn = document.getElementById('btn-desktop-shortcut');
     if (shortcutBtn) shortcutBtn.classList.add('hidden');
@@ -749,6 +817,7 @@ async function bootstrap(): Promise<void> {
     }
   } catch (err) {
     inTauri = false;
+    logDiagnostic('config', 'Failed to load menu settings from native app', String(err));
     if (!import.meta.env.DEV && !isBoyBrowserPreview()) console.warn('Running menu outside Tauri IPC:', err);
     // Allow static browser layout verification via ?lang=en-US&tab=system&tail=custom
     const params = new URLSearchParams(window.location.search);

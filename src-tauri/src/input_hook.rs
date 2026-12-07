@@ -3645,6 +3645,10 @@ pub mod macos_hook {
     static LAST_SEEN_APPKIT_KEYS: AtomicU64 = AtomicU64::new(0);
     static LAST_STALL_RECONNECT_MS: AtomicU64 = AtomicU64::new(0);
 
+    fn report_native_input_issue(message: &str, details: serde_json::Value) {
+        crate::diagnostics::emit_throttled("macos-input", message, Some(details), Duration::from_secs(30));
+    }
+
     pub(super) fn wake_gen() -> u64 {
         MAC_WAKE_GEN.load(Ordering::Acquire)
     }
@@ -3727,6 +3731,7 @@ pub mod macos_hook {
         });
         if queued.is_err() {
             APPKIT_MONITOR_ACTIVE.store(false, Ordering::Release);
+            report_native_input_issue("Could not schedule the AppKit keyboard monitor", serde_json::json!({"channel":"AppKit"}));
         }
     }
 
@@ -4495,6 +4500,9 @@ pub mod macos_hook {
 
                 let mgr = start_hid_keyboard_listener(rl);
                 if mgr.is_null() {
+                    if consec_failures == 0 {
+                        report_native_input_issue("IOHIDManager could not start the keyboard listener", serde_json::json!({"channel":"IOHIDManager"}));
+                    }
                     consec_failures = consec_failures.saturating_add(1);
                     let wait_secs = hid_open_retry_backoff_secs(consec_failures);
                     sleep_hid_backoff_interruptible(wait_secs);

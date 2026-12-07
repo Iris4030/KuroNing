@@ -12,6 +12,7 @@ import type { KeyboardLayoutId } from './keyboardLayout';
 import type { CatHitZone, KeyboardOrientation, PeekEdge, TailKeyMode } from './catEngine';
 import { DEFAULT_TAIL_KEY_IDS } from './catEngine';
 import { catAudio } from './audio';
+import { logDiagnosticThrottled } from './diagnosticsLogger';
 import {
   FurShaderSystem,
   resolveFurPalette3D,
@@ -2326,8 +2327,15 @@ export class KuroCatEngine3D {
 
     const dt = Math.min(0.05, Math.max(0.001, (nowMs - this.lastFrameMs) / 1000));
     this.lastFrameMs = nowMs;
-    this.update(dt);
-    this.renderer.render(this.scene, this.camera);
+    try {
+      this.update(dt);
+      this.renderer.render(this.scene, this.camera);
+    } catch (error) {
+      logDiagnosticThrottled('render-frame-3d-exception', 'render-frame-3d', '3D 动画或渲染帧抛出异常', {
+        error: error instanceof Error ? { name:error.name, message:error.message, stack:error.stack } : String(error),
+        dt, scale:this.renderScale, peekEdge:this.peekEdge,
+      }, 5000);
+    }
 
     if (this.rafId !== frameId) return;
 

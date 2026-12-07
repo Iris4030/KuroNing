@@ -1787,4 +1787,14 @@ html.win7-ulw-mode .scheme-a-menu #collar-row {
 .device-options .seg-btn { min-width:0;padding-inline:7px;white-space:normal; }
 .device-note { margin:7px 0 0;font-size:10px;line-height:1.5;color:var(--text-muted,#94a3b8); }
 
+.diagnostics-card { gap: 7px; }
+.diagnostics-count,.diagnostics-status { color: var(--text-muted,#94a3b8); font-size: 10px; }
+.diagnostics-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.diagnostics-actions .sub-action-btn { flex: 1 1 auto; min-width: 78px; }
+.diagnostics-status:empty { display: none; }
+.diagnostics-log-list { max-height: 210px; overflow: auto; margin: 0; padding: 8px; border-radius: 7px;
+  background: rgba(0,0,0,.22); color: #d7dce5; white-space: pre-wrap; overflow-wrap: anywhere;
+  font: 10px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.diagnostics-log-list.hidden { display: none; }
+
 .hover-faded #preview {filter:opacity(.16);pointer-events:none;}

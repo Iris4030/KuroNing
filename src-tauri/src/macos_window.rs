@@ -381,6 +381,8 @@ pub fn handle_display_menu(app: &AppHandle, item_id: &str) {
     };
     if let Some(id) = preferred.as_deref() {
         if !place(&window, Some(id)) {
+            crate::diagnostics::emit_throttled("macos-window-placement", "Could not place the main window on the selected display",
+                Some(serde_json::json!({"displayId":id})), std::time::Duration::from_secs(30));
             return;
         }
     }
@@ -526,6 +528,8 @@ pub fn drag_snapshot(app: &AppHandle) -> Option<DragSnapshot> {
 
 pub fn set_window_origin(app: &AppHandle, x: f64, y: f64) {
     if !x.is_finite() || !y.is_finite() {
+        crate::diagnostics::emit_throttled("macos-window-position", "Refused a non-finite native window coordinate",
+            Some(serde_json::json!({"x":x,"y":y})), std::time::Duration::from_secs(30));
         return;
     }
     if MainThreadMarker::new().is_some() {

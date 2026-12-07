@@ -1,4 +1,5 @@
 import type { BoyClockAnchor } from './boyClockLayout';
+import { logDiagnosticThrottled } from './diagnosticsLogger';
 import type { WaterSettingsAction, WaterSettingsState } from './boyToolsState';
 import { syncWaterSettingsView } from './boyToolsView';
 import { WaterReminder } from './waterReminder';
@@ -72,6 +73,19 @@ export class WaterReminderWidget {
     const stage = this.options.stage.getBoundingClientRect();
     const p=positionWaterReminder(stage,anchor,this.options.isClockVisible(),this.options.getDecorations?.());
     this.widget.hidden=!p;if(!p){this.options.onLayout();return;}
+    const cupBounds = { left:p.x, top:p.y, right:p.x+p.width, bottom:p.y+p.height };
+    const overlapping = (anchor.obstacles ?? []).findIndex(b => cupBounds.left < b.right && cupBounds.right > b.left &&
+      cupBounds.top < b.bottom && cupBounds.bottom > b.top);
+    if (overlapping >= 0) logDiagnosticThrottled('water-character-overlap', 'layout', '水杯与角色或交互区域重叠', {
+      cup: cupBounds, obstacleIndex: overlapping, obstacle: anchor.obstacles?.[overlapping],
+      scale: anchor.scale, peekEdge: anchor.peek,
+    }, 15_000);
+    if (cupBounds.left < stage.left || cupBounds.top < stage.top || cupBounds.right > stage.right || cupBounds.bottom > stage.bottom) {
+      logDiagnosticThrottled('water-outside-stage', 'layout', '水杯绘制区域超出主窗口画布', {
+        cup: cupBounds, stage: { left:stage.left, top:stage.top, right:stage.right, bottom:stage.bottom },
+        scale: anchor.scale, peekEdge: anchor.peek,
+      }, 15_000);
+    }
     const signature=JSON.stringify([p,stage.left,stage.top]);
     if(signature!==this.layoutSignature) {
       this.layoutSignature=signature;this.widget.style.left=`${p.x-stage.left}px`;this.widget.style.top=`${p.y-stage.top}px`;

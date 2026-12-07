@@ -1,4 +1,5 @@
 import { GAMEPAD_BTN, type GamepadInputState } from './gamepadTypes';
+import { logDiagnosticThrottled } from './diagnosticsLogger';
 const DEEP_SLEEP_ZERO_FPS_AFTER_MS = 600_000; // >=10min uninterrupted deep sleep -> 0 FPS static sleep freeze (#161)
 const DEEP_SLEEP_HIBERNATE_FRAME_MS = 500; // ~2.0 FPS (5-10min idle; reduces WebKit GPU compositing 5x, #161)
 const DEEP_SLEEP_HIBERNATE_AFTER_MS = 300_000;
@@ -1171,6 +1172,8 @@ export class KuroCatEngine {
     }
     return {
       logicalW: this.logicalW,
+      renderScale: this.renderScale,
+      peekEdge: this.peekEdge,
       kbCenterX: this.kbCenterX,
       kbCenterY: this.kbCenterY,
       kbWidth: this.kbWidth,
@@ -1709,10 +1712,17 @@ export class KuroCatEngine {
     this.lastTime = now;
     this.lastRenderMs = now;
     this.lastRenderPerfMs = workStart;
-    this.update(dt, now);
-    this.render();
-    for (const listener of this.renderListeners) listener();
-    this.onAfterRender?.();
+    try {
+      this.update(dt, now);
+      this.render();
+      for (const listener of this.renderListeners) listener();
+      this.onAfterRender?.();
+    } catch (error) {
+      logDiagnosticThrottled('render-frame-exception', 'render-frame', '动画或渲染帧抛出异常', {
+        error: error instanceof Error ? { name: error.name, message: error.message, stack: error.stack } : String(error),
+        dt, scale: this.renderScale, peekEdge: this.peekEdge,
+      }, 5000);
+    }
 
     if (this.rafId !== frameId) return;
 

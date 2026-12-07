@@ -1,3 +1,5 @@
+import { watchAudioContext } from './diagnosticsLogger';
+
 interface SavedSound { name: string; blob: Blob }
 const DATABASE = 'kuroning-countdown-sound';
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -88,7 +90,7 @@ export class CountdownSound {
   public unlock(): void {
     if (this.volume <= 0) return;
     try {
-      if (!this.context) this.context = new AudioContext();
+      if (!this.context) { this.context = new AudioContext();watchAudioContext(this.context, 'countdown-sound'); }
       void this.context.resume().catch(() => {});
       if (this.audio) {
         const audio = this.audio;
@@ -110,7 +112,7 @@ export class CountdownSound {
       this.stopTimer = setTimeout(() => this.stop(), 15_000);
       return;
     }
-    if (!this.context) this.context = new AudioContext();
+    if (!this.context) { this.context = new AudioContext();watchAudioContext(this.context, 'countdown-sound'); }
     await this.context.resume();
     if (version !== this.playVersion) return;
     const ctx = this.context;

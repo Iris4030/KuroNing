@@ -3,6 +3,7 @@ import { applyDeviceSettings, syncDeviceControls, deviceSettingsPatch, type Devi
 import { normalizeKeyboardLayout, isKeyboardLayoutId } from './keyboardLayout';
 import type { PadPoint } from './trackpad';
 import { APP_VERSION, ownReleasePage } from './appRelease';
+import { initDiagnosticsLogger, logDiagnostic, logDiagnosticThrottled, logNativeDiagnostic, updateDiagnosticContext } from './diagnosticsLogger';
 import { isBoySkin, normalizeCharacterId, hasBoyTools } from './boySkins';
 import { dailyTypingCounter } from './dailyTypingCounter';
 import { DesktopBoyTools } from './desktopBoyTools';
@@ -38,6 +39,8 @@ import {
   setActiveLocale,
   t,
 } from './i18n';
+
+initDiagnosticsLogger({ listenForTauri: true });
 
 type DesktopRenderMode = '2d' | '3d';
 type HeadphoneMode = 'auto' | 'on' | 'off';
@@ -207,6 +210,45 @@ const boyTools = isMacPlatform() ? new DesktopBoyTools(engine, (x, y) => { void 
 engine.onDeepSleep = () => {
   void invoke('trim_idle_memory').catch(() => {});
 };
+
+if ('__TAURI_INTERNALS__' in window) {
+  window.setInterval(() => {
+    const activeCanvas = active3d ? canvas3d : canvas;
+    const rect = activeCanvas.getBoundingClientRect();
+    if (!document.hidden && !activeCanvas.classList.contains('hidden')) {
+      if (activeCanvas.width <= 0 || activeCanvas.height <= 0 || rect.width <= 0 || rect.height <= 0) {
+        logDiagnosticThrottled('canvas-zero-size', 'render-health', '主画布尺寸为 0', {
+          canvas: activeCanvas.id, bitmap: { width: activeCanvas.width, height: activeCanvas.height },
+          client: { width: rect.width, height: rect.height },
+        }, 15_000);
+      }
+      if (!Number.isFinite(settings.scale)) {
+        logDiagnosticThrottled('canvas-invalid-scale', 'render-health', '角色缩放值不是有限数字', { scale: settings.scale }, 15_000);
+      }
+    }
+    const state = engine.getStateSummary();
+    const context = {
+      character: settings.catBreed, scale: settings.scale, peekEdge: state.peekEdge,
+      canvas: { id: activeCanvas.id, width: activeCanvas.width, height: activeCanvas.height,
+        clientWidth: rect.width, clientHeight: rect.height },
+    };
+    updateDiagnosticContext(context);
+    void invoke<Record<string, unknown>>('get_diagnostics_snapshot').then(native => {
+      const snapshot = { ...context, ...native };
+      updateDiagnosticContext(snapshot);
+      const nativeDiagnostics = native.nativeDiagnostics;
+      if (Array.isArray(nativeDiagnostics)) {
+        for (const entry of nativeDiagnostics) {
+          if (entry && typeof entry === 'object') logNativeDiagnostic(entry as Parameters<typeof logNativeDiagnostic>[0]);
+        }
+      }
+      const windowSnapshot = native.window as { overflowsWorkArea?: boolean } | undefined;
+      if (windowSnapshot?.overflowsWorkArea === true) {
+        logDiagnosticThrottled('window-workarea-overflow', 'layout', '窗口拖拽或缩放后超出显示器工作区', snapshot, 15_000);
+      }
+    }).catch(() => { /* The web preview has no native diagnostics command. */ });
+  }, 5000);
+}
 
 // Lazy-loaded Three.js 3D engine (NEVER imported when user stays in 2D mode -> +0 MB overhead!)
 let engine3d: KuroCatEngine3D | null = null;

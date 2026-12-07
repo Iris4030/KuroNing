@@ -5,6 +5,7 @@ import { dailyTypingCounter, dailyTypingDisplay } from './dailyTypingCounter';
 import { drawAngerMark } from './characterFx';
 import { PINK_BOY, pinkBoyScene } from './pinkBoyGeometry';
 import { traceBoyBodyOutline, strokeBoyBodyOutline, strokeBoyOutlineFace, type BodyOutlinePoint } from './boyBodyOutline';
+import { logDiagnosticThrottled } from './diagnosticsLogger';
 
 export interface BoyRenderLayers { arms?: boolean; companion?: boolean; hud?: boolean; bodyOutline?: boolean }
 
@@ -45,6 +46,8 @@ interface BoyMotion {
 
 export interface DaFeiYuLayout {
   logicalW: number;
+  renderScale?: number;
+  peekEdge?: 'none' | 'left' | 'right';
   kbCenterX: number;
   kbCenterY: number;
   kbWidth: number;
@@ -130,6 +133,7 @@ export class DaFeiYuRenderer {
   private bodyTilt = 0;
   private bodyTiltVel = 0;
   private bodyTiltTarget = 0;
+  private diagnosticTilt = 0;
   private bodyDiveY = 0;
   private bodyBob = 0;
   // Source-sprite pixels: much smaller than the cat's gaze, for a calm human face.
@@ -546,6 +550,16 @@ export class DaFeiYuRenderer {
       this.bodyTiltVel * (this.fixedArtwork ? 22 : 17);
     this.bodyTiltVel += tiltAcc * dt;
     this.bodyTilt += this.bodyTiltVel * dt;
+    const angularVelocity = (this.bodyTilt - this.diagnosticTilt) / Math.max(0.001, dt);
+    const angleJump = Math.abs(this.bodyTilt - this.diagnosticTilt);
+    if (!Number.isFinite(this.bodyTilt) || !Number.isFinite(angularVelocity) ||
+      Math.abs(this.bodyTilt) > 1.2 || angleJump > 0.12 || Math.abs(angularVelocity) > 3.5) {
+      logDiagnosticThrottled('boy-torso-rotation-anomaly', 'pose', '躯干旋转出现异常跳变', {
+        angle: this.bodyTilt, previousAngle: this.diagnosticTilt, dt,
+        scale: layout.renderScale, peekEdge: layout.peekEdge ?? (isPeeking ? 'peek' : 'none'), angularVelocity,
+      }, 1500);
+    }
+    this.diagnosticTilt = this.bodyTilt;
 
     this.updateHands(dt, now, layout);
     this.updateGaze(dt, now, layout);

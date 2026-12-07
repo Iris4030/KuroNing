@@ -74,6 +74,8 @@ mod macos {
     }
     pub(super) fn read() -> AudioOutputInfo {
         let Some(device) = property::<u32>(1, b"dOut", GLOBAL).filter(|id| *id != 0) else {
+            crate::diagnostics::emit_throttled("coreaudio-default-output", "CoreAudio did not return an active default output device",
+                Some(serde_json::json!({"property":"dOut"})), std::time::Duration::from_secs(300));
             return AudioOutputInfo::default();
         };
         if property::<u32>(device,b"livn",GLOBAL) == Some(0) { return AudioOutputInfo::default(); }
@@ -93,7 +95,11 @@ mod macos {
             .map(|code| String::from_utf8_lossy(&code.to_be_bytes()).into_owned());
         let output_terminals=output_terminals(device);
         // A route can change while querying its properties; never apply the old device to the new route.
-        if property::<u32>(1,b"dOut",GLOBAL) != Some(device) { return AudioOutputInfo::default(); }
+        if property::<u32>(1,b"dOut",GLOBAL) != Some(device) {
+            crate::diagnostics::emit_throttled("coreaudio-route-changed", "The default output route changed during its snapshot",
+                Some(serde_json::json!({"deviceId":device})), std::time::Duration::from_secs(30));
+            return AudioOutputInfo::default();
+        }
         AudioOutputInfo { available: true, device_name, data_source, transport, output_terminals }
     }
 }

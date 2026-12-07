@@ -1,5 +1,6 @@
 import { TYPING_SOUND_WAV_B64, type TypingSoundSlot } from './typingSoundData';
 import { PURR_SOUND_MP3_B64 } from './purrSoundData';
+import { watchAudioContext } from './diagnosticsLogger';
 
 const KEY_DOWN_SLOTS: readonly TypingSoundSlot[] = ['k0', 'k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7'];
 const KEY_UP_SLOTS: readonly TypingSoundSlot[] = ['up0', 'up1', 'up2', 'up3'];
@@ -190,6 +191,7 @@ class CatAudio {
       if (!AC) return null;
       try {
         this.ctx = new AC();
+        watchAudioContext(this.ctx, 'desktop-cat-audio');
       } catch {
         this.ctx = null;
         return null;
