@@ -9,6 +9,7 @@ export default defineConfig({
   plugins: [{
     name: 'exclude-outline-comparison-from-installer',
     apply: 'build',
+    enforce: 'pre',
     resolveId(source) {
       if (source === './assets/outline-boy/body-shape.png') return '\0withning-outline-placeholder';
     },
