@@ -44,7 +44,7 @@ export class WaterReminder {
   public snapshot() {
     const remainingMs = this.deadline === null ? Math.max(0, this.remainingMs) : Math.max(0, this.deadline - this.now());
     const seconds = Math.ceil(remainingMs / 1000);
-    const full = this.phase === 'due' || this.phase === 'snoozed';
+    const full = this.phase === 'due';
     return { enabled: this.enabled, minutes: this.minutes, phase: this.phase,
       cup: full ? 'full' as const : 'empty' as const,
       remainingMs, showActions: this.enabled && this.phase === 'due',

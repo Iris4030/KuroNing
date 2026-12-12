@@ -2,15 +2,15 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { isMacPlatform } from './i18n';
 import './visibilityShortcut.css';
+import { browserPreviewPlatform } from './browserPreviewPlatform';
 
 export type ShortcutPlatform = 'macos' | 'windows' | 'linux';
 const STORAGE = 'kuroning-preview-visibility-shortcut';
 const modifiers = ['Control', 'Alt', 'Shift', 'Super'] as const;
 const extraKeys = ['Space','Enter','Tab','Escape','Backspace','Delete','Insert','Home','End','PageUp','PageDown','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Minus','Equal','BracketLeft','BracketRight','Backslash','Semicolon','Quote','Backquote','Comma','Period','Slash','Numpad0','Numpad1','Numpad2','Numpad3','Numpad4','Numpad5','Numpad6','Numpad7','Numpad8','Numpad9','NumpadAdd','NumpadSubtract','NumpadMultiply','NumpadDivide','NumpadDecimal','NumpadEnter'];
 export function visibilityShortcutPlatform(): ShortcutPlatform {
-  // Local-only platform previews use the same layout and event recorder as the app.
-  const requested = new URLSearchParams(location.search).get('shortcutPlatform');
-  if (import.meta.env.DEV && !('__TAURI_INTERNALS__' in window) && (requested === 'macos' || requested === 'windows')) return requested;
+  const requested = browserPreviewPlatform();
+  if (requested) return requested;
   return isMacPlatform() ? 'macos' : 'windows';
 }
 export const defaultVisibilityShortcut = (platform = visibilityShortcutPlatform()) => platform === 'macos' ? 'Super+KeyH' : 'Control+KeyH';
@@ -49,7 +49,10 @@ export function onPreviewVisibilityKey(event: KeyboardEvent, toggle: () => void)
 }
 const keyLabels: Record<string,string> = {Space:'空格',Enter:'Enter',Tab:'Tab',Escape:'Esc',Backspace:'⌫',Delete:'Delete',Insert:'Insert',Home:'Home',End:'End',PageUp:'Page Up',PageDown:'Page Down',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Minus:'−',Equal:'=',BracketLeft:'[',BracketRight:']',Backslash:'\\',Semicolon:';',Quote:"'",Backquote:'`',Comma:',',Period:'.',Slash:'/'};
 export function formatVisibilityShortcut(value: string, platform = visibilityShortcutPlatform()): string {
-  return value.split('+').map(part => part === 'Super' ? platform === 'macos' ? 'Command' : 'Win' :
+  const parts = value.split('+');
+  const key = parts.pop() ?? '';
+  const ordered = platform === 'macos' ? ['Super','Control','Alt','Shift'].filter(part => parts.includes(part)) : parts;
+  return [...ordered,key].map(part => part === 'Super' ? platform === 'macos' ? 'Command' : 'Win' :
     part === 'Control' ? platform === 'macos' ? 'Control' : 'Ctrl' : part === 'Alt' && platform === 'macos' ? 'Option' :
     keyLabels[part] ?? part.replace(/^(Key|Digit)/,'').replace(/^Numpad/,'小键盘 ')).join('＋');
 }

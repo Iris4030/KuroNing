@@ -1,7 +1,7 @@
 use crate::config::AppSettings;
 use crate::i18n::{platform_click_through_key, t, tf};
 use crate::{
-    apply_breed_and_save, apply_keyboard_layout_and_save, apply_keyboard_orientation_and_save,
+    apply_keyboard_layout_and_save, apply_keyboard_orientation_and_save,
     apply_scale_and_save, apply_tail_key_mode_and_save, is_pet_visible, reset_window_position,
     set_pet_always_on_top, set_pet_visible, shutdown_pet_windows, AppState,
 };
@@ -167,19 +167,6 @@ fn build_tray_menu(
         true,
         initial.autostart,
         None::<&str>,
-    )?;
-    let breed_black = MenuItem::with_id(app, "breed_black", t(lang, "breeds.black"), true, None::<&str>)?;
-    let breed_test_boy = MenuItem::with_id(app,"breed_test_boy","Ning",true,None::<&str>)?;
-    let breed_outline_boy = MenuItem::with_id(app, "breed_outline_boy", "线条少年", true, None::<&str>)?;
-    let breed_menu = Submenu::with_items(
-        app,
-        t(lang, "tray.breed_menu"),
-        true,
-        &[
-            &breed_black,
-            &breed_outline_boy,
-            &breed_test_boy,
-        ],
     )?;
 
     let scale_25 = CheckMenuItem::with_id(app, "scale_25", t(lang, "tray.scale_25"), true, (initial.scale - 0.25).abs() < 0.015, None::<&str>)?;
@@ -392,7 +379,6 @@ fn build_tray_menu(
             &restart_as_admin,
             &sep1,
             &click_through,
-            &breed_menu,
             &scale_menu,
             &kb_menu,
             &tail_menu,
@@ -412,7 +398,6 @@ fn build_tray_menu(
             &pause_guard,
             &sep1,
             &click_through,
-            &breed_menu,
             &scale_menu,
             &kb_menu,
             &tail_menu,
@@ -432,7 +417,6 @@ fn build_tray_menu(
             &pause_guard,
             &sep1,
             &click_through,
-            &breed_menu,
             &scale_menu,
             &kb_menu,
             &tail_menu,
@@ -483,7 +467,7 @@ pub fn refresh_tray_language(app: &AppHandle) {
         if let Some(tray) = app.tray_by_id("kuro-tray") {
             let _ = tray.set_menu(Some(new_menu));
             let tip = if paused {
-                format!("KuroCat ({})", t(&settings.language, "tray.pause_guard"))
+                format!("{} ({})", default_tray_tooltip(&settings.language), t(&settings.language, "tray.pause_guard"))
             } else {
                 default_tray_tooltip(&settings.language)
             };
@@ -617,7 +601,7 @@ pub fn setup_tray(app: &AppHandle, initial: &AppSettings) -> tauri::Result<()> {
                     let lang = state.settings.lock().unwrap().language.clone();
                     if let Some(tray) = app.tray_by_id("kuro-tray") {
                         let tip = if next {
-                            format!("KuroCat ({})", t(&lang, "tray.pause_guard"))
+                            format!("{} ({})", default_tray_tooltip(&lang), t(&lang, "tray.pause_guard"))
                         } else {
                             default_tray_tooltip(&lang)
                         };
@@ -706,9 +690,6 @@ pub fn setup_tray(app: &AppHandle, initial: &AppSettings) -> tauri::Result<()> {
                     }
                 }
 
-                "breed_black" => apply_breed_and_save(app, "black"),
-                "breed_test_boy" => apply_breed_and_save(app,"test-boy"),
-                "breed_outline_boy" => apply_breed_and_save(app, "outline-boy"),
                 "scale_25" => apply_scale_and_save(app, 0.25),
                 "scale_50" => apply_scale_and_save(app, 0.5),
                 "scale_75" => apply_scale_and_save(app, 0.75),

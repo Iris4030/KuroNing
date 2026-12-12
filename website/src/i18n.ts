@@ -128,7 +128,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
     htmlLang: 'zh-CN',
     docTitle: 'KuroCat 官网 — 免费开源 3D 桌面打字小黑猫与 AI 伴侣 (Win/Mac/Linux/Android)',
     metaDesc:
-      "KuroNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
+      "WithNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
     text: {
       'nav.back': '← 谦一',
       'nav.playground': '在线试玩',
@@ -426,9 +426,9 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
 
   en: {
     htmlLang: 'en',
-    docTitle: "KuroNing · Desktop Companion",
+    docTitle: "WithNing · Desktop Companion",
     metaDesc:
-      "KuroNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
+      "WithNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
     text: {
       'nav.back': '← Qianyi',
       'nav.playground': 'Playground',
@@ -728,7 +728,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
     htmlLang: 'ja',
     docTitle: 'KuroCat 公式サイト — 無料オープンソース 3D デスクトップタイピング黒猫 & AI コンパニオン (Win/Mac/Linux/Android)',
     metaDesc:
-      "KuroNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
+      "WithNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
     text: {
       'nav.back': '← 謙一',
       'nav.playground': '体験版',
@@ -1028,7 +1028,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
     htmlLang: 'ko',
     docTitle: 'KuroCat 공식 사이트 — 무료 오픈소스 3D 바탕화면 타이핑 검은 고양이 & AI 컴패니언 (Win/Mac/Linux/Android)',
     metaDesc:
-      "KuroNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
+      "WithNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
     text: {
       'nav.back': '← Qianyi',
       'nav.playground': '체험판',
@@ -1328,7 +1328,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
     htmlLang: 'es',
     docTitle: 'KuroCat Oficial — Gato Negro 3D Open-Source para Escritorio y Compañero IA (Win/Mac/Linux/Android)',
     metaDesc:
-      "KuroNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
+      "WithNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
     text: {
       'nav.back': '← Qianyi',
       'nav.playground': 'Probar',
@@ -1628,7 +1628,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
     htmlLang: 'pt-BR',
     docTitle: 'KuroCat Oficial — Gato Preto 3D Open-Source na Área de Trabalho e Companheiro IA (Win/Mac/Linux/Android)',
     metaDesc:
-      "KuroNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
+      "WithNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
     text: {
       'nav.back': '← Qianyi',
       'nav.playground': 'Testar',
@@ -1926,9 +1926,9 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
 
   ru: {
     htmlLang: 'ru',
-    docTitle: "KuroNing · Desktop Companion",
+    docTitle: "WithNing · Desktop Companion",
     metaDesc:
-      "KuroNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
+      "WithNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
     text: {
       'nav.back': '← Qianyi',
       'nav.playground': 'Демо',
@@ -2228,7 +2228,7 @@ export const KUROCAT_I18N: Record<Locale, KuroCatI18nBundle> = {
     htmlLang: 'de',
     docTitle: 'KuroCat Offiziell — Kostenlose Open-Source-3D-Desktop-Katze & KI-Begleiter (Win/Mac/Linux/Android)',
     metaDesc:
-      "KuroNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
+      "WithNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
     text: {
       'nav.back': '← Qianyi',
       'nav.playground': 'Live-Demo',

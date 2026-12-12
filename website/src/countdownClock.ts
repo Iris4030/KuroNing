@@ -1,3 +1,4 @@
+import { CLOCK_SOUND_DATABASE, readClockSoundKey, saveClockSoundKey } from '../../src/clockSoundChoices';
 import { positionClockReminder } from '../../src/clockReminderLayout';
 import type { BoyClockAnchor } from '../../src/boyClockLayout';
 import { CountdownTimer, isCountdownMode, type CountdownMode } from '../../src/countdownTimer';
@@ -20,7 +21,7 @@ interface ClockOptions {
 /** Local review component: its DOM never participates in canvas keyboard/mouse targeting. */
 export class CountdownClock {
   private timer: CountdownTimer;
-  private sound = new CountdownSound();
+  private sound = new CountdownSound(CLOCK_SOUND_DATABASE,readClockSoundKey());
   private storage: Storage | null = null;
   private ticker: ReturnType<typeof setInterval> | null = null;
   private phase: ReturnType<CountdownTimer['snapshot']>['phase'];
@@ -110,7 +111,7 @@ export class CountdownClock {
   public getSettingsState(): ClockSettingsState {
     const state = this.timer.snapshot();
     return { mode: state.mode, visible: state.visible, enabled: state.enabled, phase: state.phase, label: state.label, minutes: state.durationMs / 60_000,
-      volume: this.sound.volume, audioName: this.sound.name, status: this.status.textContent ?? '' };
+      activeSeconds: state.activeDurationMs / 1000, volume: this.sound.volume, audioName: readClockSoundKey()==='silent'?'无提示音':this.sound.name, status: this.status.textContent ?? '' };
   }
 
   public async applySettingsAction(action: ClockSettingsAction): Promise<void> {
@@ -144,7 +145,8 @@ export class CountdownClock {
         break;
       case 'stop-sound': this.sound.stop();message = '提示音已停止';break;
       case 'reload-sound':
-        await this.sound.reload();this.audioName.textContent = this.sound.name;
+        if(action.storageKey){saveClockSoundKey(action.storageKey);await this.sound.selectStorageKey(action.storageKey);}
+        else await this.sound.reload();this.audioName.textContent = this.sound.name;
         message = this.sound.name === action.expectedName ? '提示音已保存在本机，可点击试听' : '提示音未能同步，请重新选择文件';
         break;
     }
@@ -191,7 +193,7 @@ export class CountdownClock {
   }
 
   private async playSound(): Promise<void> {
-    if (!this.timer.snapshot().enabled || this.options.isAvailable?.() === false) return;
+    if (!this.timer.snapshot().enabled || this.options.isAvailable?.() === false || readClockSoundKey()==='silent') return;
     try { await this.sound.play(); }
     catch { this.status.textContent = '声音未能播放，请点击试听或重新选择音频；文字提醒仍会显示';this.notifySettings(); }
   }

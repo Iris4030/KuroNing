@@ -249,9 +249,9 @@
 
             <div class="setting-row">
               <span class="setting-label" data-i18n="menu.kb_layout_short">键盘配列</span>
-              <div class="seg-control kb-layout-options">
+              <div class="seg-control kb-layout-options layouts">
                 <button class="seg-btn active" data-kblayout="65" data-i18n="menu.kb_65_short" type="button">65% 紧凑</button>
-                <button class="seg-btn" data-kblayout="108" data-i18n="menu.kb_108_short" type="button">108 全尺寸</button>
+                <button class="seg-btn" data-kblayout="108" data-i18n="menu.kb_108_short" type="button">108 键</button>
                 <button class="seg-btn kb-pill" data-kblayout="98" type="button">98 键</button>
                 <button class="seg-btn kb-pill" data-kblayout="macbook" type="button">MacBook</button>
               </div>
@@ -367,7 +367,7 @@
               <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
             </button>
 
-            <button class="toggle-row" data-action="toggle-autostart" type="button" role="switch" aria-checked="false" id="sw-autostart">
+            <button class="toggle-row" data-action="toggle-autostart" type="button" role="switch" aria-checked="true" id="sw-autostart">
               <span class="toggle-label" data-i18n="menu.toggle_autostart">开机自动启动</span>
               <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
             </button>
@@ -427,9 +427,13 @@
               </svg>
               <span id="admin-restart-label" data-i18n="menu.admin_restart">以管理员身份重启（捕获游戏键鼠）</span>
             </button>
-            <div class="accessibility-permission hidden" id="accessibility-permission">
-              <div><strong>辅助功能权限</strong><span>用于键鼠监听和人物互动</span></div>
-              <button type="button" id="accessibility-permission-action">检查中…</button>
+            <div class="mac-permission hidden" data-permission="accessibility" id="accessibility-permission">
+              <div><strong>辅助功能权限</strong><span>用于辅助功能键鼠监听和互动。</span></div>
+              <button type="button" id="accessibility-permission-action" disabled>检查中…</button>
+            </div>
+            <div class="mac-permission hidden" data-permission="inputMonitoring" id="input-monitoring-permission">
+              <div><strong>输入监控权限</strong><span>用于接收全局按键，可能需要单独授权。</span></div>
+              <button type="button" id="input-monitoring-permission-action" disabled>检查中…</button>
             </div>
             <button
               class="sub-action-btn admin-restart-btn hidden"
@@ -471,8 +475,10 @@
         <button class="footer-btn" data-action="check-update" id="btn-check-update" type="button">
           <span id="update-hint">检查更新</span>
         </button>
-        <a class="footer-btn" id="my-release-link" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:flex;align-items:center;justify-content:center" title="打开你的 GitHub 已发布版本；本地未发布改动尚不包含在安装包中">我的版本下载</a>
+        <a class="footer-btn" id="my-release-link" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:flex;align-items:center;justify-content:center">下载新版本</a>
         <button class="footer-btn danger" data-action="quit" data-i18n="menu.quit" type="button">退出</button>
+        <p id="update-status" class="update-status" role="status" hidden></p>
+        <p class="settings-copyright">copyright <a id="author-link" target="_blank" rel="noopener noreferrer">@momosays</a> | All For LYN</p>
       </div>
     </div>
 

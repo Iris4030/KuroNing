@@ -1,3 +1,4 @@
+import { CLOCK_SOUND_DATABASE, readClockSoundKey, saveClockSoundKey, readClockSoundChoices, saveClockSoundChoices } from './clockSoundChoices';
 import { CountdownSound } from './countdownSound';
 import { createBoyToolsBridge } from './boyToolsBridge';
 import type { BoyToolsAction, BoyToolsState } from './boyToolsState';
@@ -26,10 +27,10 @@ export const BOY_TOOLS_CONTROLS_HTML = `
       <div class="setting-row boy-tools-row"><span class="setting-label">宁小葵</span><div id="sunflower-enabled" class="seg-control seg-2" role="group" aria-label="宁小葵显示状态"><button type="button" class="seg-btn active" data-sunflower-enabled="true" aria-pressed="true">显示</button><button type="button" class="seg-btn" data-sunflower-enabled="false" aria-pressed="false">关闭</button></div></div>
     </section>
     <section id="water-settings" class="boy-widget-card">
-      <div class="setting-row boy-tools-row"><span class="setting-label">喝水提醒</span><div class="seg-control seg-3" role="group" aria-label="喝水提醒显示方式"><button type="button" class="seg-btn" data-water-mode="always" aria-pressed="false">显示</button><button type="button" class="seg-btn active" data-water-mode="reminder" aria-pressed="true">仅提醒时显示</button><button type="button" class="seg-btn" data-water-mode="off" aria-pressed="false">关闭</button></div></div>
+      <div class="setting-row boy-tools-row"><span class="setting-label">喝水提醒</span><div class="seg-control seg-3" role="group" aria-label="喝水提醒显示方式"><button type="button" class="seg-btn active" data-water-mode="always" aria-pressed="true">常驻显示</button><button type="button" class="seg-btn" data-water-mode="reminder" aria-pressed="false">提醒时显示</button><button type="button" class="seg-btn" data-water-mode="off" aria-pressed="false">关闭</button></div></div>
       <div class="boy-tools-timer-row"><div class="boy-tools-time"><span id="water-time">30:00</span><span id="water-phase">未开始</span><button id="water-test" class="boy-tool-button quiet clock-test-inline" type="button">5 秒体验 ▶</button></div><div class="boy-tools-actions"><button id="water-toggle" class="boy-tool-button primary" type="button">开始</button><button id="water-drank" class="boy-tool-button primary" type="button" hidden>喝了</button><button id="water-snooze" class="boy-tool-button" type="button" hidden>稍后</button><button id="water-reset" class="boy-tool-button" type="button">重置</button><button id="water-settings-toggle" class="boy-tool-button" type="button" aria-controls="water-config" aria-expanded="false">设置 <span aria-hidden="true">⌄</span></button></div></div>
       <progress id="water-progress" class="boy-tools-progress" max="100" value="0" aria-label="喝水提醒进度" hidden></progress>
-      <p id="water-settings-status" role="status" aria-live="off">未开始 · 到点显示</p>
+      <p id="water-settings-status" role="status" aria-live="off">未开始 · 空杯常驻</p>
       <div class="boy-tools-config" id="water-config" hidden>
         <div class="setting-row boy-tools-row"><span class="setting-label">提醒间隔</span><label class="boy-tools-duration"><input id="water-minutes" type="number" min="1" max="240" step="1" value="30" aria-label="喝水提醒间隔分钟"><span>分钟</span></label><label class="setting-label water-volume-label" for="water-volume">音量</label><div class="boy-tools-volume"><input id="water-volume" type="range" min="0" max="100" value="35" aria-label="喝水提示音量"><output id="water-volume-value" for="water-volume">35%</output></div></div>
         <div class="setting-row boy-tools-row"><span class="setting-label">提示音</span><button id="water-sound-toggle" class="boy-tool-button water-sound-toggle" type="button" aria-controls="water-sound-menu" aria-expanded="false"><span id="water-audio-name">默认提示音</span> <span aria-hidden="true">⌄</span></button></div>
@@ -41,7 +42,8 @@ export const BOY_TOOLS_CONTROLS_HTML = `
 
 /** The original side menu controls the existing desktop clock and water reminder. */
 export class BoyToolsMenuControls {
-  private sound = new CountdownSound();
+  private sound = new CountdownSound(CLOCK_SOUND_DATABASE,readClockSoundKey());
+  private clockPreviews=new Map<string,CountdownSound>();
   private waterSound: CountdownSound;
   private waterDefaultPreview: CountdownSound;
   private waterPreviewSounds = new Map<string, CountdownSound>();
@@ -53,6 +55,7 @@ export class BoyToolsMenuControls {
 
   constructor(private root: HTMLElement) {
     root.innerHTML = BOY_TOOLS_CONTROLS_HTML;
+    this.arrangeConfirmedLayout();
     this.waterSound = new CountdownSound(WATER_SOUND_DATABASE, readSelectedWaterSoundKey());
     this.waterDefaultPreview = new CountdownSound(WATER_SOUND_DATABASE, 'water-default-preview');
     const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
@@ -80,14 +83,18 @@ export class BoyToolsMenuControls {
       if (isCountdownMode(button.dataset.clockMode)) send({ type: 'mode', value: button.dataset.clockMode });
     });
     root.querySelectorAll<HTMLButtonElement>('[data-sunflower-enabled]').forEach(button => button.onclick = () =>
-      send({type:'sunflower-enabled',value:button.dataset.sunflowerEnabled==='true'}));
-    find('#boy-clock-toggle').onclick = () => send({ type: 'toggle' });
+      send({type:'sunflower-enabled',value:button.dataset.sunflowerEnabled==='toggle' ? !this.state?.sunflowerEnabled : button.dataset.sunflowerEnabled==='true'}));
+    find('#boy-clock-toggle').onclick = () => {
+      if (this.state?.phase === 'idle') { const input=find<HTMLInputElement>('#clock-minutes');if(!input.reportValidity())return;send({type:'duration',minutes:Number(input.value)}); }
+      send({ type: 'toggle' });find<HTMLElement>('#clock-config').hidden=true;find('#clock-settings-toggle').setAttribute('aria-expanded','false');
+    };
     find('#boy-clock-reset').onclick = () => send({ type: 'reset' });
     find('#clock-set-duration').onclick = () => {
       const input = find<HTMLInputElement>('#clock-minutes');
       if (input.reportValidity()) send({ type: 'duration', minutes: Number(input.value) });
     };
-    find('#clock-test').onclick = () => send({ type: 'test' });
+    find<HTMLInputElement>('#clock-minutes').onchange=()=>{const input=find<HTMLInputElement>('#clock-minutes');if(input.reportValidity())send({type:'duration',minutes:Number(input.value)});};
+    find('#clock-test').onclick = () => {send({type:'test'});find<HTMLElement>('#clock-config').hidden=true;find('#clock-settings-toggle').setAttribute('aria-expanded','false');};
     root.querySelectorAll<HTMLButtonElement>('[data-water-mode]').forEach(button => button.onclick = () => {
       const mode = button.dataset.waterMode;
       if (mode !== 'always' && mode !== 'reminder' && mode !== 'off') return;
@@ -199,30 +206,55 @@ export class BoyToolsMenuControls {
       const value = Number((event.target as HTMLInputElement).value) / 100;
       this.sound.volume = value;if (value === 0) this.sound.stop();send({ type: 'volume', value });
     };
-    find('#clock-preview-sound').onclick = () => {
-      if (this.state?.mode === 'off') return;
-      this.sound.unlock();void this.sound.play().catch(() => this.showStatus('音频未能播放，请重新选择文件'));
+    const selectClockSound=async(key:string,name:string)=>{
+      saveClockSoundKey(key);await this.sound.selectStorageKey(key);
+      send({type:'reload-sound',storageKey:key,expectedName:name});this.renderClockSoundChoices();
     };
-    find('#clock-stop-sound').onclick = () => { this.sound.stop();send({ type: 'stop-sound' }); };
-    const file = find<HTMLInputElement>('#clock-audio');
-    find('#boy-choose-sound').onclick = async () => {
-      try { await this.bridge?.holdFileDialog(true);this.fileDialog = true;file.click(); }
-      catch { this.showStatus('未能打开文件选择，请重试'); }
+    const stopClockPreviews=()=>{this.sound.stop();for(const player of this.clockPreviews.values())player.stop();};
+    find('#clock-preview-sound').onclick=async()=>{
+      stopClockPreviews();let player=this.clockPreviews.get('default');
+      if(!player){player=new CountdownSound(CLOCK_SOUND_DATABASE,'default');this.clockPreviews.set('default',player);}
+      player.volume=this.state?.volume??.35;player.unlock();void player.play().catch(()=>this.showStatus('提示音未能播放'));
     };
-    file.addEventListener('cancel', () => this.endFileDialog());
-    file.onchange = async () => {
-      try {
-        const selected = file.files?.[0];if (!selected) return;
-        if (!await this.sound.choose(selected)) { this.showStatus('音频未能保存，桌面闹钟未更改，请重新选择');return; }
-        send({ type: 'reload-sound', expectedName: this.sound.name });
-      } catch (error) { this.showStatus(error instanceof Error ? error.message : '音频选择失败'); }
-      finally { file.value = '';this.endFileDialog(); }
+    find('#clock-stop-sound').onclick=()=>{stopClockPreviews();send({type:'stop-sound'});};
+    find('#clock-select-default').onclick=()=>void selectClockSound('default','默认轻铃声');
+    find('#clock-default-sound').textContent='无提示音';
+    find('#clock-default-sound').onclick=()=>{stopClockPreviews();void selectClockSound('silent','无提示音');};
+    find('#clock-custom-sounds').addEventListener('click',async event=>{
+      const button=(event.target as HTMLElement).closest<HTMLButtonElement>('[data-clock-sound-action]');if(!button)return;
+      const key=button.dataset.key!,choices=readClockSoundChoices(),choice=choices.find(x=>x.key===key);if(!choice)return;
+      if(button.dataset.clockSoundAction==='select')await selectClockSound(key,choice.name);
+      if(button.dataset.clockSoundAction==='preview'){
+        const existing=this.clockPreviews.get(key);if(existing){existing.dispose();this.clockPreviews.delete(key);return;}
+        stopClockPreviews();const player=new CountdownSound(CLOCK_SOUND_DATABASE,key);this.clockPreviews.set(key,player);await player.restore();
+        player.volume=this.state?.volume??.35;player.unlock();void player.play().catch(()=>this.showStatus('音频未能播放'));
+      }
+      if(button.dataset.clockSoundAction==='remove'){
+        const remover=new CountdownSound(CLOCK_SOUND_DATABASE,key);const removed=await remover.removeStored(key);remover.dispose();if(!removed)return;
+        this.clockPreviews.get(key)?.dispose();this.clockPreviews.delete(key);saveClockSoundChoices(choices.filter(x=>x.key!==key));
+        if(readClockSoundKey()===key)await selectClockSound('default','默认轻铃声');else this.renderClockSoundChoices();
+      }
+    });
+    const file=find<HTMLInputElement>('#clock-audio');
+    find('#boy-choose-sound').textContent='＋ 添加本地音频';
+    find('#boy-choose-sound').onclick=async()=>{await this.bridge?.holdFileDialog(true);this.fileDialog=true;file.click();};
+    file.addEventListener('cancel',()=>this.endFileDialog());
+    file.onchange=async()=>{
+      try{
+        const selected=file.files?.[0];if(!selected)return;
+        const key=`clock-${crypto.randomUUID()}`,writer=new CountdownSound(CLOCK_SOUND_DATABASE,key);
+        let saved=false;try{saved=await writer.choose(selected);}finally{writer.dispose();}
+        if(!saved){this.showStatus('音频未能保存，请重试');return;}
+        saveClockSoundChoices([...readClockSoundChoices(),{key,name:selected.name}]);await selectClockSound(key,selected.name);
+      }catch(error){this.showStatus(error instanceof Error?error.message:'音频选择失败');}
+      finally{file.value='';this.endFileDialog();}
     };
-    find('#clock-default-sound').onclick = async () => {
-      if (await this.sound.restoreDefault()) send({ type: 'reload-sound', expectedName: this.sound.name });
-      else this.showStatus('未能保存默认提示音，请重试');
-    };
-    void this.sound.restore().catch(() => {});
+    void this.sound.restore().then(()=>{
+      if(this.sound.name!=='默认轻铃声'&&!readClockSoundChoices().some(x=>x.key===readClockSoundKey())){
+        saveClockSoundChoices([...readClockSoundChoices(),{key:readClockSoundKey(),name:this.sound.name}]);
+      }
+      this.renderClockSoundChoices();
+    });
     void this.bridge?.onState(state => this.render(state)).then(unlisten => {
       this.unlisten = unlisten;send({ type: 'get-state' });
     }).catch(() => this.showStatus('未能连接桌面闹钟，请重新打开菜单'));
@@ -232,7 +264,59 @@ export class BoyToolsMenuControls {
       if (this.waterFileDialog) setTimeout(() => { if (!waterFile.files?.length) this.endWaterFileDialog(); }, 300);
     });
     window.addEventListener('pagehide', () => { this.unlisten?.();this.sound.dispose();this.waterSound.dispose();this.waterDefaultPreview.dispose();
+      for(const player of this.clockPreviews.values())player.dispose();this.clockPreviews.clear();
       for(const player of this.waterPreviewSounds.values())player.dispose();this.waterPreviewSounds.clear();this.endFileDialog();this.endWaterFileDialog(); });
+  }
+
+  private renderClockSoundChoices():void {
+    const list=this.root.querySelector('#clock-custom-sounds')!;list.replaceChildren();
+    for(const choice of readClockSoundChoices()){
+      const row=document.createElement('div');row.className='timer-sound-item';
+      for(const [action,label] of [['select',choice.name],['preview','▶'],['remove','×']]){
+        const button=document.createElement('button');button.type='button';button.textContent=label;button.className=action==='select'?'sound-choice':action==='preview'?'sound-preview':'sound-remove';
+        button.dataset.clockSoundAction=action;button.dataset.key=choice.key;
+        if(action==='select')button.setAttribute('aria-pressed',String(readClockSoundKey()===choice.key));row.append(button);
+      }
+      list.append(row);
+    }
+    this.root.querySelector('#clock-select-default')?.setAttribute('aria-pressed',String(readClockSoundKey()==='default'));
+  }
+
+  private arrangeConfirmedLayout(): void {
+    const find = (id: string) => this.root.querySelector<HTMLElement>(`#${id}`)!;
+    for (const kind of ['clock','water']) {
+      const time = find(kind === 'clock' ? 'boy-clock-remaining' : 'water-time').parentElement!;
+      const meta = document.createElement('div');meta.className='native-timer-meta';
+      meta.append(find(kind === 'clock' ? 'boy-clock-phase' : 'water-phase'),find(`${kind}-test`));time.append(meta);
+      const config = find(`${kind}-config`), row = document.createElement('div');row.className='native-config-row';
+      const minutes=find(`${kind}-minutes`), volume=find(`${kind}-volume`);
+      const unit=document.createElement('span');unit.className='unit';unit.textContent='分钟';
+      const icon=document.createElement('span');icon.className='timer-volume';icon.textContent='♬';icon.title='提示音量';
+      const divider=()=>{const el=document.createElement('span');el.className='native-config-divider';return el;};
+      const toggle=kind==='clock'?document.createElement('button'):find('water-sound-toggle');
+      if(kind==='clock'){toggle.id='clock-sound-toggle';toggle.setAttribute('type','button');toggle.innerHTML='<span id="clock-selected-sound">默认铃声</span><span aria-hidden="true">⌄</span>';}
+      toggle.className='boy-tool-button timer-sound-button';
+      row.append(minutes,unit,divider(),icon,volume,divider(),toggle);config.prepend(row);
+      if(kind==='clock'){
+        const sounds=document.createElement('div');sounds.id='clock-sound-menu';sounds.className='timer-sound-menu';sounds.hidden=true;
+        sounds.innerHTML='<div class="timer-sound-item"><button id="clock-select-default" class="sound-choice" type="button">默认铃声</button></div><div id="clock-custom-sounds"></div>';
+        find('clock-preview-sound').className='sound-preview';find('clock-preview-sound').textContent='▶';find('clock-stop-sound').className='sound-preview';find('clock-stop-sound').textContent='■';
+        find('boy-choose-sound').classList.add('sound-add');find('clock-default-sound').classList.add('sound-add');
+        sounds.firstElementChild!.append(find('clock-preview-sound'),find('clock-stop-sound'));
+        sounds.append(find('boy-choose-sound'),find('clock-default-sound'),find('clock-audio'));config.append(sounds);
+        toggle.onclick=()=>{sounds.hidden=!sounds.hidden;toggle.setAttribute('aria-expanded',String(!sounds.hidden));};
+      }
+      config.querySelectorAll('.setting-row,.boy-tools-sound-row,.boy-tools-hint').forEach(el=>{if(!el.closest('#water-sound-menu'))el.remove();});
+    }
+    const flower=find('sunflower-enabled');flower.outerHTML='<button id="sunflower-enabled" class="toggle-row" data-sunflower-enabled="toggle" type="button" role="switch" aria-checked="true"><span class="toggle-label">宁小葵</span><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span></button>';
+    const flowerRow=find('sunflower-enabled').parentElement!;flowerRow.replaceWith(find('sunflower-enabled'));
+    const progress=document.createElement('progress');progress.id='clock-progress';progress.className='native-progress';progress.max=100;progress.hidden=true;find('clock-settings').append(progress);
+    find('water-progress').classList.add('native-progress');
+    // Retain the legacy duration action for embedded clock owners; hide it in this directory.
+    const duration=document.createElement('button');duration.id='clock-set-duration';duration.hidden=true;this.root.append(duration);
+    for(const id of ['clock-audio-name','clock-volume-value','water-volume-value']){
+      if(!this.root.querySelector(`#${id}`)){const el=document.createElement('span');el.id=id;el.hidden=true;this.root.append(el);}
+    }
   }
 
   private endFileDialog(): void {
@@ -257,14 +341,9 @@ export class BoyToolsMenuControls {
     if (state.mode === 'off') this.sound.stop();
     const find = <T extends HTMLElement>(selector: string) => this.root.querySelector<T>(selector)!;
     syncClockSettingsView(this.root, state);
+    this.root.querySelector('#clock-selected-sound')!.textContent=state.audioName==='默认轻铃声'?'默认铃声':state.audioName;
     syncSunflowerSettingsView(this.root, state.sunflowerEnabled);
     syncWaterSettingsView(this.root, state.water);
-    let waterMode = state.water.enabled ? 'always' : 'off';
-    try { if (state.water.enabled && localStorage.getItem('kuroning-water-display-mode') === 'reminder') waterMode = 'reminder'; } catch { /* Use default. */ }
-    this.root.querySelectorAll<HTMLButtonElement>('[data-water-mode]').forEach(button => {
-      const selected = button.dataset.waterMode === waterMode;
-      button.classList.toggle('active', selected);button.setAttribute('aria-pressed', String(selected));
-    });
     const minutes = find<HTMLInputElement>('#clock-minutes'), volume = find<HTMLInputElement>('#clock-volume');
     if (document.activeElement !== minutes) minutes.value = String(state.minutes);
     if (document.activeElement !== volume) volume.value = String(Math.round(state.volume * 100));

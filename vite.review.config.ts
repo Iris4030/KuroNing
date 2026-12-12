@@ -12,6 +12,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         desktopReview: path.resolve(__dirname, 'desktop-review.html'),
+        companionConfirmation: path.resolve(__dirname, 'dev/companion-confirmation-preview.html'),
         boyStage: path.resolve(__dirname, 'dev/boy-stage.html'),
         boyMenu: path.resolve(__dirname, 'menu.html'),
       },

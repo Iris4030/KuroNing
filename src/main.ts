@@ -2,7 +2,7 @@ import { mountVisibilityShortcut, isVisibilityShortcutRecording } from './visibi
 import { applyDeviceSettings, syncDeviceControls, deviceSettingsPatch, type DeviceSettings } from './deviceOptions';
 import { normalizeKeyboardLayout, isKeyboardLayoutId } from './keyboardLayout';
 import type { PadPoint } from './trackpad';
-import { APP_VERSION, ownReleasePage } from './appRelease';
+import { APP_VERSION, DOWNLOAD_PAGE_URL } from './appRelease';
 import { initDiagnosticsLogger, logDiagnostic, logDiagnosticThrottled, logNativeDiagnostic, updateDiagnosticContext } from './diagnosticsLogger';
 import { isBoySkin, normalizeCharacterId, hasBoyTools } from './boySkins';
 import { dailyTypingCounter } from './dailyTypingCounter';
@@ -169,7 +169,7 @@ let settings: AppSettings = {
   showKeyBubbles: true,
   soundEnabled: true,
   typingSoundEnabled: false,
-  autostart: false,
+  autostart: true,
   catBreed: 'test-boy',
   keyboardLayout: isMacPlatform() ? 'macbook' : '65',
   keyboardOrientation: 'cat',
@@ -200,7 +200,6 @@ const opacitySliderEl = document.getElementById('opacity-slider') as HTMLInputEl
 const opacityValueEl = document.getElementById('opacity-value') as HTMLButtonElement | null;
 const updateToastEl = document.getElementById('update-toast') as HTMLDivElement;
 const updateToastTextEl = document.getElementById('update-toast-text') as HTMLSpanElement;
-const btnToastInstallEl = document.getElementById('btn-toast-install') as HTMLButtonElement;
 const btnToastUnlockEl = document.getElementById('btn-toast-unlock') as HTMLButtonElement;
 const btnToastAdminEl = document.getElementById('btn-toast-admin') as HTMLButtonElement | null;
 const btnToastOpenEl = document.getElementById('btn-toast-open') as HTMLButtonElement;
@@ -233,7 +232,16 @@ const unlockUserAudio = () => {
 };
 window.addEventListener('pointerdown', unlockUserAudio, { capture: true });
 window.addEventListener('keydown', unlockUserAudio, { capture: true });
-const boyTools = isMacPlatform() ? new DesktopBoyTools(engine, (x, y) => { void openContextMenu(x, y); }) : null;
+const boyTools = new DesktopBoyTools(engine, (x, y) => { void openContextMenu(x, y); });
+let nativeHitSignature='',nextNativeHitPublish=0;
+engine.addRenderListener(()=>{
+  const now=performance.now();if(now<nextNativeHitPublish)return;nextNativeHitPublish=now+80;
+  const zones=active3d?[]:engine.getNativeInteractionEllipses();
+  const signature=JSON.stringify(zones.map(zone=>zone.map(value=>Math.round(value*1000)/1000)));
+  if(signature===nativeHitSignature)return;nativeHitSignature=signature;
+  void invoke('set_pet_interaction_ellipses',{zones}).catch(()=>{});
+});
+
 engine.onDeepSleep = () => {
   void invoke('trim_idle_memory').catch(() => {});
 };
@@ -475,6 +483,7 @@ function syncBoyAudioOutput(): void {
 
 function wants3DNow(): boolean {
   return (
+    import.meta.env.DEV &&
     settings.renderMode !== '2d' &&
     !isBoySkin(settings.catBreed) &&
     !tailPickerOpen &&
@@ -556,7 +565,8 @@ function activateRenderEngine(): void {
     return;
   }
 
-  if (!loading3dPromise) {
+  // The desktop release exposes Ning in 2D. Keep the 3D renderer available for development.
+  if (import.meta.env.DEV && !loading3dPromise) {
     if (canvas3dDirty) {
       replaceCanvas3d();
     }
@@ -666,8 +676,7 @@ function applyPetOpacity(opacityVal: number | undefined): void {
   const cssOpacity = isWin7Ulw ? '1' : clamped.toFixed(3);
   canvas.style.opacity = cssOpacity;
   canvas3d.style.opacity = cssOpacity;
-  const widgets = document.getElementById('desktop-boy-tools');
-  if (widgets) widgets.style.opacity = clamped.toFixed(3);
+  boyTools.setOpacity(clamped);
 }
 
 let adminStatus: { supported: boolean; elevated: boolean } = { supported: false, elevated: false };
@@ -1084,8 +1093,7 @@ function showPendingUpdateToast(): boolean {
     return false;
   }
   showUpdateToast(formatAvailableUpdateText(latestUpdateInfo.latestVersion), {
-    showInstall: Boolean(latestUpdateInfo.downloadUrl),
-    showOpen: !latestUpdateInfo.downloadUrl,
+    showOpen: true,
     kind: 'update',
   });
   return true;
@@ -1111,7 +1119,6 @@ function hideUpdateToast(restorePendingUpdate = false): void {
 function showUpdateToast(
   text: string,
   options: {
-    showInstall?: boolean;
     showUnlock?: boolean;
     showAdmin?: boolean;
     showOpen?: boolean;
@@ -1126,8 +1133,6 @@ function showUpdateToast(
   }
   currentToastKind = options.kind ?? 'transient';
   updateToastTextEl.textContent = text;
-  btnToastInstallEl.classList.toggle('hidden', !options.showInstall);
-  btnToastInstallEl.disabled = Boolean(options.busy);
   btnToastUnlockEl.classList.toggle('hidden', !options.showUnlock);
   btnToastAdminEl?.classList.toggle('hidden', !options.showAdmin);
   btnToastOpenEl.classList.toggle('hidden', !options.showOpen);
@@ -1161,8 +1166,7 @@ function handleUpdateProgressEvent(ev: UpdateProgressEvent, fromManual = false):
         setUpdateHint(`⬆ v${ver}`, 'ready');
         if (fromManual || dismissedVersion !== ver) {
           showUpdateToast(formatAvailableUpdateText(ver), {
-            showInstall: Boolean(latestUpdateInfo.downloadUrl),
-            showOpen: !latestUpdateInfo.downloadUrl,
+            showOpen: true,
             kind: 'update',
           });
         }
@@ -1192,29 +1196,8 @@ function handleUpdateProgressEvent(ev: UpdateProgressEvent, fromManual = false):
   }
 }
 
-async function triggerInstallUpdate(): Promise<void> {
-  if (updateBusy || !latestUpdateInfo || !latestUpdateInfo.hasUpdate) return;
-  updateBusy = true;
-  closeContextMenu();
-  showUpdateToast(`⏳ 正在下载 v${latestUpdateInfo.latestVersion}...`, { busy: true });
-  setUpdateHint('下载中...', 'ready');
-  try {
-    await invoke('install_update', { info: latestUpdateInfo });
-  } catch (err) {
-    updateBusy = false;
-    const msg = typeof err === 'string' ? err : String(err);
-    setUpdateHint('更新失败', 'error');
-    showUpdateToast(`⚠ ${msg}`, { showOpen: true, autoHideMs: 6500 });
-  }
-}
-
 async function triggerManualUpdateCheck(): Promise<void> {
   if (updateBusy) return;
-  // If we already know an update is ready, clicking the menu item immediately starts installing it!
-  if (latestUpdateInfo?.hasUpdate && latestUpdateInfo.downloadUrl) {
-    await triggerInstallUpdate();
-    return;
-  }
   updateBusy = true;
   setUpdateHint(t('menu.checking_short'));
   closeContextMenu();
@@ -1279,11 +1262,6 @@ async function bootstrap(): Promise<void> {
     handleUpdateProgressEvent(ev.payload, false);
   });
 
-  btnToastInstallEl.addEventListener('click', (e) => {
-    e.stopPropagation();
-    void triggerInstallUpdate();
-  });
-
   btnToastUnlockEl.addEventListener('click', (e) => {
     e.stopPropagation();
     hideUpdateToast(false);
@@ -1298,7 +1276,7 @@ async function bootstrap(): Promise<void> {
 
   btnToastOpenEl.addEventListener('click', (e) => {
     e.stopPropagation();
-    const url = ownReleasePage(latestUpdateInfo?.releaseUrl);
+    const url = DOWNLOAD_PAGE_URL;
     void invoke('open_release_page', { url });
   });
 
@@ -1415,6 +1393,10 @@ async function bootstrap(): Promise<void> {
         );
       }
     }
+  });
+
+  await listen<{ companion?: boolean; dailyCount?: boolean }>('kuro-ning-display-options', (ev) => {
+    engine.setNingDisplayOptions(ev.payload);
   });
 
   await listen<CatSkinConfig[]>('kuro-cats', (ev) => {

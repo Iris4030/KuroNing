@@ -64,7 +64,7 @@ export class DesktopBoyTools {
       onSettingsChange: state => this.publish(state),
       onPointerAction: () => {}, onLayout: () => { this.sunflower.reposition();this.syncBounds(); },
     });
-    this.water = new WaterReminderWidget({stage:this.root,getAnchor:()=>this.anchor,
+    this.water = new WaterReminderWidget({stage:this.backdrop,actionsStage:this.root,getAnchor:()=>this.anchor,
       getSunflowerAnchor:()=>this.sunflower.waterAnchor,
       isClockVisible:()=>this.clock.getSettingsState().visible,
       onStateChange:()=>{this.publish(this.clock.getSettingsState());if(this.water?.getState().phase==='due')this.engine.wakeForReminder();},onLayout:()=>this.syncBounds()});
@@ -79,6 +79,11 @@ export class DesktopBoyTools {
     window.addEventListener('resize', () => this.reposition());
     void this.bridge?.onAction(action => { void this.apply(action); }).then(unlisten => window.addEventListener('pagehide', unlisten, { once: true }))
       .catch(error => logDiagnostic('boy-tools-bridge', '无法订阅桌宠挂件设置事件', error, 'warning'));
+  }
+
+  public setDesktopHidden(hidden:boolean):void {
+    this.setDisplaySleeping(hidden);
+    if(!hidden)this.refreshAfterWake();
   }
 
   public refreshAfterWake(): void {
@@ -99,6 +104,12 @@ export class DesktopBoyTools {
   }
 
   public setDisplaySleeping(sleeping: boolean): void { this.sunflower.setSleeping(sleeping);this.water.setDisplaySleeping(sleeping); }
+
+  public setOpacity(opacity: number): void {
+    const value = opacity.toFixed(3);
+    this.root.style.opacity = value;
+    this.backdrop.style.opacity = value;
+  }
 
   /** Keep the standalone review page in sync with the exact settings mock. */
   public previewSetSunflowerEnabled(enabled: boolean): void {

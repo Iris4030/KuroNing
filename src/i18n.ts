@@ -3,6 +3,7 @@ import zhTW from '../locales/zh-TW.json';
 import enUS from '../locales/en-US.json';
 import jaJP from '../locales/ja-JP.json';
 import koKR from '../locales/ko-KR.json';
+import { browserPreviewPlatform } from './browserPreviewPlatform';
 
 export type ShippedLocale = 'zh-CN' | 'zh-TW' | 'en-US' | 'ja-JP' | 'ko-KR';
 export type LanguageSetting = 'auto' | ShippedLocale;
@@ -82,10 +83,14 @@ export function normalizeLanguageSetting(raw?: string | null): LanguageSetting {
 let activeLocale: ShippedLocale = detectBrowserLocale();
 
 export function isMacPlatform(): boolean {
+  const preview = browserPreviewPlatform();
+  if (preview) return preview === 'macos';
   return typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform || navigator.userAgent);
 }
 
 export function isWindowsPlatform(): boolean {
+  const preview = browserPreviewPlatform();
+  if (preview) return preview === 'windows';
   return typeof navigator !== 'undefined' && /Win/i.test(navigator.platform || navigator.userAgent);
 }
 

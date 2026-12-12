@@ -14,6 +14,10 @@ export function syncClockSettingsView(root: ParentNode, state: ClockSettingsStat
   text('#boy-clock-toggle', state.phase === 'running' ? '暂停' : state.phase === 'paused' ? '继续' : state.phase === 'finished' ? '收起提醒' : '开始');
   text('#clock-volume-value', `${Math.round(state.volume * 100)}%`);
   root.querySelector<HTMLElement>('#clock-volume')?.style.setProperty('--clock-volume', `${Math.round(state.volume * 100)}%`);
+  const minutes = root.querySelector<HTMLInputElement>('#clock-minutes');
+  if(minutes)minutes.disabled=!state.enabled||state.phase==='running'||state.phase==='paused';
+  const progress=root.querySelector<HTMLProgressElement>('#clock-progress');
+  if(progress){progress.hidden=state.phase!=='running'&&state.phase!=='paused';const parts=state.label.split(':').map(Number);progress.value=Math.max(0,Math.min(100,(1-(parts[0]*60+parts[1])/(state.activeSeconds??state.minutes*60))*100));}
   const test = root.querySelector<HTMLButtonElement>('#clock-test');
   if (test) test.hidden = state.phase === 'running' || state.phase === 'paused';
   for (const selector of ['#boy-clock-toggle', '#boy-clock-reset', '#clock-test', '#clock-preview-sound']) {
@@ -30,14 +34,15 @@ export function syncCountPositionView(root: ParentNode, position: 'below' | 'bub
 
 export function syncSunflowerSettingsView(root: ParentNode, enabled: boolean): void {
   root.querySelectorAll<HTMLButtonElement>('[data-sunflower-enabled]').forEach(button => {
-    const active = (button.dataset.sunflowerEnabled === 'true') === enabled;
-    button.classList.toggle('active', active);button.setAttribute('aria-pressed', String(active));
+    const active = button.dataset.sunflowerEnabled === 'toggle' ? enabled : (button.dataset.sunflowerEnabled === 'true') === enabled;
+    button.classList.toggle('active',active);button.classList.toggle('is-on',active);
+    button.setAttribute(button.getAttribute('role')==='switch'?'aria-checked':'aria-pressed',String(active));
   });
 }
 
 export function syncWaterSettingsView(root: ParentNode, state: WaterSettingsState): void {
-  let waterMode = 'reminder';
-  try { waterMode = localStorage.getItem('kuroning-water-display-mode') ?? 'reminder'; } catch { /* Default to reminder-only. */ }
+  let waterMode = 'always';
+  try { waterMode = localStorage.getItem('kuroning-water-display-mode') ?? 'always'; } catch { /* Default to a persistent empty cup. */ }
   if (!state.enabled) waterMode = 'off';
   if (waterMode !== 'always' && waterMode !== 'off') waterMode = 'reminder';
   root.querySelectorAll<HTMLButtonElement>('[data-water-mode]').forEach(button => {

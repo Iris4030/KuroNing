@@ -53,8 +53,8 @@ export class WaterReminderWidget {
     options.stage.append(this.widget);
     this.cup = this.widget.querySelector('#water-cup')!;this.actions = this.widget.querySelector('#water-actions')!;
     options.actionsStage?.append(this.actions);
-    this.widget.querySelector<HTMLButtonElement>('#water-drank')!.onclick = () => this.apply({type:'drank'});
-    this.widget.querySelector<HTMLButtonElement>('#water-snooze')!.onclick = () => this.apply({type:'snooze'});
+    this.actions.querySelector<HTMLButtonElement>('#water-drank')!.onclick = () => this.apply({type:'drank'});
+    this.actions.querySelector<HTMLButtonElement>('#water-snooze')!.onclick = () => this.apply({type:'snooze'});
     document.querySelector<HTMLButtonElement>('#water-drank')?.addEventListener('click',()=>this.apply({type:'drank'}));
     document.querySelector<HTMLButtonElement>('#water-snooze')?.addEventListener('click',()=>this.apply({type:'snooze'}));
     document.querySelectorAll<HTMLButtonElement>('[data-water-mode]').forEach(button => button.onclick = () => {
@@ -219,8 +219,8 @@ export class WaterReminderWidget {
 
   public reposition(): void {
     const anchor = this.options.getAnchor(),state=this.timer.snapshot();
-    let onlyWhenDue = true;
-    try { onlyWhenDue = localStorage.getItem('kuroning-water-display-mode') !== 'always'; } catch { /* Default to reminder-only. */ }
+    let onlyWhenDue = false;
+    try { onlyWhenDue = localStorage.getItem('kuroning-water-display-mode') === 'reminder'; } catch { /* Default to a persistent empty cup. */ }
     if (!this.active || this.sleeping || !state.enabled || !anchor ||
         (onlyWhenDue && !state.showActions && this.emptyCupHold === null) ||
         (anchor.peek !== 'none' && !state.showActions && this.emptyCupHold === null)) {

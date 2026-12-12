@@ -1838,25 +1838,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "kuro-cat-pet"
-version = "2.2.4"
-dependencies = [
- "block2",
- "cc",
- "objc2",
- "objc2-app-kit",
- "objc2-core-foundation",
- "objc2-foundation",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-global-shortcut",
- "windows 0.58.0",
- "windows-sys 0.59.0",
-]
-
-[[package]]
 name = "libappindicator"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4696,6 +4677,25 @@ name = "wit-bindgen"
 version = "0.57.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
+
+[[package]]
+name = "with-ning"
+version = "1.0.0"
+dependencies = [
+ "block2",
+ "cc",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-core-foundation",
+ "objc2-foundation",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-global-shortcut",
+ "windows 0.58.0",
+ "windows-sys 0.59.0",
+]
 
 [[package]]
 name = "writeable"

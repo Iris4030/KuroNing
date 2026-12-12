@@ -34,7 +34,7 @@ export function syncDeviceControls(settings: DeviceSettings): void {
   };
   for (const [attr, value] of Object.entries(values)) {
     document.querySelectorAll<HTMLButtonElement>(`[data-${attr}]`).forEach(button => {
-      const active = button.dataset[attr] === value;
+      const active = button.getAttribute(`data-${attr}`) === value;
       button.classList.toggle('active', active);
       button.setAttribute('aria-pressed', String(active));
     });

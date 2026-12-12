@@ -22,6 +22,8 @@ mod gamepad;
 mod trackpad;
 #[cfg(target_os = "macos")]
 mod macos_window;
+#[cfg(target_os = "macos")]
+mod macos_window_layer;
 mod privacy;
 mod tray;
 mod updater;
@@ -33,7 +35,7 @@ mod windows_display;
 #[cfg(windows)]
 const WIN7_OFFSCREEN_PARK_POS: i32 = -16000;
 
-use cats::{all_cats, normalize_cat_id, CatSkinConfig};
+use cats::{all_cats, CatSkinConfig};
 use config::{
     config_path, load_settings, normalize_keyboard_layout, normalize_keyboard_orientation,
     normalize_tail_key_ids, normalize_tail_key_mode, save_settings, set_windows_autostart,
@@ -566,6 +568,7 @@ pub struct AppState {
     pub menu_open: Arc<AtomicBool>,
     tail_picker_bounds: Arc<Mutex<Option<TailPickerBounds>>>,
     boy_widget_bounds: Arc<Mutex<Vec<[f64; 4]>>>,
+    pet_interaction_ellipses: Arc<Mutex<Vec<[f64; 6]>>>,
     pub menu_creating: Arc<AtomicBool>,
     pub menu_close_gen: Arc<AtomicU64>,
     pub menu_opened_at: Arc<Mutex<Instant>>,
@@ -777,12 +780,15 @@ fn save_diagnostics_report(app: AppHandle, report: String) -> Result<String, Str
     if report.len() > MAX_REPORT_BYTES {
         return Err("诊断报告超过 5 MB，已取消保存".into());
     }
-    let directory = app.path().app_log_dir().map_err(|error| format!("无法获取日志目录：{error}"))?;
+    let directory = diagnostics::log_directory(&app).map_err(|error| format!("无法获取日志目录：{error}"))?;
     std::fs::create_dir_all(&directory).map_err(|error| format!("无法创建日志目录：{error}"))?;
     let timestamp = SystemTime::now().duration_since(std::time::UNIX_EPOCH)
-        .map(|duration| duration.as_secs()).unwrap_or_default();
-    let path = directory.join(format!("kuroning-diagnostics-{timestamp}.json"));
-    std::fs::write(&path, report).map_err(|error| format!("无法保存诊断报告：{error}"))?;
+        .map(|duration| duration.as_nanos()).unwrap_or_default();
+    let path = directory.join(format!("WithNing-diagnostics-{timestamp}.json"));
+    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(&path)
+        .map_err(|error| format!("无法保存诊断报告：{error}"))?;
+    std::io::Write::write_all(&mut file, report.as_bytes())
+        .map_err(|error| format!("无法保存诊断报告：{error}"))?;
     Ok(path.display().to_string())
 }
 
@@ -794,6 +800,22 @@ fn set_menu_file_dialog(state: State<'_, AppState>, open: bool) {
 fn menu_file_dialog_active(state: &AppState) -> bool {
     state.menu_file_dialog.lock().unwrap().as_ref()
         .map(|opened| opened.elapsed() < Duration::from_secs(600)).unwrap_or(false)
+}
+
+#[tauri::command]
+fn set_pet_interaction_ellipses(state: State<'_, AppState>, zones: Vec<[f64; 6]>) {
+    *state.pet_interaction_ellipses.lock().unwrap() = zones.into_iter().take(4)
+        .filter(|z| z.iter().all(|v| v.is_finite() && v.abs() < 5.0)
+            && (z[2] * z[5] - z[3] * z[4]).abs() > 1e-9).collect();
+}
+
+fn point_in_rendered_ellipse(rx: f64, ry: f64, zone: &[f64; 6]) -> bool {
+    let dx=rx-zone[0];let dy=ry-zone[1];
+    let det=zone[2]*zone[5]-zone[3]*zone[4];
+    if det.abs()<1e-9 {return false;}
+    let u=(dx*zone[5]-dy*zone[4])/det;
+    let v=(dy*zone[2]-dx*zone[3])/det;
+    u*u+v*v<=1.0
 }
 
 #[tauri::command]
@@ -810,7 +832,7 @@ fn get_settings(state: State<'_, AppState>) -> AppSettings {
 
 #[tauri::command]
 fn get_cats() -> Vec<CatSkinConfig> {
-    all_cats()
+    all_cats().into_iter().filter(|cat| cat.id == "test-boy").collect()
 }
 
 #[tauri::command]
@@ -835,7 +857,7 @@ fn update_settings(app: AppHandle, state: State<'_, AppState>, mut patch: AppSet
     }
     patch.scale = patch.scale.clamp(0.20, 1.50);
     patch.opacity = config::normalize_opacity(patch.opacity);
-    patch.cat_breed = normalize_cat_id(&patch.cat_breed).into();
+    patch.cat_breed = config::default_cat_breed();
     patch.keyboard_layout = normalize_keyboard_layout(&patch.keyboard_layout);
     patch.tablet_mode = config::normalize_tablet_mode(&patch.tablet_mode);
     patch.gamepad_mode = "off".into();
@@ -927,6 +949,7 @@ fn update_settings(app: AppHandle, state: State<'_, AppState>, mut patch: AppSet
 }
 
 const SIDE_MENU_LOGICAL_W: f64 = 422.0;
+const SIDE_MENU_MAX_LOGICAL_H: f64 = 720.0;
 
 #[cfg(any(target_os="macos",test))]
 pub(crate) fn compute_macos_tray_menu_frame_appkit(
@@ -1042,7 +1065,7 @@ fn current_pet_rect_and_monitor(app: &AppHandle) -> Option<((i32, i32, i32, i32)
 fn side_menu_geometry(app: &AppHandle) -> Option<(i32, i32, f64, f64)> {
     let (pet_rect, work_area, sf) = current_pet_rect_and_monitor(app)?;
     let mon_logical_h = work_area.3 as f64 / sf.max(0.5);
-    let menu_logical_h = (mon_logical_h - 24.0).clamp(360.0, 608.0);
+    let menu_logical_h = (mon_logical_h - 24.0).clamp(360.0, SIDE_MENU_MAX_LOGICAL_H);
     let mw = (SIDE_MENU_LOGICAL_W * sf).round() as i32;
     let mh = (menu_logical_h * sf).round() as i32;
     let gap = (10.0 * sf).round() as i32;
@@ -1101,7 +1124,7 @@ pub(crate) async fn toggle_context_menu_from_tray(app:AppHandle,anchor:Option<(i
 }
 
 async fn open_context_menu_with_anchor(app:AppHandle,tray_anchor:Option<(i32,i32)>) -> Result<(),String> {
-    let geometry=if tray_anchor.is_some() {Some((0,0,SIDE_MENU_LOGICAL_W,608.0))} else {side_menu_geometry(&app)};
+    let geometry=if tray_anchor.is_some() {Some((0,0,SIDE_MENU_LOGICAL_W,SIDE_MENU_MAX_LOGICAL_H))} else {side_menu_geometry(&app)};
     let Some((mx, my, lw, lh)) = geometry else {
         return Err("side_menu_geometry returned None".into());
     };
@@ -1798,6 +1821,7 @@ fn run_macos_native_drag(app: AppHandle, initial_cursor_pts: Option<(f64, f64)>)
                         *g = raw_edge.to_string();
                     }
                     let _ = app.emit("kuro-peek-preview", raw_edge);
+                    macos_window::sync_peek_window_layer(&app);
                 }
             }
         } else {
@@ -1841,6 +1865,8 @@ fn clear_peek_state(app: &AppHandle) {
     }
     let _ = app.emit("kuro-peek-preview", "none");
     let _ = app.emit("kuro-peek-edge", "none");
+    #[cfg(target_os = "macos")]
+    macos_window::sync_peek_window_layer(app);
 }
 
 #[tauri::command]
@@ -1857,6 +1883,8 @@ fn set_peek_edge(app: AppHandle, state: State<'_, AppState>, edge: String) {
     }
     let _ = app.emit("kuro-peek-preview", "none");
     let _ = app.emit("kuro-peek-edge", clean);
+    #[cfg(target_os = "macos")]
+    macos_window::sync_peek_window_layer(&app);
 }
 
 /// Corner-safe screen-edge peek intent detector (left/right vertical edges only):
@@ -2117,6 +2145,8 @@ fn finalize_peek_edge_for_app(app: &AppHandle) -> String {
         *guard = detected.clone();
     }
     let _ = app.emit("kuro-peek-edge", detected.clone());
+    #[cfg(target_os = "macos")]
+    macos_window::sync_peek_window_layer(app);
     detected
 }
 
@@ -2395,17 +2425,31 @@ fn diagnose_macos_input() {
 }
 
 #[tauri::command]
-fn get_accessibility_permission() -> bool {
+fn get_macos_permissions() -> Result<serde_json::Value, &'static str> {
     #[cfg(target_os = "macos")]
-    { input_hook::macos_hook::get_macos_input_status().accessibility }
+    {
+        let status = input_hook::macos_hook::get_macos_input_status();
+        Ok(serde_json::json!({
+            "accessibility": status.accessibility,
+            "inputMonitoring": status.input_monitoring,
+        }))
+    }
     #[cfg(not(target_os = "macos"))]
-    { true }
+    { Err("macOS only") }
 }
 
 #[tauri::command]
-fn open_accessibility_settings() {
+fn open_macos_permission_settings(pane: String) -> Result<(), &'static str> {
+    if !matches!(pane.as_str(), "accessibility" | "input_monitoring") {
+        return Err("Unknown macOS permission");
+    }
     #[cfg(target_os = "macos")]
-    input_hook::macos_hook::open_macos_privacy_pane("accessibility");
+    {
+        input_hook::macos_hook::open_macos_privacy_pane(&pane);
+        Ok(())
+    }
+    #[cfg(not(target_os = "macos"))]
+    { Err("macOS only") }
 }
 
 #[tauri::command]
@@ -2509,20 +2553,8 @@ fn quit_app(app: AppHandle) {
     app.exit(0);
 }
 
-pub fn apply_breed_and_save(app: &AppHandle, breed: &str) {
-    let normalized = normalize_cat_id(breed).to_string();
-    let state = app.state::<AppState>();
-    let updated = {
-        let mut s = state.settings.lock().unwrap();
-        s.cat_breed = normalized;
-        save_settings(&s);
-        s.clone()
-    };
-    let _ = app.emit("kuro-settings", updated);
-}
-
 pub fn reload_and_emit_all(app: &AppHandle) {
-    let cats = all_cats();
+    let cats = get_cats();
     let state = app.state::<AppState>();
 
     let (
@@ -4159,6 +4191,7 @@ fn start_hit_test_loop(
 ) {
     let tail_picker_bounds = app.state::<AppState>().tail_picker_bounds.clone();
     let boy_widget_bounds = app.state::<AppState>().boy_widget_bounds.clone();
+    let pet_interaction_ellipses = app.state::<AppState>().pet_interaction_ellipses.clone();
     let peek_edge_state = app.state::<AppState>().peek_edge.clone();
     std::thread::spawn(move || {
         let mut last_ignore: Option<bool> = None;
@@ -4560,6 +4593,10 @@ fn start_hit_test_loop(
                     }
                 }
             } else if !always_on_top {
+                if unix_yielded_rdp {
+                    #[cfg(target_os = "macos")]
+                    macos_window::set_yielded_below_remote_desktop(&win, false);
+                }
                 unix_yielded_rdp = false;
             }
             // Cross-platform #40 Remote Desktop yield for Linux X11: yield beneath fullscreen
@@ -4605,7 +4642,7 @@ fn start_hit_test_loop(
                 .lock()
                 .map(|g| g.clone())
                 .unwrap_or_else(|_| "none".to_string());
-            let (over_interactive, raw_over_cat) = if cur_peek == "left" || cur_peek == "right" {
+            let (mut over_interactive, mut raw_over_cat) = if cur_peek == "left" || cur_peek == "right" {
                 if inside {
                     is_over_interactive_silhouette(rx, ry, is_108, &cur_peek)
                 } else {
@@ -4616,6 +4653,13 @@ fn start_hit_test_loop(
             } else {
                 (false, false)
             };
+            {
+                let zones=pet_interaction_ellipses.lock().unwrap();
+                if !zones.is_empty() {
+                    raw_over_cat=inside && zones.iter().any(|z|point_in_rendered_ellipse(rx,ry,z));
+                    over_interactive=over_interactive || raw_over_cat;
+                }
+            }
             // While click-through is locked (and Shift is not held), suppress petting hover so users
             // aren't misled by squinting eyes when the cat is intentionally click-through.
             let hover_fade_active = compute_hover_fade_active(&hover_fade_mode, inside_pet, locked,
@@ -5731,6 +5775,7 @@ pub fn run() {
             menu_open,
             tail_picker_bounds: Arc::new(Mutex::new(None)),
             boy_widget_bounds: Arc::new(Mutex::new(Vec::new())),
+            pet_interaction_ellipses: Arc::new(Mutex::new(Vec::new())),
             menu_creating,
             menu_close_gen: Arc::new(AtomicU64::new(0)),
             menu_opened_at,
@@ -5748,6 +5793,7 @@ pub fn run() {
             diagnostics::install(handle.clone());
             let _ = APP_HANDLE_FOR_SHUTDOWN.set(handle.clone());
             let s = settings_for_setup.lock().unwrap().clone();
+            let _ = set_windows_autostart(s.autostart);
 
             #[cfg(target_os = "macos")]
             {
@@ -5916,6 +5962,7 @@ pub fn run() {
             get_diagnostics_snapshot,
             save_diagnostics_report,
             set_boy_widget_bounds,
+            set_pet_interaction_ellipses,
             set_menu_file_dialog,
             get_resolved_locale,
             trim_idle_memory,
@@ -5923,8 +5970,8 @@ pub fn run() {
             get_game_active,
             get_admin_status,
             diagnose_macos_input,
-            get_accessibility_permission,
-            open_accessibility_settings,
+            get_macos_permissions,
+            open_macos_permission_settings,
             restart_as_admin,
             get_app_version,
             update_settings,

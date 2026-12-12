@@ -816,6 +816,21 @@ export class KuroCatEngine {
     };
   }
 
+  /** Same rendered ellipses for the native pass-through mask and the JS gesture hit test. */
+  public getNativeInteractionEllipses(): [number,number,number,number,number,number][] {
+    if (!isBoySkin(this.catBreed)) return [];
+    const rect=this.canvas.getBoundingClientRect(), zones=this.getCatHitZonesLogical();
+    return [zones.head,zones.body,zones.nose,zones.chin].map(zone=>{
+      const rotation=zone.rotation??0;
+      const center=this.logicalToCssPoint(zone.x,zone.y)!;
+      const axisX=this.logicalToCssPoint(zone.x+Math.cos(rotation)*zone.rx,zone.y+Math.sin(rotation)*zone.rx)!;
+      const axisY=this.logicalToCssPoint(zone.x-Math.sin(rotation)*zone.ry,zone.y+Math.cos(rotation)*zone.ry)!;
+      return [(rect.left+center.x)/innerWidth,(rect.top+center.y)/innerHeight,
+        (axisX.x-center.x)/innerWidth,(axisX.y-center.y)/innerHeight,
+        (axisY.x-center.x)/innerWidth,(axisY.y-center.y)/innerHeight];
+    });
+  }
+
   public getCatHitZonesLogical(): {
     nose: { x: number; y: number; rx: number; ry: number; rotation?: number };
     chin: { x: number; y: number; rx: number; ry: number; rotation?: number };

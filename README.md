@@ -1,4 +1,10 @@
-> 当前 KuroNing 本地版本：仅保留经典小黑猫、Ning、线条少年，AI/MCP 已移除。Mac 默认隐藏 Dock，Command＋Option＋H 临时切换普通应用模式。细节见 [本轮变更](docs/three-character-version/README.md)。
+# 陪伴宁（WithNing）
+
+陪伴宁是 macOS 和 Windows 的桌面伙伴。滑翔伞宁会响应打字、鼠标和抚摸，附带计时器、宁小葵、呆米和喝水提醒。Mac 首次使用默认 MacBook 键盘，Windows 默认 65% 键盘。
+
+[下载陪伴宁](https://github.com/Iris4030/KuroNing/releases/latest)。Mac 可通过仓库内的 `打开本地预览.command` 打开完整预览。
+
+项目基于 [KuroCat](https://github.com/qianyiai/KuroCat)，以下为上游项目说明。
 
 <div align="center">
   <img src="website/public/assets/kurocat-icon.png" alt="KuroCat" width="84" height="84" />

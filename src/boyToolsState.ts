@@ -19,7 +19,7 @@ export type ClockSettingsAction =
   | { type: 'mode'; value: CountdownMode }
   | { type: 'duration'; minutes: number }
   | { type: 'volume'; value: number }
-  | { type: 'reload-sound'; expectedName: string };
+  | { type: 'reload-sound'; expectedName: string; storageKey?: string };
 
 export type BoyToolsAction = ClockSettingsAction
   | { type: 'get-state' }
@@ -37,6 +37,7 @@ export interface ClockSettingsState {
   volume: number;
   audioName: string;
   status: string;
+  activeSeconds?: number;
 }
 
 export interface BoyToolsState extends ClockSettingsState {

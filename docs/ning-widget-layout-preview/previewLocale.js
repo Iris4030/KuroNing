@@ -1,7 +1,7 @@
 // Local preview copy is bundled so language switching also works offline.
 // The character's name is always Ning outside the original Chinese copy.
 const rows = [
-  ['陪伴宁', 'Companion Ning', 'Ningといっしょ', 'Ning과 함께', '陪伴Ning'],
+  ['陪伴宁', 'WithNing', 'WithNing', 'WithNing', '陪伴Ning'],
   ['滑翔伞宁', 'Paraglider Ning', 'パラグライダーNing', '패러글라이더 Ning', '滑翔傘Ning'],
   ['宁小葵', 'Ning Sunflower', 'Ningひまわり', 'Ning 해바라기', 'Ning小葵'],
   ['显示宁', 'Show Ning', 'Ningを表示', 'Ning 표시', '顯示Ning'],
@@ -28,6 +28,7 @@ const rows = [
   ['窗口设置', 'Window', 'ウィンドウ', '창', '視窗設定'],
   ['65% 紧凑', '65% Compact', '65% コンパクト', '65% 컴팩트', '65% 精簡'],
   ['108 全尺寸', '108 Full', '108 フルサイズ', '108 풀사이즈', '108 全尺寸'],
+  ['108 键', '108 keys', '108キー', '108키', '108 鍵'],
   ['98 键', '98 keys', '98キー', '98키', '98 鍵'],
   ['白色', 'White', 'ホワイト', '화이트', '白色'],
   ['黑色', 'Black', 'ブラック', '블랙', '黑色'],
@@ -92,6 +93,8 @@ const rows = [
   ['允许接收键盘与鼠标操作，才能响应打字互动。', 'Allow keyboard and mouse input so Ning can react.', 'Ningが反応するにはキーボードとマウスの許可が必要です。', 'Ning이 반응하려면 키보드와 마우스 권한이 필요합니다.', '允許接收鍵盤與滑鼠操作，Ning才能回應打字互動。'],
   ['已授权', 'Authorized', '許可済み', '권한 있음', '已授權'],
   ['去开启', 'Open settings', '設定を開く', '설정 열기', '前往開啟'],
+  ['网页无法检查', 'App only', 'アプリで確認', '앱에서 확인', '網頁無法檢查'],
+  ['重新检查', 'Check again', '再確認', '다시 확인', '重新檢查'],
   ['Mac 运行模式', 'Mac app mode', 'Macの動作モード', 'Mac 실행 모드', 'Mac 執行模式'],
   ['Dock 图标', 'Dock icon', 'Dockアイコン', 'Dock 아이콘', 'Dock 圖示'],
   ['隐藏 Dock', 'Hide Dock', 'Dockを隠す', 'Dock 숨기기', '隱藏 Dock'],

@@ -8,6 +8,8 @@ import { runUpstreamCompatibilityChecks } from './upstreamCompatibilityChecks';
 import { runTestingFixChecks } from './testingFixChecks';
 import { usesHeadphoneOutput, type AudioOutputInfo } from './headphoneOutput';
 import { KuroCatEngine } from './catEngine';
+import { catAudio } from './audio';
+import { boyReactionSound } from './boyReactionSound';
 import { DesktopBoyTools } from './desktopBoyTools';
 import { keyboardEventToVk } from '../website/src/webKeyMap';
 import { dailyTypingCounter } from './dailyTypingCounter';
@@ -26,6 +28,7 @@ const engine: any = new KuroCatEngine(canvas, { fitToViewport: false });
 const params = new URLSearchParams(location.search);
 const requestedSkin = params.get('armOutline') === '1' ? 'outline-boy' : params.get('breed');
 const deviceSettings: DeviceSettings & {clickThroughLocked?:boolean} = {};
+if (params.has('approvedNing')) engine.useApprovedNingPresentation();
 engine.setCatAppearance(normalizeCharacterId(requestedSkin ?? 'test-boy'));engine.setKeyboardConfig('65', 'cat');
 // Development-only scale audit: keep the viewport fixed while rendering the
 // same engine and DOM tools at different scales. No saved preferences are changed.
@@ -34,13 +37,27 @@ if (import.meta.env.DEV && params.has('auditScale') && Number.isFinite(auditScal
   engine.setRenderScale(Math.max(.2, Math.min(1.5, auditScale)));
 }
 engine.showKeyBubbles = true;
+function syncNingDisplayOptions(): void {
+  try {
+    engine.setNingDisplayOptions({
+      companion: localStorage.getItem('kuroning-ning-dog-visible') !== 'false',
+      dailyCount: localStorage.getItem('kuroning-ning-count-visible') !== 'false',
+    });
+  } catch { engine.setNingDisplayOptions({ companion: true, dailyCount: true }); }
+}
+syncNingDisplayOptions();
+window.addEventListener('storage', event => {
+  if (event.key === 'kuroning-ning-dog-visible' || event.key === 'kuroning-ning-count-visible') syncNingDisplayOptions();
+});
 const syncCanvasLabel=()=>canvas.setAttribute('aria-label','在此打字、移动鼠标或抚摸人物');
 syncCanvasLabel();
 // Read-only access to the actual preview instance for browser verification.
 // The stage itself is development-only; no alternate geometry is installed.
 Object.assign(window, { __boyPreview: { engine } });
 const report = (value: object) => window.parent.postMessage(value, location.origin);
-engine.onBoyReaction = (reaction: 'angry' | 'cross-eye') => report({ type: 'boy-preview-reaction', reaction });
+engine.onBoyReaction = (reaction: 'angry' | 'cross-eye') => {
+  boyReactionSound.play(reaction);report({ type: 'boy-preview-reaction', reaction });
+};
 const tools = new DesktopBoyTools(engine, () => report({ type: 'boy-preview-menu-open' }));tools.setActive(hasBoyTools(engine.catBreed));
 const pressed = new Set<number>();
 let actualMode = false;
@@ -84,11 +101,18 @@ function markActualOperation(): void {
   actualMode = true;report({ type: 'boy-preview-mode', live: true });
 }
 function keyInput(vk: number, isDown: boolean, repeat = false): void {
-  if (!isDown) { pressed.delete(vk);engine.onKeyUp(vk);return; }
+  if (!isDown) {
+    pressed.delete(vk);if (typingSoundEnabled) catAudio.playKeyUp(vk);engine.onKeyUp(vk);return;
+  }
   if (listeningPaused) return;
   markActualOperation();pressed.add(vk);engine.onKeyDown(vk, repeat);
+  if (!repeat && typingSoundEnabled) catAudio.playKeyDown(vk);
   if (!privacy) dailyTypingCounter.record(repeat);
 }
+let typingSoundEnabled = false;
+function unlockPreviewAudio(): void { catAudio.unlockTypingAudio();boyReactionSound.unlock(); }
+canvas.addEventListener('pointerdown', unlockPreviewAudio, { capture: true });
+window.addEventListener('keydown', unlockPreviewAudio, { capture: true });
 function enableActualOperation(): void {
   release();privacy = false;engine.setPrivacyMode(false);
   engine.setPeekEdge('none');engine.setPeekPreview('none');
@@ -124,6 +148,7 @@ canvas.addEventListener('pointerleave', () => { engine.onWindowCursor(-1, -1, fa
 canvas.addEventListener('pointerdown', event => {
   canvas.focus();markActualOperation();hoverPoint = { x: event.clientX, y: event.clientY };
   const button = event.button === 2 ? 'right' : event.button === 1 ? 'middle' : 'left';
+  if (typingSoundEnabled) catAudio.playMouseDown(button);
   if (button === 'middle') event.preventDefault();
   if (button === 'left') {
     canvas.setPointerCapture(event.pointerId);
@@ -133,6 +158,7 @@ canvas.addEventListener('pointerdown', event => {
 });
 canvas.addEventListener('pointerup', event => {
   const button = event.button === 2 ? 'right' : event.button === 1 ? 'middle' : 'left';
+  if (typingSoundEnabled) catAudio.playMouseUp(button);
   engine.onMouseUp(button);if (button !== 'left') { syncTouchCursor();return; }
   if (down?.dragging) engine.setDragging(false);
   else if (down) engine.onCatTapAtClientPoint(event.clientX, event.clientY, down.zone);
@@ -153,8 +179,8 @@ window.addEventListener('message', event => {
   }
   if (message?.type === 'boy-preview-timer-test' && import.meta.env.DEV) { tools.previewTestTimer();return; }
   if (message?.type === 'boy-preview-water-test' && import.meta.env.DEV) { tools.previewTestWater();return; }
-  if (message?.type === 'boy-preview-visibility' && import.meta.env.DEV) {
-    canvas.style.visibility = message.visible === false ? 'hidden' : 'visible';return;
+  if (message?.type === 'boy-preview-visibility') {
+    canvas.style.visibility = message.visible === false ? 'hidden' : 'visible';tools.setDesktopHidden(message.visible===false);return;
   }
   if (message?.type === 'boy-preview-audio-output' && import.meta.env.DEV) {
     previewOutput=previewOutputs[message.kind]??previewOutputs.unknown;
@@ -182,14 +208,30 @@ window.addEventListener('message', event => {
   if (message?.type === 'boy-preview-companion') {
     engine.setNingDisplayOptions({ companion: message.enabled !== false });return;
   }
+  if (message?.type === 'boy-preview-ning-display') {
+    if (message.patch && typeof message.patch === 'object') engine.setNingDisplayOptions(message.patch);return;
+  }
   if (message?.type === 'boy-preview-settings') {
     const patch = message.patch;
     if (patch.keyboardLayout || patch.keyboardOrientation || typeof patch.whiteKeyboard === 'boolean') engine.setKeyboardConfig(patch.keyboardLayout ?? engine.keyboardLayout, patch.keyboardOrientation ?? engine.keyboardOrientation, patch.whiteKeyboard ?? deviceSettings.whiteKeyboard);
     Object.assign(deviceSettings,patch);applyDeviceSettings(engine,deviceSettings);
+    if (typeof patch.opacity === 'number') {
+      canvas.style.opacity = String(patch.opacity);
+      tools.setOpacity(patch.opacity);
+    }
     if (patch.scale !== undefined) engine.setRenderScale(patch.scale);
     if (['auto','on','off'].includes(patch.headphoneMode)) { headphoneMode=patch.headphoneMode;syncHeadphones(); }
-    if (patch.catBreed) { release();engine.setCatAppearance(patch.catBreed);syncCanvasLabel();tools.setActive(hasBoyTools(patch.catBreed)); }
+    if (patch.catBreed && patch.catBreed !== engine.catBreed) {
+      release();engine.setCatAppearance(patch.catBreed);syncCanvasLabel();tools.setActive(hasBoyTools(patch.catBreed));
+    }
     if (patch.showKeyBubbles !== undefined) engine.showKeyBubbles = patch.showKeyBubbles;
+    if (typeof patch.fpsCap === 'number') engine.setFpsCap(patch.fpsCap);
+    if (typeof patch.typingSoundEnabled === 'boolean') {
+      typingSoundEnabled = patch.typingSoundEnabled;catAudio.setTypingSoundEnabled(typingSoundEnabled);
+    }
+    if (typeof patch.soundEnabled === 'boolean') {
+      catAudio.setEnabled(patch.soundEnabled);boyReactionSound.setEnabled(patch.soundEnabled);
+    }
     engine.resize();if (actualMode) canvas.focus();return;
   }
   if (message?.type !== 'boy-preview-demo') return;

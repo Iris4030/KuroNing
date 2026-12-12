@@ -172,10 +172,20 @@ pub fn configure_fullscreen(window: &WebviewWindow, always_on_top: bool) {
             }
 
             native.setCollectionBehavior(behavior);
-            native.setLevel(if MENU_ACTIVE.load(std::sync::atomic::Ordering::Acquire) { NSFloatingWindowLevel } else if always_on_top {
-                NSStatusWindowLevel
-            } else {
-                NSNormalWindowLevel
+            let app = window.app_handle();
+            let state = app.state::<AppState>();
+            let edge = state.peek_edge.lock().map(|value| value.clone()).unwrap_or_default();
+            let preview = state.peek_preview_edge.lock().map(|value| value.clone()).unwrap_or_default();
+            let layer = crate::macos_window_layer::pet_window_layer(
+                always_on_top,
+                MENU_ACTIVE.load(Ordering::Acquire),
+                crate::macos_window_layer::has_side_peek(&edge, &preview),
+                REMOTE_DESKTOP_YIELDED.load(Ordering::Acquire),
+            );
+            native.setLevel(match layer {
+                crate::macos_window_layer::PetWindowLayer::Normal => NSNormalWindowLevel,
+                crate::macos_window_layer::PetWindowLayer::Floating => NSFloatingWindowLevel,
+                crate::macos_window_layer::PetWindowLayer::Status => NSStatusWindowLevel,
             });
         });
     });
@@ -215,19 +225,13 @@ pub fn frontmost_is_remote_desktop() -> bool {
     })
 }
 
-/// Smoothly yields KuroCat from `NSStatusWindowLevel` down to `NSNormalWindowLevel` while a
-/// Remote Desktop app is active, then restores `NSStatusWindowLevel` when switching away (#40).
+/// Yields below a Remote Desktop app while it is active, then restores the level required by
+/// the current menu and side-peek state when switching away (#40).
 pub fn set_yielded_below_remote_desktop(window: &WebviewWindow, yielded: bool) {
-    let window = window.clone();
-    let _ = window.clone().run_on_main_thread(move || {
-        let _ = with_native_window(&window, |_, native| {
-            native.setLevel(if yielded {
-                NSNormalWindowLevel
-            } else {
-                NSStatusWindowLevel
-            });
-        });
-    });
+    REMOTE_DESKTOP_YIELDED.store(yielded, Ordering::Release);
+    let always_on_top = window.app_handle().state::<AppState>().settings.lock()
+        .map(|settings| settings.always_on_top).unwrap_or(true);
+    configure_fullscreen(window, always_on_top);
 }
 
 pub fn create_display_menu(app: &AppHandle) -> tauri::Result<Submenu<tauri::Wry>> {
@@ -672,6 +676,16 @@ fn screen_metrics_for_point(
 }
 
 static MENU_ACTIVE:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(false);
+static REMOTE_DESKTOP_YIELDED: AtomicBool = AtomicBool::new(false);
+
+pub fn sync_peek_window_layer(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let always_on_top = app.state::<AppState>().settings.lock()
+            .map(|settings| settings.always_on_top).unwrap_or(true);
+        configure_fullscreen(&window, always_on_top);
+    }
+}
+
 pub fn set_menu_active(app:&AppHandle,active:bool) {
     MENU_ACTIVE.store(active,std::sync::atomic::Ordering::Release);
     if let Some(main)=app.get_webview_window("main") {
@@ -771,7 +785,7 @@ pub fn present_menu_window(app:&AppHandle,window:&WebviewWindow,anchor:Option<(i
                 if let Some((full,vis,_))=screen_metrics_for_point(mtm,ax as f64,ay as f64) {
                     let (x,y,w,h)=crate::compute_macos_tray_menu_frame_appkit((ax as f64,ay as f64),
                         (full.origin.x,full.origin.y,full.size.width,full.size.height),
-                        (vis.origin.x,vis.origin.y,vis.size.width,vis.size.height),crate::SIDE_MENU_LOGICAL_W,608.0,10.0);
+                        (vis.origin.x,vis.origin.y,vis.size.width,vis.size.height),crate::SIDE_MENU_LOGICAL_W,crate::SIDE_MENU_MAX_LOGICAL_H,10.0);
                     native.setFrame_display(NSRect::new(NSPoint::new(x,y),NSSize::new(w,h)),true);
                 }
             }

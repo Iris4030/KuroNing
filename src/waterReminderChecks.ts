@@ -22,11 +22,11 @@ export function runWaterReminderChecks() {
   assert(!water.tick(),'到点只转换一次');
   water=restore();assert(water.snapshot().phase==='due'&&water.snapshot().cup==='full','刷新保留待喝水满杯');
   water.snooze();
-  assert(water.snapshot().phase==='snoozed'&&water.snapshot().cup==='full'&&!water.snapshot().showActions,'稍后保持满杯，暂时收起按钮');
+  assert(water.snapshot().phase==='snoozed'&&water.snapshot().cup==='empty'&&!water.snapshot().showActions,'稍后恢复空杯并收起按钮');
   assert(water.snapshot().remainingMs===300_000&&WATER_SNOOZE_MS===300_000,'稍后严格延后 5 分钟');
   now+=60_000;water.snooze();water.drank();
   assert(water.snapshot().remainingMs===240_000,'重复或过期按钮事件不能延长稍后时间');
-  water=restore();assert(water.snapshot().cup==='full'&&water.snapshot().label==='04:00','刷新后保持满杯并继续稍后计时');
+  water=restore();assert(water.snapshot().cup==='empty'&&water.snapshot().label==='04:00','刷新后保持空杯并继续稍后计时');
   now+=239_999;assert(!water.tick(),'稍后不足 5 分钟不提醒');
   now++;assert(water.tick()&&water.snapshot().showActions,'稍后满 5 分钟再次出现按钮');
   water.drank();assert(water.snapshot().phase==='drank'&&water.snapshot().cup==='empty'&&water.snapshot().label==='30:00'&&!water.snapshot().showActions,'喝了后空杯并显示短暂喝水状态');

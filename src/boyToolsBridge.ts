@@ -14,7 +14,7 @@ export function createBoyToolsBridge() {
   };
   // The local and Vercel review pages exercise the same two-window message flow.
   if (isBoyBrowserPreview()) {
-    const channel = new BroadcastChannel('kuroning-boy-tools-preview');
+    const channel = new BroadcastChannel('kuroning-boy-tools-preview:'+(new URLSearchParams(location.search).get('previewSession')??'default'));
     const on = (kind: string, handler: (payload: any) => void) => {
       const callback = (event: MessageEvent) => { if (event.data?.kind === kind) handler(event.data.payload); };
       channel.addEventListener('message', callback);

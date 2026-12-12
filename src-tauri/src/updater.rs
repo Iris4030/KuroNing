@@ -681,14 +681,14 @@ pub fn check_latest_update() -> Result<UpdateInfo, String> {
     let rel: GhRelease = serde_json::from_str(&raw_json)
         .map_err(|e| format!("解析最新版本信息失败: {}", e))?;
 
-    let latest_clean = rel
-        .tag_name
-        .trim()
-        .trim_start_matches(['v', 'V'])
-        .to_string();
+    // The earlier KuroNing versions use a different numbering sequence.
+    let release_version = rel.tag_name.strip_prefix("withning-v").filter(|version| {
+        version.split('.').count() == 3 && version.split('.').all(|part| part.parse::<u64>().is_ok())
+    });
+    let latest_clean = release_version.unwrap_or(CURRENT_VERSION).to_string();
     let has_update = is_newer_version(&latest_clean, CURRENT_VERSION);
     let install_kind = detect_install_kind();
-    let asset = select_asset(&rel.assets, install_kind).filter(|a|
+    let asset = release_version.and_then(|_| select_asset(&rel.assets, install_kind)).filter(|a|
         a.browser_download_url.starts_with("https://github.com/Iris4030/KuroNing/releases/download/"));
 
     let info = UpdateInfo {

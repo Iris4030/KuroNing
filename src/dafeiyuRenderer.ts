@@ -1,5 +1,5 @@
 import outlineShapeUrl from './assets/outline-boy/body-shape.png';
-import { NingArtwork, ningEyesAreOpen } from './ningArtwork';
+import { NingArtwork } from './ningArtwork';
 import { isPinkBoyGeometry, type BoySkinId } from './boySkins';
 import { dailyTypingCounter, dailyTypingDisplay } from './dailyTypingCounter';
 import { drawAngerMark } from './characterFx';
@@ -253,7 +253,7 @@ export class DaFeiYuRenderer {
       if (this.fixedArtwork) return this.baseImage = this.ensureNingArtwork().getFrames('idle').body;
       this.baseImage = new Image();
       this.baseImage.decoding = 'async';
-      this.baseImage.src = outlineShapeUrl;
+      if (import.meta.env.DEV || !import.meta.env.WITH_NING_DESKTOP) this.baseImage.src = outlineShapeUrl;
     }
     return this.baseImage;
   }
@@ -971,7 +971,7 @@ export class DaFeiYuRenderer {
       ning.drawBody(ctx,expression,g.localLeft,g.localTop,g.drawW,g.drawH,
         {x:this.gazeX,y:this.gazeY,crossEye:this.pose.crossEye,curious:this.pose.curious});
       this.drawBoyHeadphones(ctx,g,layout.headphoneAmount??0,'front',layout.privacyMode);
-      if (this.showCompanion && layers.companion !== false && !this.ningCompanionFullyForegroundPreview && ningEyesAreOpen(expression)) {
+      if (this.showCompanion && layers.companion !== false && !this.ningCompanionFullyForegroundPreview && !layout.privacyMode) {
         const x = g.localLeft + this.ningRightRootOffsetX / g.scaleX;
         const y = g.localTop + this.ningRootOffsetY / g.scaleY;
         // When arms are absent, paint the original complete dog in this pass.
@@ -1064,7 +1064,7 @@ export class DaFeiYuRenderer {
     if (!this.fixedArtwork || !this.showCompanion || layers.companion === false) return;
     if (!this.ningCompanionFullyForegroundPreview && layers.arms === false) return;
     const expression = this.getExpression(now, layout);
-    if (!ningEyesAreOpen(expression)) return;
+    if (layout.privacyMode) return;
     const g = this.computeGeom(now, layout);
     ctx.save();ctx.translate(g.charCenterX, g.pivotY);ctx.rotate(this.bodyTilt);ctx.scale(g.scaleX, g.scaleY);
     const artwork = this.ensureNingArtwork();

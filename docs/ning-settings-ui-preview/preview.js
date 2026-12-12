@@ -1,3 +1,4 @@
+import { checkLatestReleaseVersion } from '../../src/appRelease.ts';
 import { CountdownSound } from '../../src/countdownSound.ts';
 import { setPreviewLocale, translatePreview } from '../ning-widget-layout-preview/previewLocale.js?v=6';
 
@@ -18,11 +19,11 @@ function initialSettings(platform) {
     keyboard: platform === 'macos' ? 'macbook' : '65', orientation: 'ning', color: 'white',
     pointer: 'mouse', tablet: 'off', headphones: 'auto', clickthrough: false,
     typingSound: true, privacy: true, bubbles: true, reactionSound: true, count: true,
-    timerMode: 'shown', sunflower: true, dog: true, waterMode: 'reminder',
+    timerMode: 'shown', sunflower: true, dog: true, waterMode: 'always',
     visible: true,
     accessibilityGranted: !['missing', 'accessibility-missing'].includes(search.get('permission')),
     shortcut: shortcutDefaults[platform],
-    macMode: 'accessory', modeShortcut: modeShortcutDefault, top: true, startup: false, fps: '60', language: 'auto',
+    macMode: 'accessory', modeShortcut: modeShortcutDefault, top: true, startup: true, fps: '60', language: 'auto',
     timer: { minutes: 45, remaining: 45 * 60, endAt: null, phase: 'ready', testBackup: null, reminder: null },
     timerConfigOpen: false, soundMenuOpen: false, previewingSound: null,
     water: { minutes: 30, remaining: 30 * 60, endAt: null, phase: 'ready', pausedFrom: 'running', emptyUntil: null, testBackup: null, notified: false },
@@ -99,7 +100,7 @@ function displayFeedback(message = '') {
 }
 
 function savePreviewReport() {
-  const fileName = `peibaning-diagnostics-${Math.floor(Date.now() / 1000)}.json`;
+  const fileName = `WithNing-diagnostics-${Math.floor(Date.now() / 1000)}.json`;
   const report = JSON.stringify({ generatedAt: new Date().toISOString(), previewOnly: true,
     note: '本地设置预览生成的示例报告；正式应用会保存实际诊断数据。', settings: state }, null, 2);
   const url = URL.createObjectURL(new Blob([report], { type: 'application/json' }));
@@ -346,7 +347,11 @@ function renderSettings() {
 }
 
 function renderRange(name) {
-  byId(name === 'waterVolume' ? 'water-volume' : name).value = state[name];
+  const input = byId(name === 'waterVolume' ? 'water-volume' : name);
+  input.value = state[name];
+  const min = Number(input.min || 0), max = Number(input.max || 100);
+  const fill = ((state[name] - min) / Math.max(1, max - min)) * 100;
+  input.style.setProperty('--pct', `${Math.max(0, Math.min(100, fill)).toFixed(1)}%`);
   const label = `${state[name]}%`;
   if (name === 'volume' || name === 'waterVolume') byId(`${name === 'volume' ? 'volume' : 'water-volume'}-value`).value = label;
   else document.querySelector(`[data-reset="${name}"]`).textContent = label;
@@ -494,6 +499,13 @@ document.addEventListener('click', (event) => {
     renderSettings();
   }
   if (demo === '保存报告') savePreviewReport();
+  else if (demo === '检查更新') {
+    button.disabled = true;displayFeedback('正在检查新版本…');
+    checkLatestReleaseVersion().then(info => displayFeedback(info.hasUpdate
+      ? `发现新版本 v${info.latestVersion}` : `已是最新版本 v${info.currentVersion}`))
+      .catch(() => displayFeedback('检查失败，请稍后重试'))
+      .finally(() => { button.disabled = false; });
+  }
   else if (demo) displayFeedback(`已试点「${demo}」`);
   if (demo === '重置位置') send('ning-preview-reset', {});
 });

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "陪伴宁",
-  "mainBinaryName": "PeiBanNing",
-  "version": "2.2.4",
+  "mainBinaryName": "WithNing",
+  "version": "1.0.0",
   "identifier": "com.kurocat.pet",
   "build": {
     "beforeDevCommand": "npm run dev",

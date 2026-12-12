@@ -25,10 +25,10 @@ const LOCALE_PAGES = [
     shortLabel: 'EN',
     url: 'https://kurocat.org/en/',
     siteName: 'KuroCat Official',
-    title: "KuroNing · Desktop Companion",
+    title: "WithNing · Desktop Companion",
     description:
-      "KuroNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
-    ogTitle: "KuroNing · Desktop Companion",
+      "WithNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
+    ogTitle: "WithNing · Desktop Companion",
     ogDescription:
       'Official Website of KuroCat (kurocat.org · github.com/qianyiai/KuroCat): Free open-source 3D/2D Tauri v2 + Rust desktop typing cat & AI companion for Windows, macOS (Homebrew), Linux & Android.',
     heroTitle: 'KuroCat — A Typing Black Cat<br />\n          <span>Living on Your Desktop</span>',
@@ -63,7 +63,7 @@ const LOCALE_PAGES = [
     siteName: 'KuroCat 公式サイト',
     title: 'KuroCat 公式サイト — 無料オープンソース 3D デスクトップタイピング黒猫 & AI コンパニオン (Win/Mac/Linux/Android)',
     description:
-      "KuroNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
+      "WithNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
     ogTitle: 'KuroCat 公式サイト — 無料オープンソース 3D/2D デスクトップタイピング黒猫 & AI コンパニオン',
     ogDescription:
       'KuroCat 公式ホームページ（kurocat.org · github.com/qianyiai/KuroCat）：Windows / macOS (Homebrew) / Linux / Android 対応の無料オープンソース 3D/2D 透過デスクトップタイピング黒猫＆AI コンパニオン。',
@@ -99,7 +99,7 @@ const LOCALE_PAGES = [
     siteName: 'KuroCat 공식 사이트',
     title: 'KuroCat 공식 사이트 — 무료 오픈소스 3D 바탕화면 타이핑 검은 고양이 & AI 컴패니언 (Win/Mac/Linux/Android)',
     description:
-      "KuroNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
+      "WithNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
     ogTitle: 'KuroCat 공식 사이트 — 무료 오픈소스 3D/2D 바탕화면 타이핑 검은 고양이 & AI 컴패니언',
     ogDescription:
       'KuroCat 공식 웹사이트(kurocat.org · github.com/qianyiai/KuroCat): Windows, macOS (Homebrew), Linux, Android 지원 무료 오픈소스 3D/2D 투명 데스크톱 타이핑 검은 고양이 & AI 컴패니언.',
@@ -135,7 +135,7 @@ const LOCALE_PAGES = [
     siteName: 'KuroCat Oficial',
     title: 'KuroCat Oficial — Gato negro 3D gratis y open source en tu escritorio y compañero IA (Win/Mac/Linux/Android)',
     description:
-      "KuroNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
+      "WithNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
     ogTitle: 'KuroCat Oficial — Gato 3D/2D gratis y open source de escritorio y compañero IA',
     ogDescription:
       'Sitio oficial de KuroCat (kurocat.org · github.com/qianyiai/KuroCat): gato 3D/2D transparente en Tauri v2 + Rust y compañero IA gratis y open source para Windows, macOS (Homebrew), Linux y Android.',
@@ -171,7 +171,7 @@ const LOCALE_PAGES = [
     siteName: 'KuroCat Oficial',
     title: 'KuroCat Oficial — Gato preto 3D grátis e open source no seu desktop e companheiro de IA (Win/Mac/Linux/Android)',
     description:
-      "KuroNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
+      "WithNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
     ogTitle: 'KuroCat Oficial — Gato 3D/2D grátis e open source de desktop e companheiro de IA',
     ogDescription:
       'Site oficial do KuroCat (kurocat.org · github.com/qianyiai/KuroCat): gato 3D/2D transparente feito em Tauri v2 + Rust e companheiro de IA gratuito e open source para Windows, macOS (Homebrew), Linux e Android.',
@@ -205,12 +205,12 @@ const LOCALE_PAGES = [
     shortLabel: 'RU',
     url: 'https://kurocat.org/ru/',
     siteName: 'Официальный сайт KuroCat',
-    title: "KuroNing · Desktop Companion",
+    title: "WithNing · Desktop Companion",
     description:
-      "KuroNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
-    ogTitle: "KuroNing · Desktop Companion",
+      "WithNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
+    ogTitle: "WithNing · Desktop Companion",
     ogDescription:
-      "KuroNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
+      "WithNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
     heroTitle: 'KuroCat — Чёрный кот за клавиатурой<br />\n          <span>прямо на вашем рабочем столе</span>',
     heroSub:
       'Бесплатный прозрачный десктопный компаньон с открытым кодом, мгновенным переключением <strong>3D / 2D</strong> и минимальной нагрузкой на GPU. Внутри <strong>6 котов + BigFish</strong>, мурлыканье при поглаживании, скрытие паролей, <strong>ИИ-студия питомцев</strong>.',
@@ -243,7 +243,7 @@ const LOCALE_PAGES = [
     siteName: 'KuroCat Offiziell',
     title: 'KuroCat Offiziell — Kostenlose Open-Source-3D-Tipp-Katze & KI-Begleiter für den Desktop (Win/Mac/Linux/Android)',
     description:
-      "KuroNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
+      "WithNing: Classic Black Cat, Ning and Outline Boy. Keyboard and mouse interaction, privacy mode and local reminders.",
     ogTitle: 'KuroCat Offiziell — Kostenlose Open-Source-3D/2D-Desktop-Tipp-Katze & KI-Begleiter',
     ogDescription:
       'Offizielle Website von KuroCat (kurocat.org · github.com/qianyiai/KuroCat): kostenlose Open-Source-3D/2D-Tipp-Katze auf Tauri v2 + Rust & KI-Begleiter für Windows, macOS (Homebrew), Linux & Android.',

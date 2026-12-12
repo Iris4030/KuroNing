@@ -3,13 +3,17 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-fn default_cat_breed() -> String {
+pub(crate) fn default_cat_breed() -> String {
     "test-boy".to_string()
 }
 
 
 
 fn default_privacy_password_guard() -> bool {
+    true
+}
+
+fn default_white_keyboard() -> bool {
     true
 }
 
@@ -20,9 +24,12 @@ fn default_privacy_password_guard() -> bool {
 
 
 
-
 pub fn default_opacity() -> f64 {
     1.0
+}
+
+pub fn default_autostart() -> bool {
+    true
 }
 
 pub fn normalize_opacity(raw: f64) -> f64 {
@@ -200,7 +207,7 @@ pub struct AppSettings {
     pub typing_sound_enabled: bool,
     #[serde(default)]
     pub trackpad_enabled: bool,
-    #[serde(default)]
+    #[serde(default = "default_white_keyboard")]
     pub white_keyboard: bool,
     #[serde(default = "default_tablet_mode")]
     pub tablet_mode: String,
@@ -210,6 +217,7 @@ pub struct AppSettings {
     pub hover_fade_mode: String,
     #[serde(default = "default_yield_on_fullscreen")]
     pub yield_on_fullscreen: bool,
+    #[serde(default = "default_autostart")]
     pub autostart: bool,
     #[serde(default = "default_cat_breed")]
     pub cat_breed: String,
@@ -259,12 +267,12 @@ impl Default for AppSettings {
             sound_enabled: true,
             typing_sound_enabled: false,
             trackpad_enabled: false,
-            white_keyboard: false,
+            white_keyboard: default_white_keyboard(),
             tablet_mode: default_tablet_mode(),
             gamepad_mode: default_gamepad_mode(),
             hover_fade_mode: default_hover_fade_mode(),
             yield_on_fullscreen: true,
-            autostart: false,
+            autostart: default_autostart(),
             cat_breed: default_cat_breed(),
             keyboard_layout: default_keyboard_layout(),
             keyboard_orientation: default_keyboard_orientation(),
@@ -321,7 +329,7 @@ pub fn load_settings() -> AppSettings {
     if let Ok(content) = fs::read_to_string(&path) {
         if let Ok(mut parsed) = serde_json::from_str::<AppSettings>(&content) {
             parsed.scale = parsed.scale.clamp(0.20, 1.50);
-            parsed.cat_breed = crate::cats::normalize_cat_id(&parsed.cat_breed).into();
+            parsed.cat_breed = default_cat_breed();
             parsed.gamepad_mode = "off".into();
             parsed.visibility_hotkey = visibility_hotkey_for_platform(&parsed, visibility_hotkey_platform());
             parsed.opacity = normalize_opacity(parsed.opacity);
@@ -364,8 +372,8 @@ pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
     use std::ffi::OsStr;
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::System::Registry::{
-        RegCloseKey, RegDeleteValueW, RegOpenKeyExW, RegSetValueExW, HKEY, HKEY_CURRENT_USER,
-        KEY_SET_VALUE, REG_SZ,
+        RegCloseKey, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW, HKEY,
+        HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_SZ,
     };
 
     fn to_wide(s: &str) -> Vec<u16> {
@@ -376,8 +384,8 @@ pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
     }
 
     let subkey = to_wide("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
-    let value_name = to_wide("KuroCat");
-    let legacy_value_name = to_wide("KuroCatPet");
+    let value_name = to_wide("WithNing");
+    let executable = enabled.then(std::env::current_exe).transpose().map_err(|e| e.to_string())?;
 
     unsafe {
         let mut hkey: HKEY = std::ptr::null_mut();
@@ -385,22 +393,15 @@ pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
             HKEY_CURRENT_USER,
             subkey.as_ptr(),
             0,
-            KEY_SET_VALUE,
+            KEY_QUERY_VALUE | KEY_SET_VALUE,
             &mut hkey,
         );
         if status != 0 {
             return Err(format!("RegOpenKeyExW failed with code {}", status));
         }
 
-        // Clean up legacy autostart key so users upgrading from <=v4.2 never run two copies
-        let _ = RegDeleteValueW(hkey, legacy_value_name.as_ptr());
-
-        let result = if enabled {
-            let exe = std::env::current_exe()
-                .map_err(|e| e.to_string())?
-                .to_string_lossy()
-                .to_string();
-            let quoted = format!("\"{}\"", exe);
+        let result = if let Some(exe) = executable {
+            let quoted = format!("\"{}\"", exe.display());
             let data = to_wide(&quoted);
             let byte_len = (data.len() * std::mem::size_of::<u16>()) as u32;
             let st = RegSetValueExW(
@@ -421,6 +422,24 @@ pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
             Ok(())
         };
 
+        if result.is_ok() {
+            // Old versions used the same Run value as upstream. Only remove it if it launches our old binary.
+            for old_name in ["KuroCat", "KuroCatPet"] {
+                let old_name = to_wide(old_name);
+                let mut value = [0u16; 2048];
+                let mut byte_len = std::mem::size_of_val(&value) as u32;
+                let mut kind = 0;
+                let status = RegQueryValueExW(hkey, old_name.as_ptr(), std::ptr::null(),
+                    &mut kind, value.as_mut_ptr().cast(), &mut byte_len);
+                if status == 0 && kind == REG_SZ {
+                    let command = String::from_utf16_lossy(&value[..byte_len as usize / 2]);
+                    let path = command.trim_matches(['\0', '"']).replace('/', "\\").to_ascii_lowercase();
+                    if path.ends_with("\\peibanning.exe") {
+                        let _ = RegDeleteValueW(hkey, old_name.as_ptr());
+                    }
+                }
+            }
+        }
         RegCloseKey(hkey);
         result
     }
@@ -454,7 +473,7 @@ pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
 </dict>
 </plist>
 "#,
-            exe
+            exe.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
         );
         fs::write(plist_path, plist).map_err(|e| e.to_string())
     } else {
@@ -520,13 +539,13 @@ pub fn create_desktop_shortcut() -> Result<String, String> {
 
     let script = format!(
         "$desktop = [Environment]::GetFolderPath('Desktop'); \
-         $lnk = Join-Path $desktop 'KuroCat.lnk'; \
+         $lnk = Join-Path $desktop 'WithNing.lnk'; \
          $ws = New-Object -ComObject WScript.Shell; \
          $s = $ws.CreateShortcut($lnk); \
          $s.TargetPath = '{exe}'; \
          $s.WorkingDirectory = '{wd}'; \
          $s.IconLocation = '{exe},0'; \
-         $s.Description = 'KuroCat Desktop Companion'; \
+         $s.Description = 'WithNing'; \
          $s.Save(); \
          Write-Output $lnk",
         exe = exe_str,
@@ -660,7 +679,7 @@ mod tests {
 
 
 pub fn default_tablet_mode() -> String {
-    "auto".to_string()
+    "mouse".to_string()
 }
 
 

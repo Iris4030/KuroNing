@@ -146,7 +146,23 @@ pub fn set_mac_application_mode_shortcut(app:AppHandle,shortcut:String)->Result<
 }
 
 #[tauri::command]
-pub fn get_mac_application_mode(app:AppHandle)->Status {app.state::<MacApplicationMode>().status()}
+pub async fn get_mac_application_mode(app:AppHandle)->Result<Status,String> {
+    let (tx,rx)=std::sync::mpsc::channel();let handle=app.clone();
+    app.run_on_main_thread(move||{
+        #[cfg(target_os="macos")]
+        {
+            use objc2::MainThreadMarker;
+            use objc2_app_kit::{NSApplication,NSApplicationActivationPolicy};
+            if let Some(mtm)=MainThreadMarker::new() {
+                let regular=NSApplication::sharedApplication(mtm).activationPolicy()==NSApplicationActivationPolicy::Regular;
+                handle.state::<MacApplicationMode>().regular.store(regular,Ordering::Release);
+            }
+        }
+        let _=tx.send(handle.state::<MacApplicationMode>().status());
+    }).map_err(|e|e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move||rx.recv_timeout(Duration::from_secs(3)).map_err(|_|"主程序未响应，暂时无法读取 Dock 状态".to_string()))
+        .await.map_err(|e|e.to_string())?
+}
 
 #[tauri::command]
 pub async fn set_mac_application_mode(app:AppHandle,regular:bool)->Result<Status,String> {

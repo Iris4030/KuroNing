@@ -1,17 +1,19 @@
+import { setPreviewLocale, translatePreview } from '../docs/ning-widget-layout-preview/previewLocale.js';
 import { mountVisibilityShortcut } from './visibilityShortcut';
 import { mountMacApplicationMode } from './macApplicationMode';
 import { applyDeviceSettings, syncDeviceControls, deviceSettingsPatch, type DeviceSettings } from './deviceOptions';
 import { normalizeKeyboardLayout, isKeyboardLayoutId } from './keyboardLayout';
 import './previewDiagnostics';
 import { nextDesktopPresence, type DesktopPresence, type PresenceAction } from './desktopPresence';
-import { APP_VERSION, MY_RELEASES_URL } from './appRelease';
+import { APP_VERSION, DOWNLOAD_PAGE_URL, AUTHOR_PAGE_URL, checkLatestReleaseVersion, type ReleaseVersionInfo } from './appRelease';
 import { clearDiagnostics, createDiagnosticReport, DIAGNOSTIC_MAX_ENTRIES, initDiagnosticsLogger, logDiagnostic, logNativeDiagnostic, readDiagnostics } from './diagnosticsLogger';
 import { isBoySkin, normalizeCharacterId, hasBoyTools } from './boySkins';
 import { isBoyBrowserPreview } from './boyBrowserPreview';
-import './style.css';
+import '../docs/ning-settings-ui-preview/preview.css';
+import './menuNative.css';
 import { BoyToolsMenuControls } from './boyToolsMenuControls';
 import { invoke as tauriInvoke } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
+import { emit, listen } from '@tauri-apps/api/event';
 import { DEFAULT_TAIL_KEY_IDS, type KeyboardOrientation, type TailKeyMode } from './catEngine';
 import { DEFAULT_BUILTIN_CATS, retainedCatCatalog, type CatSkinConfig } from './catSkins';
 import type { KeyboardLayoutId } from './keyboardLayout';
@@ -92,8 +94,8 @@ function invoke<T = unknown>(command: string, args?: Parameters<typeof tauriInvo
 let desktopPresence:DesktopPresence={visible:true,paused:false};
 let presenceBusy=false;
 function syncPresenceUI() {
-  document.querySelector('#sw-desktop-visible')?.setAttribute('aria-checked',String(desktopPresence.visible));
-  document.querySelector('#sw-desktop-paused')?.setAttribute('aria-checked',String(desktopPresence.paused));
+  setToggleSwitch('sw-desktop-visible',desktopPresence.visible);
+  setToggleSwitch('sw-desktop-paused',desktopPresence.paused);
   document.querySelector('#desktop-recovery')?.classList.toggle('hidden',desktopPresence.visible&&!desktopPresence.paused);
   document.querySelector('#desktop-recovery-text')!.textContent=t(desktopPresence.paused?'menu.desktop_paused':'menu.desktop_hidden');
   document.querySelectorAll<HTMLButtonElement>('[data-action="toggle-desktop-visible"],[data-action="toggle-desktop-paused"],[data-action="restore-desktop"]')
@@ -111,21 +113,22 @@ async function refreshDesktopDisplays() {
   const select=document.querySelector<HTMLSelectElement>('#desktop-display')!;
   select.replaceChildren(new Option(t('menu.desktop_free'),''),...choices.map(choice=>new Option(choice.name,choice.id,false,choice.selected)));
 }
-async function refreshAccessibilityPermission(): Promise<void> {
-  const card = document.getElementById('accessibility-permission');
-  const action = document.getElementById('accessibility-permission-action') as HTMLButtonElement | null;
-  if (!card || !action) return;
-  card.classList.toggle('hidden', !isMacPlatform() || !inTauri);
-  if (!isMacPlatform() || !inTauri) return;
-  try {
-    const granted = await invoke<boolean>('get_accessibility_permission');
-    action.textContent = granted ? '✓ 已授权' : '开启权限';
-    action.disabled = granted;
+type MacPermissions = { accessibility: boolean; inputMonitoring: boolean };
+
+async function refreshMacPermissions(): Promise<void> {
+  if (!isMacPlatform()) return;
+  const status = inTauri ? await invoke<MacPermissions>('get_macos_permissions').catch(() => null) : null;
+  document.querySelectorAll<HTMLElement>('.mac-permission').forEach(card => {
+    const action = card.querySelector<HTMLButtonElement>('button')!;
+    const key = card.dataset.permission as keyof MacPermissions;
+    const granted = status?.[key] === true;
+    action.textContent = !inTauri ? '网页无法检查' : granted ? '✓ 已授权' : status ? '去开启' : '重新检查';
+    action.disabled = granted || !inTauri;
+    action.toggleAttribute('data-retry', inTauri && !status);
     card.classList.toggle('is-granted', granted);
-  } catch {
-    action.textContent = '检查权限';
-    action.disabled = false;
-  }
+    card.classList.toggle('is-unavailable', !inTauri);
+    card.classList.remove('hidden');
+  });
 }
 async function changeDesktopPresence(action:PresenceAction) {
   if(presenceBusy)return;
@@ -147,10 +150,12 @@ let settings: AppSettings = {
   showKeyBubbles: true,
   soundEnabled: true,
   typingSoundEnabled: false,
-  autostart: false,
+  autostart: true,
   catBreed: 'test-boy',
   keyboardLayout: isMacPlatform() ? 'macbook' : '65',
   keyboardOrientation: 'cat',
+  whiteKeyboard: true,
+  tabletMode: 'mouse',
   privacyPasswordGuard: true,
   tailKeyMode: 'smart',
   tailKeyIds: [...DEFAULT_TAIL_KEY_IDS],
@@ -162,11 +167,12 @@ let settings: AppSettings = {
 };
 
 let catList: CatSkinConfig[] = [...DEFAULT_BUILTIN_CATS];
+const previewSettingsKey = () => `withning-preview-settings-${isMacPlatform() ? 'macos' : 'windows'}`;
 let resolvedBackendLocale: string | null = null;
 let sliderDragging = false;
 let opacitySliderDragging = false;
 let currentAppVersion = APP_VERSION;
-let cachedUpdateInfo: UpdateInfo | null = null;
+let cachedUpdateInfo: ReleaseVersionInfo | null = null;
 let updateBusy = false;
 let activeTab: MenuTabId = 'appearance';
 let settingsPatchSeq = 0;
@@ -285,7 +291,7 @@ function bindDiagnosticsControls(): void {
         if (diagnosticsPathWrap) diagnosticsPathWrap.hidden = false;
         if (diagnosticsStatusEl) diagnosticsStatusEl.textContent = '报告已保存；可复制下方位置';
       } else {
-        const fileName = `kuroning-diagnostics-${Math.floor(Date.now() / 1000)}.json`;
+        const fileName = `WithNing-diagnostics-${Math.floor(Date.now() / 1000)}.json`;
         const url = URL.createObjectURL(new Blob([report], { type: 'application/json' }));
         const link = document.createElement('a'); link.href = url; link.download = fileName;
         link.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -336,62 +342,106 @@ function switchTab(nextTab: MenuTabId): void {
   }
 }
 
-/** Keep each setting in its requested section without recreating controls or handlers. */
+/** Reuse native handlers while matching the confirmed v17 DOM and shared stylesheet. */
 function arrangeMenuSections(): void {
-  const appendRow = (selector: string, hostId: string) => {
-    const row = document.querySelector<HTMLElement>(selector)?.closest<HTMLElement>('.setting-row');
-    const host = document.getElementById(hostId);
-    if (row && host) host.append(row);
-  };
-  appendRow('[data-kblayout]', 'keyboard-layout-host');
-  appendRow('[data-kborient]', 'keyboard-orientation-host');
-  appendRow('[data-finish]', 'appearance-keyboard-color-host');
-  appendRow('[data-tabletmode]', 'appearance-tablet-host');
-  appendRow('[data-headphonemode]', 'appearance-headphones-host');
-  const visible = document.getElementById('sw-desktop-visible');
-  const visibleHost = document.getElementById('appearance-visible-host');
-  if (visible && visibleHost) visibleHost.append(visible);
-  const shortcut = document.getElementById('visibility-shortcut');
-  const shortcutHost = document.getElementById('appearance-shortcut-host');
-  if (shortcut && shortcutHost) shortcutHost.append(shortcut);
-  const lock = document.getElementById('sw-lock');
-  const lockHost = document.getElementById('system-lock-host');
-  if (lock && lockHost) lockHost.append(lock);
-
-  const keyboardCard = document.getElementById('keyboard-tail-card');
-  const keyboardTitle = keyboardCard?.querySelector<HTMLElement>('.card-title');
-  if (keyboardTitle) keyboardTitle.textContent = '尾巴拍键';
-  keyboardCard?.querySelector('.card-divider')?.remove();
+  const get = (id: string) => document.getElementById(id)!;
+  const rowOf = (selector: string) => document.querySelector<HTMLElement>(selector)!.closest<HTMLElement>('.setting-row')!;
+  const move = (selector: string, host: HTMLElement) => host.append(rowOf(selector));
+  get('context-menu').classList.add('settings');
+  document.querySelector('.menu-header-row')!.classList.add('settings-header');
+  get('menu-header').classList.add('settings-name');
+  document.querySelector('.menu-header-caption')!.classList.add('settings-caption');
+  document.querySelector('.menu-tabs')!.classList.add('tabs');
+  get('menu-tab-body').classList.add('settings-body');
+  document.querySelector('.tab-footer')!.classList.add('settings-footer');
+  const footer = document.createElement('div');footer.className = 'footer-buttons';
+  const footerHost = document.querySelector('.tab-footer')!;
+  footer.append(...Array.from(footerHost.querySelectorAll(':scope > .footer-btn')));footerHost.prepend(footer);
+  const appearance = document.querySelector<HTMLElement>('[data-tab-panel="appearance"]')!;
+  const first = appearance.querySelector<HTMLElement>('.menu-card')!;
+  for (const name of ['scale','opacity']) {
+    const row = document.createElement('div');row.className = 'setting-row';
+    const label = document.createElement('label');label.className = 'setting-label';
+    label.htmlFor = `${name}-slider`;label.textContent = name === 'scale' ? '尺寸缩放' : '不透明度';
+    const controls = document.createElement('div');controls.className = 'slider';
+    controls.append(get(`${name}-slider`),get(`${name}-value`));row.append(label,controls);first.append(row);
+  }
+  appearance.querySelector('.menu-card-sliders')?.remove();
+  const keyboard = get('appearance-keyboard-host');keyboard.querySelector('.card-head')?.remove();
+  const layout = rowOf('[data-kblayout]');layout.querySelector('.setting-label')!.textContent = '键盘样式';
+  layout.querySelector('[data-i18n]')?.removeAttribute('data-i18n');keyboard.prepend(layout);
+  const finish = rowOf('[data-finish]');finish.querySelector('.setting-label')!.remove();
+  finish.className = 'macbook-finish-slot';finish.id = 'keyboard-color-slot';keyboard.append(finish);
+  const orientation = rowOf('[data-kborient]');orientation.querySelector('.setting-label')!.textContent = '键盘朝向';
+  orientation.querySelector('.setting-label')!.removeAttribute('data-i18n');keyboard.append(orientation);
+  const pointer = get('pointer-card');
+  move('[data-tabletmode]',pointer);move('[data-headphonemode]',pointer);
+  // The empty MacBook finish slot remains reserved when another layout is selected.
+  keyboard.append(...Array.from(pointer.children));pointer.remove();
+  ['keyboard-layout-host','keyboard-orientation-host','appearance-keyboard-color-host','trackpad-status'].forEach(id=>get(id)?.remove());
+  const windowCard = get('appearance-window-card');
+  const visibleRow = document.createElement('div');visibleRow.className = 'setting-row native-visibility-row';
+  const visible = get('sw-desktop-visible'), shortcut = get('visibility-shortcut');
+  const visibleLabel=visible.querySelector<HTMLElement>('.toggle-label')!;visibleLabel.id='native-visible-label';visible.setAttribute('aria-labelledby',visibleLabel.id);
+  visibleRow.append(visibleLabel,shortcut,visible);windowCard.append(visibleRow);
+  const visibleNote = windowCard.querySelector('.desktop-presence-note')!;windowCard.append(visibleNote);
+  windowCard.append(get('sw-lock'));
+  const hint = document.createElement('p');hint.className='inline-status';hint.textContent='按住 Shift 可暂时选中并操作';windowCard.append(hint);
+  ['appearance-visible-host','appearance-shortcut-host','system-device-host','style-card','keyboard-tail-card'].forEach(id=>get(id)?.remove());
   document.querySelector('.device-options')?.remove();
-
-  const typingSound = document.getElementById('typing-sound-card');
-  const interactionSoundHost = document.getElementById('interaction-sound-host');
-  if (typingSound && interactionSoundHost) interactionSoundHost.append(typingSound);
-  appendRow('#desktop-display', 'system-display-host');
-  const macMode = document.getElementById('mac-application-mode');
-  const macModeHost = document.getElementById('system-mac-mode-host');
-  if (macMode && macModeHost) macModeHost.append(macMode);
-  document.getElementById('style-card')?.remove();
-  document.getElementById('keyboard-tail-card')?.remove();
-  document.querySelector('#boy-tools-card [data-count-position]')?.closest('.setting-row')?.remove();
-  document.getElementById('btn-desktop-shortcut')?.remove();
+  const interaction = document.querySelector<HTMLElement>('[data-tab-panel="interact"]')!;
+  const interactionGroup = document.createElement('section');interactionGroup.className = 'menu-card';
+  for (const id of ['sw-typing-sound','sw-bubbles','sw-sound','sw-daily-count','sw-privacy']) interactionGroup.append(get(id));
+  interaction.replaceChildren(interactionGroup);
+  const tools = get('boy-tools-card'), controls = tools.querySelector('.boy-tools-controls')!;
+  const flower = get('sunflower-settings'), dog = get('sw-dog').closest<HTMLElement>('.menu-card')!;
+  controls.prepend(flower,dog);
+  tools.querySelector('.card-head')?.remove();tools.classList.remove('menu-card');
+  const system = document.querySelector<HTMLElement>('[data-tab-panel="system"]')!, general = get('general-settings-card');
+  general.querySelector('.card-title')!.textContent = '应用设置';general.querySelector('.card-title')!.removeAttribute('data-i18n');
+  general.append(get('accessibility-permission'), get('input-monitoring-permission'));
+  const mode = get('mac-application-mode'), modeCard = document.createElement('section');modeCard.className='menu-card native-mac-mode';
+  modeCard.innerHTML='<h2>Mac 运行模式</h2>';modeCard.append(mode);system.insertBefore(modeCard,get('diagnostics-card'));
+  const maintenance = document.createElement('section');maintenance.className='menu-card maintenance-actions';
+  maintenance.append(get('sys-action-row'),get('btn-mac-input-diag'));system.insertBefore(maintenance,get('diagnostics-card'));
+  get('btn-desktop-shortcut')?.remove();
+  // Keep native-only recovery handlers out of the confirmed four-page directory.
+  ['desktop-presence-card','desktop-recovery','system-display-host','system-mac-mode-host','btn-restart-admin'].forEach(id=>get(id)?.classList.add('hidden'));
   document.querySelector('[data-fpscap="60"]')?.remove();
+  const diagnostics = get('diagnostics-card');diagnostics.querySelector('.card-title')!.textContent='诊断';
+  get('diagnostics-save').textContent='保存报告';get('diagnostics-clear').textContent='清空日志';
+  get('diagnostics-view').classList.add('hidden');get('diagnostics-copy').classList.add('hidden');
+  diagnostics.querySelector('.diagnostics-status')?.classList.add('hidden');get('diagnostics-count').classList.add('hidden');
+  get('my-release-link').textContent='下载新版本';
+  for(const [id,label] of [['sw-privacy','输密码时闭眼防窥'],['sw-top','始终置顶'],['sw-autostart','开机启动']]){const text=get(id).querySelector('.toggle-label')!;text.textContent=label;text.removeAttribute('data-i18n');}
+  document.querySelectorAll('.menu-card').forEach(el=>el.classList.add('group'));
+  document.querySelectorAll('.setting-row').forEach(el=>el.classList.add('row'));
+  document.querySelectorAll('.setting-label').forEach(el=>el.classList.add('label'));
+  document.querySelectorAll('.seg-control').forEach(el=>el.classList.add('segments'));
+  document.querySelectorAll('.sub-action-btn,.footer-btn').forEach(el=>el.classList.add('action'));
 }
 
-function renderFooterUpdateState(customLabel?: string, ready = false): void {
+function renderFooterUpdateState(customLabel?: string): void {
   const hint = document.getElementById('update-hint');
-  const isReady = ready || Boolean(cachedUpdateInfo?.hasUpdate);
   if (btnCheckUpdateEl) {
-    btnCheckUpdateEl.classList.toggle('update-ready', isReady);
+    btnCheckUpdateEl.disabled = updateBusy;
+    btnCheckUpdateEl.classList.remove('update-ready');
   }
   if (!hint) return;
-  if (customLabel) {
-    hint.textContent = customLabel;
-  } else if (cachedUpdateInfo?.hasUpdate) {
-    hint.textContent = `⬆ ${t('menu.update_ready', { ver: cachedUpdateInfo.latestVersion })}`;
-  } else {
-    hint.textContent = t('menu.check_update', { ver: currentAppVersion });
-  }
+  hint.textContent = customLabel ?? '检查更新';
+  hint.title = `v${currentAppVersion}`;
+}
+
+function showUpdateStatus(message: string): void {
+  const status = document.getElementById('update-status')!;
+  status.textContent = message;
+  status.hidden = !message;
+}
+
+function showVersionResult(info: ReleaseVersionInfo): void {
+  showUpdateStatus(info.hasUpdate
+    ? t('toast.available', { ver: info.latestVersion })
+    : t('toast.up_to_date', { ver: info.currentVersion }));
 }
 
 function closeMenu(): void {
@@ -463,8 +513,11 @@ function setToggleSwitch(id: string, on: boolean): void {
 function syncUI(): void {
   settings.catBreed=normalizeCharacterId(settings.catBreed);
   syncPresenceUI();
+  syncDeviceControls(settings);
+  if(isBoyBrowserPreview())window.parent.postMessage({type:'boy-preview-native-settings',settings},location.origin);
   setActiveLocale(settings.language, resolvedBackendLocale);
-  applyDomTranslations();
+  // Translate the same complete catalog as the confirmed preview, including literal labels.
+  setPreviewLocale(settings.language);
 
   if (lockKbdEl) {
     lockKbdEl.textContent = 'Shift';
@@ -508,7 +561,7 @@ function syncUI(): void {
     adminRestartLabelEl.textContent = adminText;
   }
   if (btnMacInputDiagEl) {
-    btnMacInputDiagEl.classList.toggle('hidden', !adminStatus.macInputDiag);
+    btnMacInputDiagEl.classList.toggle('hidden', !isMacPlatform());
     btnMacInputDiagEl.title = macDiagText;
   }
   if (macInputDiagLabelEl) {
@@ -532,9 +585,10 @@ function syncUI(): void {
 
   const kbLayout: KeyboardLayoutId = normalizeKeyboardLayout(settings.keyboardLayout);
   const kbOrient: KeyboardOrientation = settings.keyboardOrientation === 'viewer' ? 'viewer' : 'cat';
-  const macFinishRow = document.querySelector<HTMLElement>('[data-mac-finish]')?.closest<HTMLElement>('.setting-row');
+  const macFinishRow = document.querySelector<HTMLElement>('[data-mac-finish]');
   const isNing = settings.catBreed === 'test-boy';
-  macFinishRow?.classList.toggle('hidden', isNing && kbLayout !== 'macbook');
+  macFinishRow?.classList.remove('hidden');
+  macFinishRow?.classList.toggle('is-unavailable', isNing && kbLayout !== 'macbook');
   const macFinishLabel = macFinishRow?.querySelector<HTMLElement>('.setting-label');
   if (macFinishLabel) macFinishLabel.textContent = isNing ? '' : '键帽颜色';
   if (isNing) {
@@ -549,7 +603,7 @@ function syncUI(): void {
     btn.classList.toggle('active', btn.dataset.kborient === kbOrient);
   });
 
-  const fpsCap = settings.fpsCap === 30 ? '30' : settings.fpsCap === 60 ? '60' : '0';
+  const fpsCap = settings.fpsCap === 30 ? '30' : '0';
   document.querySelectorAll<HTMLButtonElement>('[data-fpscap]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.fpscap === fpsCap);
   });
@@ -639,12 +693,15 @@ function syncUI(): void {
     headphoneRowEl.classList.remove('hidden');
     if (isDafeiyu) {
       headphoneRowEl.querySelector('[data-i18n]')!.textContent = '耳机';
-      headphoneRowEl.querySelector('[data-headphonemode="auto"]')!.textContent = '自动（耳机输出）';
+      document.querySelector('[data-kborient="viewer"]')!.textContent='面向我';
+      headphoneRowEl.querySelector('[data-headphonemode="auto"]')!.textContent = '自动';
     }
   }
 
-  document.querySelectorAll<HTMLElement>('[data-boy-tools]').forEach(el => el.classList.toggle('hidden', !hasBoyTools(settings.catBreed) || !isMacPlatform() && !isBoyBrowserPreview()));
+  document.querySelectorAll<HTMLElement>('[data-boy-tools]').forEach(el => el.classList.toggle('hidden', !hasBoyTools(settings.catBreed)));
 
+  document.querySelectorAll<HTMLButtonElement>('.segments .seg-btn').forEach(button=>button.setAttribute('aria-pressed',String(button.classList.contains('active'))));
+  setPreviewLocale(settings.language);
   const headerEl = document.getElementById('menu-header');
   if (headerEl && activeCat) {
     headerEl.textContent = '陪伴宁';
@@ -659,6 +716,9 @@ function syncUI(): void {
 async function applySettingsPatch(patch: Partial<AppSettings>): Promise<void> {
   const seq = ++settingsPatchSeq;
   settings = { ...settings, ...patch };
+  if (!inTauri && isBoyBrowserPreview()) {
+    try { localStorage.setItem(previewSettingsKey(), JSON.stringify(settings)); } catch { /* The preview still works for this session. */ }
+  }
   syncUI();
   if (!inTauri && isBoyBrowserPreview()) {
     window.parent.postMessage({ type: 'boy-preview-settings', patch }, location.origin);return;
@@ -713,48 +773,18 @@ async function createDesktopShortcut(): Promise<void> {
 
 async function triggerManualUpdateCheck(): Promise<void> {
   if (updateBusy) return;
-  if (!inTauri) { window.open(MY_RELEASES_URL, '_blank', 'noopener');return; }
-  if (cachedUpdateInfo?.hasUpdate) {
-    if (cachedUpdateInfo.downloadUrl) {
-      updateBusy = true;
-      renderFooterUpdateState(t('menu.checking_short'), true);
-      closeMenu();
-      try {
-        await invoke('install_update', { info: cachedUpdateInfo });
-      } catch {
-        updateBusy = false;
-        renderFooterUpdateState();
-      }
-      return;
-    }
-    if (cachedUpdateInfo.releaseUrl) {
-      void invoke('open_release_page', { url: cachedUpdateInfo.releaseUrl });
-      closeMenu();
-      return;
-    }
-  }
-
   updateBusy = true;
-  renderFooterUpdateState(t('menu.checking_short'), false);
+  showUpdateStatus('');
+  renderFooterUpdateState(t('menu.checking_short'));
   try {
-    const info = await invoke<UpdateInfo>('check_for_update');
-    updateBusy = false;
-    if (info.hasUpdate) {
-      cachedUpdateInfo = info;
-      renderFooterUpdateState(`⬆ ${t('menu.update_ready', { ver: info.latestVersion })}`, true);
-    } else {
-      cachedUpdateInfo = info;
-      renderFooterUpdateState(`✓ v${info.currentVersion}`, false);
-      setTimeout(() => {
-        renderFooterUpdateState();
-      }, 2200);
-    }
+    const info = inTauri ? await invoke<UpdateInfo>('check_for_update') : await checkLatestReleaseVersion();
+    cachedUpdateInfo = info;
+    showVersionResult(info);
   } catch {
+    showUpdateStatus(t('toast.check_failed'));
+  } finally {
     updateBusy = false;
-    renderFooterUpdateState('⚠ Retry', false);
-    setTimeout(() => {
-      renderFooterUpdateState();
-    }, 2200);
+    renderFooterUpdateState();
   }
 }
 
@@ -881,11 +911,23 @@ async function bootstrap(): Promise<void> {
           void applySettingsPatch({ typingSoundEnabled: !settings.typingSoundEnabled });
           break;
         case 'toggle-dog':
-          try { localStorage.setItem('kuroning-ning-dog-visible', String(localStorage.getItem('kuroning-ning-dog-visible') === 'false')); } catch { /* Keep the menu responsive. */ }
+          {
+            const key = 'kuroning-ning-dog-visible';
+            let enabled = true;try { enabled = localStorage.getItem(key) !== 'false'; } catch { /* Keep the menu responsive. */ }
+            enabled = !enabled;try { localStorage.setItem(key, String(enabled)); } catch { /* Keep the menu responsive. */ }
+            if (inTauri) void emit('kuro-ning-display-options', { companion: enabled }).catch(() => {});
+            else if (isBoyBrowserPreview()) window.parent.postMessage({ type: 'boy-preview-ning-display', patch: { companion: enabled } }, location.origin);
+          }
           syncUI();
           break;
         case 'toggle-daily-count':
-          try { localStorage.setItem('kuroning-ning-count-visible', String(localStorage.getItem('kuroning-ning-count-visible') === 'false')); } catch { /* Keep the menu responsive. */ }
+          {
+            const key = 'kuroning-ning-count-visible';
+            let enabled = true;try { enabled = localStorage.getItem(key) !== 'false'; } catch { /* Keep the menu responsive. */ }
+            enabled = !enabled;try { localStorage.setItem(key, String(enabled)); } catch { /* Keep the menu responsive. */ }
+            if (inTauri) void emit('kuro-ning-display-options', { dailyCount: enabled }).catch(() => {});
+            else if (isBoyBrowserPreview()) window.parent.postMessage({ type: 'boy-preview-ning-display', patch: { dailyCount: enabled } }, location.origin);
+          }
           syncUI();
           break;
         case 'toggle-top':
@@ -904,9 +946,11 @@ async function bootstrap(): Promise<void> {
           }
           break;
         case 'mac-input-diag':
-          if (adminStatus.macInputDiag) {
+          if (inTauri && isMacPlatform()) {
             closeMenu();
             void invoke('diagnose_macos_input').catch(() => {});
+          } else if (isBoyBrowserPreview() && isMacPlatform() && diagnosticsStatusEl) {
+            diagnosticsStatusEl.textContent = '网页预览；安装版会检查键鼠监听状态并提供修复入口。';
           }
           break;
         case 'desktop-shortcut':
@@ -963,6 +1007,12 @@ async function bootstrap(): Promise<void> {
     if (!import.meta.env.DEV && !isBoyBrowserPreview()) console.warn('Running menu outside Tauri IPC:', err);
     // Allow static browser layout verification via ?lang=en-US&tab=system&tail=custom
     const params = new URLSearchParams(window.location.search);
+    if (isBoyBrowserPreview()) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(previewSettingsKey()) ?? 'null');
+        if (saved && typeof saved === 'object') settings = { ...settings, ...saved };
+      } catch { /* Use the platform defaults for invalid or unavailable storage. */ }
+    }
     const qLang = params.get('lang');
     if (qLang) settings.language = qLang;
     const qTail = params.get('tail');
@@ -975,7 +1025,14 @@ async function bootstrap(): Promise<void> {
     if (qTab === 'appearance' || qTab === 'interact' || qTab === 'widgets' || qTab === 'system') activeTab = qTab;
     catList = [...DEFAULT_BUILTIN_CATS];
   }
-  document.querySelector<HTMLAnchorElement>('#my-release-link')!.href = MY_RELEASES_URL;
+  for (const [id, url] of [['my-release-link', DOWNLOAD_PAGE_URL], ['author-link', AUTHOR_PAGE_URL]]) {
+    const link = document.getElementById(id) as HTMLAnchorElement;
+    link.href = url;
+    if (inTauri) link.addEventListener('click', event => {
+      event.preventDefault();
+      void invoke('open_release_page', { url }).catch(error => logDiagnostic('external-link', 'Could not open link', String(error), 'warning'));
+    });
+  }
   new BoyToolsMenuControls(document.querySelector<HTMLElement>('#boy-tools-card')!);
   arrangeMenuSections();
   const countRow = document.querySelector<HTMLElement>('#boy-tools-card [data-count-position]')?.closest<HTMLElement>('.setting-row');
@@ -995,11 +1052,20 @@ async function bootstrap(): Promise<void> {
     });
   }
   await refreshDesktopDisplays().catch(()=>{});
-  await refreshAccessibilityPermission();
-  document.getElementById('accessibility-permission-action')?.addEventListener('click', () => {
-    if (inTauri) void invoke('open_accessibility_settings');
-  });
-  window.addEventListener('focus', () => { void refreshAccessibilityPermission(); });
+  await refreshMacPermissions();
+  for (const [id, pane] of [['accessibility-permission-action', 'accessibility'], ['input-monitoring-permission-action', 'input_monitoring']]) {
+    document.getElementById(id)?.addEventListener('click', event => {
+      if (!inTauri) return;
+      if ((event.currentTarget as HTMLButtonElement).hasAttribute('data-retry')) {
+        void refreshMacPermissions();
+        return;
+      }
+      void invoke('open_macos_permission_settings', { pane }).catch(() => {
+        if (diagnosticsStatusEl) diagnosticsStatusEl.textContent = '无法打开系统设置';
+      });
+    });
+  }
+  window.addEventListener('focus', () => { void refreshMacPermissions(); });
   document.querySelector<HTMLSelectElement>('#desktop-display')!.addEventListener('change',async event=>{
     if(!inTauri)return;
     const select=event.target as HTMLSelectElement;select.disabled=true;
@@ -1008,7 +1074,14 @@ async function bootstrap(): Promise<void> {
     finally {select.disabled=false;}
   });
   await mountVisibilityShortcut(document.querySelector('#visibility-shortcut'), inTauri);
+  const shortcutStatus = document.querySelector<HTMLElement>('#visibility-shortcut [data-shortcut-status]');
+  if (shortcutStatus) {
+    shortcutStatus.classList.add('shortcut-feedback');
+    shortcutStatus.setAttribute('aria-live', 'polite');
+    document.querySelector('.native-visibility-row')!.insertAdjacentElement('afterend', shortcutStatus);
+  }
   await mountMacApplicationMode(document.querySelector('#mac-application-mode'), inTauri);
+  document.querySelector('.native-mac-mode')?.toggleAttribute('hidden', document.querySelector<HTMLElement>('#mac-application-mode')!.hidden);
   resolveInitReady();
 
   if (isBoyBrowserPreview()) {
@@ -1081,7 +1154,11 @@ async function bootstrap(): Promise<void> {
       opacitySliderDragging = true;
       const nextOpacity = Math.max(0.2, Math.min(1.0, Number(opacitySliderEl.value) / 100));
       updateOpacitySliderVisual(nextOpacity);
-      void invoke('preview_opacity', { opacity: nextOpacity }).catch(() => {});
+      if (isBoyBrowserPreview()) {
+        window.parent.postMessage({ type: 'boy-preview-settings', patch: { opacity: nextOpacity } }, location.origin);
+      } else {
+        void invoke('preview_opacity', { opacity: nextOpacity }).catch(() => {});
+      }
     });
     const commitSliderOpacity = () => {
       opacitySliderDragging = false;
@@ -1099,7 +1176,6 @@ async function bootstrap(): Promise<void> {
       e.stopPropagation();
       opacitySliderDragging = false;
       updateOpacitySliderVisual(1.0);
-      void invoke('preview_opacity', { opacity: 1.0 }).catch(() => {});
       void applySettingsPatch({ opacity: 1.0 });
     });
   }
@@ -1124,6 +1200,7 @@ async function bootstrap(): Promise<void> {
     }
     if (ev.payload.stage === 'available' && cachedUpdateInfo?.hasUpdate) {
       updateBusy = false;
+      showVersionResult(cachedUpdateInfo);
       renderFooterUpdateState();
     } else if (
       ev.payload.stage === 'downloading' ||
@@ -1131,7 +1208,7 @@ async function bootstrap(): Promise<void> {
       ev.payload.stage === 'installing'
     ) {
       updateBusy = true;
-      renderFooterUpdateState(t('menu.checking_short'), true);
+      renderFooterUpdateState(t('menu.checking_short'));
     } else if (ev.payload.stage === 'up_to_date' || ev.payload.stage === 'error') {
       updateBusy = false;
       renderFooterUpdateState();
@@ -1165,3 +1242,9 @@ async function bootstrap(): Promise<void> {
 }
 
 void bootstrap();
+
+let localeUpdateQueued=false;
+new MutationObserver(()=>{
+  if(localeUpdateQueued)return;localeUpdateQueued=true;
+  requestAnimationFrame(()=>{localeUpdateQueued=false;translatePreview();});
+}).observe(document.body,{childList:true,subtree:true,characterData:true});

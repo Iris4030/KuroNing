@@ -19,6 +19,7 @@ static PANIC_HOOK_INSTALLED: AtomicBool = AtomicBool::new(false);
 const RECENT_CAPACITY: usize = 400;
 const NATIVE_LOG_MAX_BYTES: u64 = 2 * 1024 * 1024;
 const NATIVE_FILE_EVENT_LIMIT: usize = 250;
+const LOG_FILE: &str = "WithNing-diagnostics.jsonl";
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -85,12 +86,12 @@ pub fn emit_throttled(source: impl Into<String>, message: impl Into<String>, det
     emit(source, message, details);
 }
 
-fn log_directory(app: &AppHandle) -> Option<PathBuf> {
-    app.path().app_log_dir().ok()
+pub fn log_directory(app: &AppHandle) -> tauri::Result<PathBuf> {
+    app.path().app_log_dir().map(|path| path.join("WithNing"))
 }
 
 pub fn log_file_path(app: &AppHandle) -> Option<PathBuf> {
-    log_directory(app).map(|directory| directory.join("kuroning-diagnostics.jsonl"))
+    log_directory(app).ok().map(|directory| directory.join(LOG_FILE))
 }
 
 fn persist_event(app: &AppHandle, event: &DiagnosticEvent) {
@@ -100,7 +101,7 @@ fn persist_event(app: &AppHandle, event: &DiagnosticEvent) {
     let Ok(_guard) = guard.lock() else { return; };
     if fs::create_dir_all(parent).is_err() { return; }
     if fs::metadata(&path).map(|metadata| metadata.len() >= NATIVE_LOG_MAX_BYTES).unwrap_or(false) {
-        let backup = parent.join("kuroning-diagnostics.jsonl.1");
+        let backup = parent.join(format!("{LOG_FILE}.1"));
         let _ = fs::remove_file(&backup);
         let _ = fs::rename(&path, backup);
     }
@@ -114,12 +115,18 @@ fn persist_event(app: &AppHandle, event: &DiagnosticEvent) {
 
 pub fn recent_file_events(app: &AppHandle) -> Vec<serde_json::Value> {
     let Some(current) = log_file_path(app) else { return Vec::new(); };
-    let parent = current.parent().unwrap_or_else(|| std::path::Path::new("."));
-    let backup = parent.join("kuroning-diagnostics.jsonl.1");
+    let Ok(legacy) = app.path().app_log_dir() else { return Vec::new(); };
+    let backup = current.with_extension("jsonl.1");
     let guard = FILE_LOCK.get_or_init(|| Mutex::new(()));
     let Ok(_guard) = guard.lock() else { return Vec::new(); };
     let mut recent = VecDeque::new();
-    for path in [backup, current] {
+    // Read older logs in place so saved history survives the product rename.
+    for path in [
+        legacy.join("kuroning-diagnostics.jsonl.1"),
+        legacy.join("kuroning-diagnostics.jsonl"),
+        backup,
+        current,
+    ] {
         let Ok(contents) = fs::read_to_string(path) else { continue; };
         for line in contents.lines() {
             if let Ok(value) = serde_json::from_str::<serde_json::Value>(line) {
