@@ -187,11 +187,10 @@ fn notify_windows_display_sleep_transition(next: Option<bool>) {
     if let Some(app) = WIN_APP_HANDLE.get() {
         let _ = app.emit_to("main", "kuro-display-sleep", sleeping);
         if sleeping {
-            let app_c = app.clone();
             let _ = std::thread::Builder::new()
                 .name("kuro-win-sleep-trim".to_string())
                 .spawn(move || {
-                    crate::trim_os_idle_memory(&app_c, true);
+                    crate::trim_os_idle_memory(true);
                 });
         }
     }
@@ -319,11 +318,10 @@ fn apply_linux_display_sleep_update(
     if let Some(app) = LINUX_APP_HANDLE.get() {
         let _ = app.emit_to("main", "kuro-display-sleep", sleeping);
         if sleeping {
-            let app_c = app.clone();
             let _ = std::thread::Builder::new()
                 .name("kuro-linux-sleep-trim".to_string())
                 .spawn(move || {
-                    crate::trim_os_idle_memory(&app_c, true);
+                    crate::trim_os_idle_memory(true);
                 });
         }
     }

@@ -622,19 +622,25 @@ fn get_resolved_locale(state: State<'_, AppState>) -> String {
 async fn trim_idle_memory() {
     #[cfg(target_os = "macos")]
     let _ = tauri::async_runtime::spawn_blocking(|| macos_window::trim_idle_memory(false)).await;
+    #[cfg(any(windows, target_os = "linux"))]
+    trim_os_idle_memory(false);
+}
+
+#[cfg(any(windows, target_os = "linux"))]
+fn trim_os_idle_memory(force: bool) {
+    static LAST_TRIM_MS: AtomicU64 = AtomicU64::new(0);
+    let now_ms = SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    let prev = LAST_TRIM_MS.load(Ordering::Relaxed);
+    if !force && now_ms.saturating_sub(prev) < 45_000 {
+        return;
+    }
+    LAST_TRIM_MS.store(now_ms, Ordering::Relaxed);
+
     #[cfg(windows)]
     {
-        static LAST_TRIM_MS: AtomicU64 = AtomicU64::new(0);
-        let now_ms = SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_millis() as u64)
-            .unwrap_or(0);
-        let prev = LAST_TRIM_MS.load(Ordering::Relaxed);
-        if now_ms.saturating_sub(prev) < 45_000 {
-            return;
-        }
-        LAST_TRIM_MS.store(now_ms, Ordering::Relaxed);
-
         #[link(name = "kernel32")]
         extern "system" {
             fn GetCurrentProcess() -> isize;
@@ -646,6 +652,16 @@ async fn trim_idle_memory() {
         }
         unsafe {
             let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
+        }
+    }
+
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        extern "C" {
+            fn malloc_trim(pad: usize) -> i32;
+        }
+        unsafe {
+            let _ = malloc_trim(0);
         }
     }
 }
