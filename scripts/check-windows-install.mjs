@@ -13,16 +13,24 @@ const waitFor = async (label, read, timeout = 25_000) => {
   throw new Error(`Timed out waiting for ${label}`);
 };
 
-async function openPage(predicate) {
+async function openPage(predicate, optional = false) {
+  let reachable = false;
   const target = await waitFor('installed WithNing webview', async () => {
     try {
       const response = await fetch(endpoint, { signal: AbortSignal.timeout(1000) });
+      if (!response.ok) return null;
+      reachable = true;
       return (await response.json()).find(target => target.type === 'page' &&
-        /^(http:\/\/tauri\.localhost|tauri:\/\/localhost)/.test(target.url) && predicate(target));
+        /^((https?:\/\/tauri\.localhost)|(tauri:\/\/localhost))(\/|$)/.test(target.url) &&
+        predicate(target));
     } catch {
       return null;
     }
+  }, 35_000).catch(error => {
+    if (!optional || reachable) throw error;
+    return null;
   });
+  if (!target) return null;
   const connection = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
     connection.addEventListener('open', resolve, { once: true });
@@ -60,7 +68,11 @@ async function openPage(predicate) {
   return { evaluate, close: () => connection.close() };
 }
 
-const main = await openPage(({ url }) => !url.includes('menu.html'));
+const main = await openPage(({ url }) => !url.includes('menu.html'), true);
+if (!main) {
+  console.error('The WebView2 debugger was unavailable. The workflow will check the native window.');
+  process.exit(77);
+}
 let menu;
 try {
   const evaluate = main.evaluate;

@@ -1167,7 +1167,7 @@ async fn open_context_menu_with_anchor(app:AppHandle,tray_anchor:Option<(i32,i32
                 "menu",
                 tauri::WebviewUrl::App("menu.html".into()),
             )
-            .title("KuroCat Menu")
+            .title("陪伴宁 · 设置")
             .inner_size(lw, lh)
             .decorations(false)
             .resizable(false)

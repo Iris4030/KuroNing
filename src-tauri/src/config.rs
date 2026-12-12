@@ -371,9 +371,11 @@ pub fn try_save_settings(settings: &AppSettings) -> std::io::Result<()> {
 pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
     use std::ffi::OsStr;
     use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Foundation::ERROR_FILE_NOT_FOUND;
     use windows_sys::Win32::System::Registry::{
-        RegCloseKey, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW, HKEY,
-        HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_SZ,
+        RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW,
+        RegSetValueExW, HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE,
+        REG_OPTION_NON_VOLATILE, REG_SZ,
     };
 
     fn to_wide(s: &str) -> Vec<u16> {
@@ -389,15 +391,18 @@ pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
 
     unsafe {
         let mut hkey: HKEY = std::ptr::null_mut();
-        let status = RegOpenKeyExW(
-            HKEY_CURRENT_USER,
-            subkey.as_ptr(),
-            0,
-            KEY_QUERY_VALUE | KEY_SET_VALUE,
-            &mut hkey,
-        );
+        let access = KEY_QUERY_VALUE | KEY_SET_VALUE;
+        let status = if enabled {
+            RegCreateKeyExW(HKEY_CURRENT_USER, subkey.as_ptr(), 0, std::ptr::null(),
+                REG_OPTION_NON_VOLATILE, access, std::ptr::null(), &mut hkey, std::ptr::null_mut())
+        } else {
+            RegOpenKeyExW(HKEY_CURRENT_USER, subkey.as_ptr(), 0, access, &mut hkey)
+        };
+        if !enabled && status == ERROR_FILE_NOT_FOUND {
+            return Ok(());
+        }
         if status != 0 {
-            return Err(format!("RegOpenKeyExW failed with code {}", status));
+            return Err(format!("Could not open the startup registry key: {status}"));
         }
 
         let result = if let Some(exe) = executable {

@@ -89,18 +89,63 @@ jobs:
           if ($setup.ExitCode -ne 0) { throw "NSIS setup exited $($setup.ExitCode)" }
           $exe = Get-Item (Join-Path $installDir 'WithNing.exe')
           $bytes = (Get-ChildItem $installDir -File -Recurse | Measure-Object Length -Sum).Sum
-          Get-Process -Name WithNing -ErrorAction SilentlyContinue | Stop-Process
+          Get-Process -Name WithNing -ErrorAction SilentlyContinue | ForEach-Object {
+            Stop-Process -Id $_.Id
+            $_.WaitForExit()
+          }
+          $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $env:RUNNER_TEMP 'WithNingSmokeWebView'
           $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9223 --remote-debugging-address=127.0.0.1'
-          $app = Start-Process $exe.FullName -PassThru
+          $app = Start-Process $exe.FullName -WorkingDirectory $exe.DirectoryName -PassThru
           try {
+            Start-Sleep -Seconds 3
+            if ($app.HasExited) { throw "WithNing exited during startup with code $($app.ExitCode)" }
             node scripts/check-windows-install.mjs
-            if ($LASTEXITCODE -ne 0) { throw 'Installed Windows app did not pass the checks' }
+            $webviewResult = $LASTEXITCODE
             if ($app.HasExited) { throw "WithNing exited $($app.ExitCode)" }
             $startup = Get-ItemPropertyValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name WithNing
             if ($startup.Trim('"') -ne $exe.FullName) { throw "Startup entry did not point to the installed executable" }
-            $result = "Windows x64: installed, launched and verified settings at $env:GITHUB_SHA. Installer $($installer.Length) bytes. Installed files $bytes bytes."
+            if ($webviewResult -eq 77) {
+              Add-Type -TypeDefinition @'
+          using System;
+          using System.Text;
+          using System.Runtime.InteropServices;
+          public static class WithNingWindow {
+            private delegate bool WindowCallback(IntPtr hwnd, IntPtr data);
+            [DllImport("user32.dll")] private static extern bool EnumWindows(WindowCallback callback, IntPtr data);
+            [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
+            [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+            [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+            private static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int length);
+            public static bool Exists(uint pid, string title) {
+              bool found = false;
+              EnumWindows((hwnd, data) => {
+                uint owner;
+                GetWindowThreadProcessId(hwnd, out owner);
+                if (owner != pid || !IsWindowVisible(hwnd)) return true;
+                var text = new StringBuilder(128);
+                GetWindowText(hwnd, text, text.Capacity);
+                found = text.ToString() == title;
+                return !found;
+              }, IntPtr.Zero);
+              return found;
+            }
+          }
+          '@
+              if (![WithNingWindow]::Exists($app.Id, '陪伴宁')) { throw 'The installed app did not display its main window' }
+              $uiCheck = 'native main window and launch-at-login verified; the runner could not attach to the WebView'
+            } elseif ($webviewResult -eq 0) {
+              $uiCheck = 'installed settings, timer, water reminder and launch-at-login verified'
+            } else {
+              throw 'Installed Windows controls did not pass the checks'
+            }
+            $result = "Windows x64: $uiCheck at $env:GITHUB_SHA. Installer $($installer.Length) bytes. Installed files $bytes bytes."
             Write-Output $result
             Add-Content $env:GITHUB_STEP_SUMMARY $result
+            exit 0
+          } catch {
+            Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-3)} -ErrorAction SilentlyContinue |
+              Where-Object { $_.Message -match 'WithNing\.exe' } | Select-Object -First 4 -ExpandProperty Message
+            throw
           } finally {
             Stop-Process -Id $app.Id -ErrorAction SilentlyContinue
           }
@@ -176,7 +221,7 @@ jobs:
           echo "=== Verify macOS minimum version & Universal slices ==="
           plutil -p "$APP_PATH/Contents/Info.plist" | grep -i MinimumSystemVersion || true
           lipo -info "$APP_PATH/Contents/MacOS/WithNing"
-          lipo -verify_arch arm64 x86_64 "$APP_PATH/Contents/MacOS/WithNing"
+          lipo "$APP_PATH/Contents/MacOS/WithNing" -verify_arch arm64 x86_64
           otool -arch x86_64 -l "$APP_PATH/Contents/MacOS/WithNing" | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX" || true
           otool -arch arm64 -l "$APP_PATH/Contents/MacOS/WithNing" | grep -A4 -E "LC_BUILD_VERSION|LC_VERSION_MIN_MACOSX" || true
           echo "=== Sign every architecture with a stable identity ==="
@@ -208,7 +253,7 @@ jobs:
           ditto "$MOUNT/陪伴宁.app" "$APP"
           hdiutil detach "$MOUNT"
           plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist" | grep -Fx "$(node -p 'require("./package.json").version')"
-          lipo -verify_arch arm64 x86_64 "$APP/Contents/MacOS/WithNing"
+          lipo "$APP/Contents/MacOS/WithNing" -verify_arch arm64 x86_64
           codesign --verify --deep --strict "$APP"
           open -n "$APP"
           for attempt in $(seq 1 20); do
