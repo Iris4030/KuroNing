@@ -98,7 +98,7 @@ export class DesktopBoyTools {
     this.clock.reposition();this.water.setActive(active);this.syncBounds();this.publish(this.clock.getSettingsState());
   }
 
-  public setDisplaySleeping(sleeping: boolean): void { this.sunflower.setSleeping(sleeping); }
+  public setDisplaySleeping(sleeping: boolean): void { this.sunflower.setSleeping(sleeping);this.water.setDisplaySleeping(sleeping); }
 
   /** Keep the standalone review page in sync with the exact settings mock. */
   public previewSetSunflowerEnabled(enabled: boolean): void {

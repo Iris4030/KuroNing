@@ -4,9 +4,9 @@ interface SavedSound { name: string; blob: Blob }
 const DATABASE = 'kuroning-countdown-sound';
 const MAX_BYTES = 10 * 1024 * 1024;
 
-function openStore(): Promise<IDBDatabase> {
+function openStore(database = DATABASE): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DATABASE, 1);
+    const request = indexedDB.open(database, 1);
     request.onupgradeneeded = () => request.result.createObjectStore('audio');
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -24,6 +24,8 @@ export class CountdownSound {
   private playVersion = 0;
   public name = '默认轻铃声';
   public volume = 0.35;
+
+  constructor(private readonly database = DATABASE, private storageKey = 'reminder') {}
 
   private clearIdleSuspendTimer(): void {
     if (this.idleSuspendTimer !== null) clearTimeout(this.idleSuspendTimer);
@@ -57,9 +59,9 @@ export class CountdownSound {
     const selection = this.selection;
     let db: IDBDatabase | null = null;
     try {
-      db = await openStore();
+      db = await openStore(this.database);
       const saved = await new Promise<SavedSound | undefined>((resolve, reject) => {
-        const request = db!.transaction('audio').objectStore('audio').get('reminder');
+        const request = db!.transaction('audio').objectStore('audio').get(this.storageKey);
         request.onsuccess = () => resolve(request.result);request.onerror = () => reject(request.error);
       });
       if (selection === this.selection && saved?.blob instanceof Blob && saved.blob.size <= MAX_BYTES) {
@@ -79,6 +81,27 @@ export class CountdownSound {
     if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
     this.objectUrl = null;this.audio = null;this.name = '默认轻铃声';
     await this.restore();
+  }
+
+  public async selectStorageKey(storageKey: string): Promise<void> {
+    if (!storageKey || storageKey === this.storageKey) return;
+    this.storageKey = storageKey;
+    await this.reload();
+  }
+
+  public async removeStored(storageKey = this.storageKey): Promise<boolean> {
+    let db: IDBDatabase | null = null;
+    try {
+      db = await openStore(this.database);
+      await new Promise<void>((resolve, reject) => {
+        const tx = db!.transaction('audio', 'readwrite');
+        tx.objectStore('audio').delete(storageKey);
+        tx.oncomplete = () => resolve();tx.onerror = tx.onabort = () => reject(tx.error);
+      });
+      if (storageKey === this.storageKey) await this.reload();
+      return true;
+    } catch { return false; }
+    finally { db?.close(); }
   }
 
   public async choose(file: File): Promise<boolean> {
@@ -107,11 +130,11 @@ export class CountdownSound {
   private async persist(sound: SavedSound | null): Promise<boolean> {
     let db: IDBDatabase | null = null;
     try {
-      db = await openStore();
+      db = await openStore(this.database);
       await new Promise<void>((resolve, reject) => {
         const tx = db!.transaction('audio', 'readwrite');
-        if (sound) tx.objectStore('audio').put(sound, 'reminder');
-        else tx.objectStore('audio').delete('reminder');
+        if (sound) tx.objectStore('audio').put(sound, this.storageKey);
+        else tx.objectStore('audio').delete(this.storageKey);
         tx.oncomplete = () => resolve();tx.onerror = tx.onabort = () => reject(tx.error);
       });
       return true;
