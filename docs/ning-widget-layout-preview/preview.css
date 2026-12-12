@@ -1,0 +1,53 @@
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#151e29;color:#e9eef4;font:14px/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:1080px;margin:auto;padding:24px 20px 40px}
+h1{font-size:25px;margin:0 0 8px}.intro,.note,.footnote{color:#c5d2df;margin:0 0 15px}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px 17px;margin:0 0 13px}
+.controls label{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.controls select{background:#26394c;color:#fff;border:1px solid #5c7288;border-radius:6px;padding:5px 8px;font:inherit}
+.controls input[type=range]{accent-color:#f9ca35;width:155px}.controls output{min-width:43px;text-align:right;font-variant-numeric:tabular-nums;color:#f9dc83}
+.controls input[type=checkbox]{accent-color:#f9ca35}
+.segmented{display:inline-flex;align-items:center;gap:2px;border:0;padding:0;margin:0}.segmented legend{float:left;margin:5px 6px 0 0;padding:0}
+.segmented label{gap:0}.segmented input{position:absolute;opacity:0;pointer-events:none}.segmented span{display:block;padding:5px 9px;background:#26394c;border:1px solid #5c7288;cursor:pointer}
+.segmented label:first-of-type span{border-radius:6px 0 0 6px}.segmented label:last-of-type span{border-radius:0 6px 6px 0}.segmented input:checked+span{background:#f9d773;color:#32291d;border-color:#f9d773;font-weight:650}
+.segmented input:focus-visible+span{outline:2px solid white;outline-offset:2px}
+.visual-options{border-top:1px solid #33465a;padding-top:12px}.note{font-size:13px}
+.interaction-controls{border-top:1px solid #33465a;padding-top:12px;margin:0 0 12px}
+.interaction-row{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:0 0 9px}
+.interaction-row strong{min-width:78px;color:#f9dc83}
+.interaction-row button{font:inherit;color:#eef3f8;background:#26394c;border:1px solid #5c7288;border-radius:6px;padding:5px 10px;cursor:pointer}
+.interaction-row button:hover,.interaction-row button:focus-visible{background:#365169;outline:2px solid #f9dc83;outline-offset:1px}
+#play-area:focus{background:#5d502e;border-color:#f9dc83;color:#fff2c9}
+#play-status{color:#c5d2df;font-size:12px}
+.stage-scroll{width:min(640px,100%);height:540px;overflow:auto;outline:1px solid #536b82;border-radius:14px;cursor:grab;user-select:none;scrollbar-width:thin;scrollbar-color:#637b91 transparent}
+.stage-scroll.dragging,.stage-scroll.character-dragging{cursor:grabbing}
+.stage-scroll.pettable:not(.dragging):not(.character-dragging){cursor:pointer}
+#stage{position:relative;width:640px;height:540px;overflow:hidden;background-color:#1c2a39;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:60px 60px}
+#visuals{position:absolute;inset:0;pointer-events:none}
+#sunflower-widget{position:absolute;z-index:0;overflow:hidden;pointer-events:none}
+#sunflower-widget img{position:absolute;max-width:none}
+#pet-canvas{position:absolute;inset:0;width:640px;height:540px;z-index:2;pointer-events:none}
+#clock-widget{position:absolute;z-index:3;pointer-events:none}
+#water-widget{position:absolute;z-index:0;pointer-events:none}
+#clock-face,#water-actions button{pointer-events:none!important;cursor:default!important}
+#water-cup{width:100%;height:100%}#water-cup svg{width:100%;height:100%;display:block}
+#water-actions{position:absolute;z-index:4;display:flex;flex-direction:column;gap:2px;pointer-events:none}
+#water-actions button{flex:1;min-height:0;padding:1px 4px;border:1px solid #bda97699;border-radius:6px;background:#fff8e9f5;color:#655338;font:12px system-ui,sans-serif;white-space:nowrap;box-shadow:0 1px 3px #0002}
+#water-actions button:first-child{background:#f6dfa7f5}
+#readout{color:#f9dc83;font-weight:600;margin:13px 0 7px;font-variant-numeric:tabular-nums}.footnote{font-size:12px}
+.page-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:flex-start;gap:12px}
+.brand-icon{display:block;flex-shrink:0;margin-top:2px}
+.brand-icon img{display:block;border-radius:11px}
+.page-action{font:inherit;background:#26394c;color:#fff;border:1px solid #637b91;border-radius:7px;padding:6px 12px;cursor:pointer}
+.integrated main{max-width:1160px}
+.integrated .visual-setting,.integrated .visual-options{display:none!important}
+.integrated .preview-grid{display:grid;align-items:start;grid-template-columns:minmax(0,640px) minmax(300px,388px);gap:18px}
+.integrated .preview-grid:has(#settings-pane[hidden]){grid-template-columns:minmax(0,640px)}
+#live-settings{display:block;width:100%;height:625px;border:0;border-radius:12px;background:#fbf6eb}
+.integrated .stage-scroll:not(.is-locked) #clock-face,.integrated .stage-scroll:not(.is-locked) #water-actions button{pointer-events:auto!important;cursor:pointer!important}
+#scene-count{position:absolute;z-index:3;color:#d1c09c;text-align:center;white-space:nowrap;transform:translateX(-50%);pointer-events:none}
+#scene-hidden{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:8px;color:#c5d2df}
+#scene-hidden p{margin:0}
+@media(max-width:830px){.integrated .preview-grid{grid-template-columns:minmax(0,640px)}#settings-pane{width:min(100%,438px)}}

@@ -314,6 +314,8 @@ async function runNingArtworkChecks(canvas: HTMLCanvasElement) {
   assert(mirrorDifference/(160*80*3)>3,`布料不再镜像平铺，避免对称重复形成圆圈（镜像色差 ${mirrorDifference/(160*80*3)}）`);
   sleeveCanvas.width=sleeveCanvas.height=0;
   const tick = (frames = 60) => { for (let i=0;i<frames;i++) e.update(1/60,performance.now()); };
+  const mouseTilts = new Map<string, number>();
+  let idleSize: { width: number; height: number } | undefined;
   for (const size of ['65','98','108','macbook']) for (const view of ['cat','viewer']) {
     e.setKeyboardConfig(size,view);e.triggerWakeDemo();e.lastInputAt=performance.now();e.nextIdleActAt=Infinity;
     e.lastMouseMoveAt=-10000;r.resetHands();tick();
@@ -339,6 +341,9 @@ async function runNingArtworkChecks(canvas: HTMLCanvasElement) {
     // Compare registration at the same instant: breathing moves the body with time.
     const registrationAt=performance.now();
     const geom=r.computeGeom(registrationAt,layout),reg=r.getPinkRegistration(registrationAt,layout);
+    idleSize ??= { width: geom.drawW, height: geom.drawH };
+    assert(geom.drawW === idleSize.width && geom.drawH === idleSize.height,
+      `${size}/${view}：键盘配列不改变 Ning 的素材显示尺寸`);
     assert(Math.hypot(reg.shoulders.left.x-geom.sourcePointToWorld({x:318.83,y:869.62}).x,
       reg.shoulders.left.y-geom.sourcePointToWorld({x:318.83,y:869.62}).y)<1e-8, '保留原左肩坐标');
     assert(Math.hypot(reg.shoulders.right.x-geom.sourcePointToWorld({x:660.11,y:869.65}).x,
@@ -350,7 +355,8 @@ async function runNingArtworkChecks(canvas: HTMLCanvasElement) {
     for (const button of ['left','right','middle']) {
       const before=r.bodyTilt;e.onMouseDown(button);tick(1);
       assert(Math.abs(r.bodyTilt-before)<0.005, `${button}：鼠标倾斜平滑进入，不突然跳动`);
-      tick(90);assert(r.bodyTilt < -0.03 && r.bodyTilt > -0.045, `${button}：鼠标操作时小幅向鼠标倾斜`);
+      tick(90);assert(r.bodyTilt < -0.03 && r.bodyTilt > -0.066, `${button}：鼠标操作时小幅向鼠标倾斜`);
+      if (view === 'cat' && button === 'left') mouseTilts.set(size, Math.abs(r.bodyTilt));
       const mouse=e.buildDaFeiYuLayout();
       assert(Math.hypot(r.leftHand.x-mouse.mouseBtnX,r.leftHand.y-mouse.mouseBtnY-2.5)<.05,
         `${button}：身体倾斜不改变鼠标手心落点`);
@@ -368,7 +374,7 @@ async function runNingArtworkChecks(canvas: HTMLCanvasElement) {
       e.onKeyDown(vk,false);tick(90);
       const hand=[r.leftHand,r.rightHand].find(h=>h.heldVks.has(vk));
       const direction=Math.sign(hand.tx-e.buildDaFeiYuLayout().kbCenterX);
-      assert(r.bodyTilt*direction>0.0001 && Math.abs(r.bodyTilt)<0.035,
+      assert(r.bodyTilt*direction>0.0001 && Math.abs(r.bodyTilt)<0.045,
         `${size}/${view}/${vk}：按键方向决定小幅倾斜，长按不丢失倾斜（角度 ${r.bodyTilt}，键位 ${hand.tx}，中心 ${e.buildDaFeiYuLayout().kbCenterX}）`);
       if (Math.abs(hand.tx-layout.kbCenterX)<layout.kbWidth*0.05) {
         assert(Math.abs(r.bodyTilt)<0.005,'靠近键盘中心的按键保持接近直立');
@@ -389,17 +395,25 @@ async function runNingArtworkChecks(canvas: HTMLCanvasElement) {
       order.push({layer:args[args.length-1],expression,x});return dogPart.call(this,ctx,expression,x,...args);
     };
     r.renderArms=function(...args:any[]) { if(args[3]==='front')order.push({layer:'sleeves'});return arms.apply(this,args); };
-    for(const expression of ['idle','blink','shy','happy','angry']) {
+    for(const expression of ['idle','shy','angry']) {
       order.length=0;r.getExpression=()=>expression;e.render();
       const back=order.findIndex(v=>v.layer==='back'),sleeves=order.findIndex(v=>v.layer==='sleeves'),front=order.findIndex(v=>v.layer==='front');
       assert(back>=0 && sleeves>back && front>sleeves, `${expression}：呆米身体、袖子、前爪按顺序绘制`);
       assert(order[back]?.expression===expression && order[front]?.expression===expression && order[back]?.x===order[front]?.x,
         `${expression}：身体与前爪同步表情和位置`);
     }
+    for(const expression of ['blink','happy','privacy']) {
+      order.length=0;r.getExpression=()=>expression;e.render();
+      assert(!order.some(v=>v.layer==='back'||v.layer==='front'), `${expression}：闭眼时隐藏呆米的两个图层`);
+    }
+    r.getExpression=()=> 'idle';
     order.length=0;e.render({layers:{companion:false}});
     assert(!order.some(v=>v.layer==='back'||v.layer==='front'),'独立隐藏呆米同时隐藏前爪');
     artwork.drawDogPart=dogPart;r.renderArms=arms;r.getExpression=getExpression;
   }
+  assert(Math.abs(mouseTilts.get('65')! - mouseTilts.get('macbook')!) < 0.001 &&
+    mouseTilts.get('65')! < mouseTilts.get('98')! && mouseTilts.get('98')! < mouseTilts.get('108')!,
+    '同宽键盘的鼠标倾斜幅度一致，较宽键盘的倾斜略大');
   r.releaseSprites();assert(r.ningArtwork===null && artwork.dogParts.size===0 && artwork.pawMask===null && r.sleeveTexture===null,
     '切换角色时释放 Ning 素材、前爪、视线与袖子纹理缓存');e.stop();
   return {passed:!failures.length,text:`Ning 分层与坐标：${checks} 项检查，${failures.length} 项失败${failures.length?'\n'+failures.join('\n'):''}`};

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>陪伴宁 · 本地互动预览</title>
+  <link rel="stylesheet" href="./preview.css?v=integrated-5">
+</head>
+<body>
+  <main>
+    <header class="page-heading"><div class="brand">
+      <a href="./icon-draft.png" target="_blank" rel="noopener" class="brand-icon" aria-label="查看奶油黄图标草稿"><img src="./icon-draft-thumb.png" alt="" width="48" height="48"></a>
+      <div><h1>陪伴宁</h1><p class="intro">本地互动预览</p></div>
+    </div>
+      <button type="button" id="settings-toggle" class="page-action" aria-expanded="true" aria-controls="settings-pane" hidden>收起设置</button>
+    </header>
+    <div class="preview-grid">
+    <section class="scene-pane" aria-label="桌宠预览">
+    <div class="controls" aria-label="视觉预览控制">
+      <label class="visual-setting">键盘
+        <select id="layout">
+          <option value="108" selected>108 键</option>
+          <option value="98">98 键</option>
+          <option value="65">65% 键盘</option>
+          <option value="macbook">MacBook</option>
+        </select>
+      </label>
+      <fieldset class="segmented"><legend>位置</legend>
+        <label><input type="radio" name="peek" value="none" checked><span>正常</span></label>
+        <label><input type="radio" name="peek" value="left"><span>左探头</span></label>
+        <label><input type="radio" name="peek" value="right"><span>右探头</span></label>
+      </fieldset>
+      <label id="privacy-test-row" hidden><input type="checkbox" id="privacy-test"> 模拟密码输入</label>
+      <label class="slider visual-setting">大小 <input id="scale" type="range" min="20" max="150" value="100"><output id="scale-value">100%</output></label>
+      <label class="slider visual-setting">不透明度 <input id="opacity" type="range" min="20" max="100" value="100"><output id="opacity-value">100%</output></label>
+    </div>
+    <div class="controls visual-options" aria-label="组件外观预览">
+      <label><input id="dog-visible" type="checkbox" checked> 小狗</label>
+      <label><input id="sunflower-visible" type="checkbox" checked> 宁小葵</label>
+      <label><input id="clock-visible" type="checkbox" checked> 计时器</label>
+      <label>水杯 <select id="cup-view"><option value="full" selected>满杯提醒</option><option value="empty">空杯常驻</option><option value="hidden">隐藏</option></select></label>
+      <label>向日葵图 <select id="flower-phase"><option value="afternoon" selected>白天</option><option value="night">夜间</option></select></label>
+    </div>
+    <div class="interaction-controls" aria-label="Ning 互动预览">
+      <div class="interaction-row"><strong>打字与鼠标</strong><button id="play-area" type="button">点这里后直接打字</button><button id="demo-typing" type="button">连续打字演示</button><button id="demo-mouse" type="button">鼠标动作演示</button><button id="reset-position" type="button">重置拖动位置</button><span id="play-status" role="status">点击打字区后按键，或用演示按钮。</span></div>
+      <div class="interaction-row" id="expression-controls"><strong>表情</strong><button type="button" data-expression="idle">待机</button><button type="button" data-expression="blink">闭眼</button><button type="button" data-expression="shy">腮红</button><button type="button" data-expression="happy">开心</button><button type="button" data-expression="angry">生气</button><button type="button" data-expression="boop">点鼻子 · 对眼</button><button type="button" data-expression="chin">摸下巴</button><button type="button" data-expression="sleep">睡觉</button><button type="button" data-expression="wake">唤醒</button></div>
+    </div>
+    <p class="note">点击打字区后试打字。鼠标在头部来回轻划可抚摸，轻点鼻子可触发对眼，按住头部或身体可拖动。</p>
+    <div id="stage-scroll" class="stage-scroll">
+      <div id="stage" role="group" aria-label="Ning 及四个组件的互动预览">
+        <div id="visuals">
+          <div id="sunflower-widget" aria-label="宁小葵"><img alt="" draggable="false"></div>
+          <canvas id="pet-canvas" width="1280" height="1080" aria-label="Ning、小狗、鼠标及键盘"></canvas>
+          <div id="clock-widget" aria-label="计时器"><button id="clock-face" aria-label="开始或暂停计时器" tabindex="-1"><span id="clock-digits">45:00</span><span id="clock-icon" aria-hidden="true">▶</span></button><div id="clock-reminder" role="status" hidden>时间到啦，休息一下吧！<br>点击闹钟收起提醒</div></div>
+          <div id="water-widget" data-cup="full" aria-label="水杯"><div id="water-cup"></div></div>
+          <div id="water-actions" aria-label="喝水提醒按钮"><button tabindex="-1">喝了</button><button tabindex="-1">稍后</button></div>
+          <output id="scene-count" hidden>今日已敲 0 字</output>
+        </div>
+        <div id="scene-hidden" hidden><p>宁已隐藏</p><button type="button" class="page-action" id="show-ning">显示宁</button></div>
+      </div>
+    </div>
+    <p id="readout" role="status">正在加载预览…</p>
+    <p class="footnote" id="preview-note">150% 时画面真实放大，拖动空白处可移动查看。</p>
+    </section>
+    <aside id="settings-pane" aria-label="右键设置" hidden><iframe id="live-settings" title="陪伴宁右键设置"></iframe></aside>
+    </div>
+  </main>
+  <script type="module" src="./preview.js?v=permission-3"></script>
+</body>
+</html>

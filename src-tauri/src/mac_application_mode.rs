@@ -1,6 +1,6 @@
 //! A session-only Mac activation policy. Each launch starts as an accessory.
 use serde::Serialize;
-use std::{str::FromStr, sync::{atomic::{AtomicBool, Ordering}, Mutex}, time::Duration};
+use std::{str::FromStr, sync::{atomic::{AtomicBool, AtomicU32, Ordering}, Mutex}, time::Duration};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 
@@ -11,23 +11,32 @@ pub const SHORTCUT: &str = "Alt+Super+KeyH";
 pub struct Status {
     pub available: bool,
     pub regular: bool,
-    pub shortcut: &'static str,
+    pub shortcut: String,
     pub registered: bool,
     pub message: String,
 }
 
-#[derive(Default)]
 pub struct MacApplicationMode {
     regular: AtomicBool,
     registered: AtomicBool,
     down: AtomicBool,
+    id: AtomicU32,
+    shortcut: Mutex<String>,
     message: Mutex<String>,
+}
+
+impl Default for MacApplicationMode {
+    fn default() -> Self {
+        Self { regular: AtomicBool::new(false), registered: AtomicBool::new(false),
+            down: AtomicBool::new(false), id: AtomicU32::new(0),
+            shortcut: Mutex::new(SHORTCUT.into()), message: Mutex::new(String::new()) }
+    }
 }
 
 impl MacApplicationMode {
     fn status(&self) -> Status {
         Status { available: cfg!(target_os="macos"), regular:self.regular.load(Ordering::Acquire),
-            shortcut:SHORTCUT, registered:self.registered.load(Ordering::Acquire), message:self.message.lock().unwrap().clone() }
+            shortcut:self.shortcut.lock().unwrap().clone(), registered:self.registered.load(Ordering::Acquire), message:self.message.lock().unwrap().clone() }
     }
     fn accepts(&self, pressed: bool) -> bool {
         if !pressed { self.down.store(false,Ordering::Release);return false; }
@@ -59,11 +68,11 @@ fn apply_on_main(app:&AppHandle,regular:bool)->Result<Status,String> {
 fn apply_on_main(_app:&AppHandle,_regular:bool)->Result<Status,String> {Err("此功能仅适用于 Mac".into())}
 
 pub fn handle_shortcut(app:&AppHandle,id:u32,pressed:bool)->bool {
-    if !cfg!(target_os="macos") || Shortcut::from_str(SHORTCUT).unwrap().id()!=id {return false;}
     let state=app.state::<MacApplicationMode>();
+    if !cfg!(target_os="macos") || !state.registered.load(Ordering::Acquire) || state.id.load(Ordering::Acquire)!=id {return false;}
     if crate::visibility_shortcut::recording_active(app) {
         state.down.store(false,Ordering::Release);
-        if pressed {crate::visibility_shortcut::report_named_conflict(app,"Command＋Option＋H 已用于切换 Mac 运行模式，请换一个组合");}
+        if pressed {crate::visibility_shortcut::report_named_conflict(app,"此组合已用于切换 Mac 运行模式，请换一个组合");}
         return true;
     }
     if state.accepts(pressed) {
@@ -85,11 +94,55 @@ pub fn start(app:AppHandle) {
     // icon and a blank window. Keep startup in the already-selected accessory
     // mode; `apply_on_main` remains for user initiated mode changes after setup.
     let state=app.state::<MacApplicationMode>();
-    match app.global_shortcut().register(Shortcut::from_str(SHORTCUT).unwrap()) {
-        Ok(())=>{state.registered.store(true,Ordering::Release);}
+    let saved=shortcut_path(&app).and_then(|path| std::fs::read_to_string(path).ok())
+        .and_then(|value| normalized_shortcut(value.trim()).ok()).unwrap_or_else(||SHORTCUT.into());
+    *state.shortcut.lock().unwrap()=saved.clone();
+    let parsed=Shortcut::from_str(&saved).unwrap();
+    match app.global_shortcut().register(parsed) {
+        Ok(())=>{state.id.store(parsed.id(),Ordering::Release);state.registered.store(true,Ordering::Release);}
         Err(error)=>{*state.message.lock().unwrap()=format!("模式快捷键未能注册，可使用下方按钮切换：{error}");}
     }
     publish(&app);
+}
+
+fn shortcut_path(app:&AppHandle)->Option<std::path::PathBuf> {
+    app.path().app_config_dir().ok().map(|dir|dir.join("mac-mode-shortcut.txt"))
+}
+
+fn normalized_shortcut(value:&str)->Result<String,String> {
+    if value==SHORTCUT { return Ok(SHORTCUT.into()); }
+    crate::visibility_shortcut::normalize(value)
+}
+
+#[tauri::command]
+pub fn set_mac_application_mode_shortcut(app:AppHandle,shortcut:String)->Result<Status,String> {
+    if !cfg!(target_os="macos") {return Err("此功能仅适用于 Mac".into());}
+    let canonical=normalized_shortcut(&shortcut)?;
+    let next=Shortcut::from_str(&canonical).map_err(|e|e.to_string())?;
+    let state=app.state::<MacApplicationMode>();
+    let old=state.shortcut.lock().unwrap().clone();
+    if old==canonical && state.registered.load(Ordering::Acquire) {return Ok(state.status());}
+    app.global_shortcut().register(next).map_err(|e|format!("快捷键无法启用，可能已被系统或其他软件占用：{e}"))?;
+    if let Some(path)=shortcut_path(&app) {
+        if let Some(parent)=path.parent() {
+            if let Err(error)=std::fs::create_dir_all(parent) {
+                let _=app.global_shortcut().unregister(next);
+                return Err(format!("无法保存快捷键：{error}"));
+            }
+        }
+        if let Err(error)=std::fs::write(path,&canonical) {
+            let _=app.global_shortcut().unregister(next);return Err(format!("无法保存快捷键：{error}"));
+        }
+    }
+    if state.registered.load(Ordering::Acquire) {
+        if let Ok(previous)=Shortcut::from_str(&old) {let _=app.global_shortcut().unregister(previous);}
+    }
+    *state.shortcut.lock().unwrap()=canonical;
+    state.id.store(next.id(),Ordering::Release);
+    state.down.store(false,Ordering::Release);
+    state.registered.store(true,Ordering::Release);
+    *state.message.lock().unwrap()=String::new();
+    let status=state.status();publish(&app);Ok(status)
 }
 
 #[tauri::command]

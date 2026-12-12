@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="1145" viewBox="0 0 460 1145" role="img" aria-label="系统设置方案 B：用三张状态选项解释显示和暂停，快捷键集中排列">
+  <style>
+    text { font-family:'Segoe UI','Microsoft YaHei UI',sans-serif; fill:#30251C; }
+    .title { font-size:16px; font-weight:700; }
+    .h { font-size:13px; font-weight:700; }
+    .label { font-size:13px; font-weight:600; }
+    .body { font-size:12px; }
+    .hint { font-size:11px; fill:#857B6D; }
+    .small { font-size:11px; }
+    .card { fill:#FCF8EF; stroke:#E6DED0; }
+    .line { stroke:#E6DED0; }
+    .well { fill:#F1EADC; }
+    .selected { fill:#FFDF70; }
+    .button { fill:#FBF6EB; stroke:#E6DED0; }
+  </style>
+  <rect width="460" height="1145" fill="#F1EBE1"/>
+  <text x="16" y="27" class="title">方案 B · 状态解释更清楚</text>
+  <text x="446" y="26" class="hint" text-anchor="end">系统页排版提案</text>
+  <rect x="13" y="43" width="434" height="1085" rx="14" fill="#FBF6EB" stroke="#DED2BE"/>
+  <text x="28" y="72" class="title">滑翔伞宁</text><text x="423" y="72" class="hint" text-anchor="end">设置</text>
+  <rect x="28" y="91" width="404" height="37" rx="9" class="well" stroke="#E6DED0"/>
+  <text x="78" y="115" class="label" text-anchor="middle">外观</text><text x="178" y="115" class="label" text-anchor="middle">互动</text><text x="278" y="115" class="label" text-anchor="middle">小组件</text>
+  <rect x="331" y="95" width="97" height="29" rx="6" class="selected"/><text x="379" y="115" class="label" text-anchor="middle">系统</text>
+
+  <rect x="28" y="139" width="404" height="230" rx="10" class="card"/>
+  <text x="40" y="160" class="h" fill="#857B6D">桌宠状态</text>
+  <rect x="40" y="169" width="380" height="57" rx="7" fill="#FFFCF6" stroke="#E6DED0"/>
+  <circle cx="58" cy="190" r="8" fill="#FFFCF6" stroke="#C8BFAA"/>
+  <text x="77" y="188" class="label">显示桌宠</text><text x="77" y="208" class="hint">角色可见，监听与已开启的打字音效正常运行</text>
+  <rect x="40" y="230" width="380" height="57" rx="7" fill="#FFF3CA" stroke="#F9CA35"/>
+  <circle cx="58" cy="251" r="8" fill="#FFDF70" stroke="#D7A91D"/><circle cx="58" cy="251" r="3" fill="#30251C"/>
+  <text x="77" y="249" class="label">仅隐藏</text><text x="77" y="269" class="hint">角色隐藏；键鼠监听与打字音效继续</text>
+  <rect x="40" y="291" width="380" height="57" rx="7" fill="#FFFCF6" stroke="#E6DED0"/>
+  <circle cx="58" cy="312" r="8" fill="#FFFCF6" stroke="#C8BFAA"/>
+  <text x="77" y="310" class="label">隐藏并暂停</text><text x="77" y="330" class="hint">角色隐藏；停止键鼠监听和打字音效</text>
+  <text x="40" y="361" class="hint">音效是否播放仍遵循「互动」里的音效开关</text>
+
+  <rect x="28" y="377" width="404" height="101" rx="10" class="card"/>
+  <text x="40" y="399" class="h" fill="#857B6D">显示位置</text>
+  <text x="40" y="429" class="label">显示器</text><rect x="262" y="409" width="158" height="29" rx="6" class="button"/><text x="276" y="429" class="body">自由放置（默认）</text><text x="405" y="429" class="body">⌄</text>
+  <text x="40" y="456" class="hint">自由放置：拖到哪块屏幕，就留在哪块屏幕</text>
+
+  <rect x="28" y="486" width="404" height="160" rx="10" class="card"/>
+  <text x="40" y="508" class="h" fill="#857B6D">快捷键与 Mac 运行模式</text>
+  <text x="40" y="534" class="label">桌宠显隐</text><text x="40" y="550" class="hint">只控制可见性，不改变暂停监听</text><rect x="331" y="519" width="89" height="27" rx="6" class="button"/><text x="375" y="537" class="body" text-anchor="middle">⌘＋H</text>
+  <path d="M40 559H420" class="line"/>
+  <text x="40" y="588" class="label">Mac 运行模式</text><rect x="170" y="568" width="250" height="28" rx="7" class="well"/><rect x="172" y="570" width="122" height="24" rx="6" class="selected"/>
+  <text x="233" y="587" class="body" text-anchor="middle">隐藏 Dock</text><text x="357" y="587" class="body" text-anchor="middle">普通应用</text>
+  <path d="M40 606H420" class="line"/><text x="40" y="632" class="label">模式切换</text><text x="141" y="632" class="hint">固定快捷键</text><rect x="322" y="613" width="98" height="27" rx="6" class="button"/><text x="371" y="632" class="body" text-anchor="middle">⌘＋⌥＋H</text>
+
+  <rect x="28" y="654" width="404" height="125" rx="10" class="card"/>
+  <text x="40" y="676" class="h" fill="#857B6D">设备与操作</text>
+  <text x="40" y="703" class="label">鼠标穿透锁定</text><rect x="383" y="685" width="37" height="22" rx="11" fill="#F9CA35"/><circle cx="408" cy="696" r="8" fill="#FFFDF8"/>
+  <text x="40" y="727" class="hint">按住 Shift 可暂时选中桌宠</text>
+  <path d="M40 737H420" class="line"/><text x="40" y="763" class="label">画板</text><rect x="170" y="744" width="250" height="28" rx="7" class="well"/><rect x="172" y="746" width="81" height="24" rx="6" class="selected"/>
+  <text x="212" y="763" class="body" text-anchor="middle">关闭</text><text x="295" y="763" class="body" text-anchor="middle">自动</text><text x="378" y="763" class="body" text-anchor="middle">显示</text>
+
+  <rect x="28" y="787" width="404" height="166" rx="10" class="card"/>
+  <text x="40" y="808" class="h" fill="#857B6D">常规设置</text>
+  <text x="40" y="838" class="label">始终置顶</text><rect x="383" y="820" width="37" height="22" rx="11" fill="#F9CA35"/><circle cx="408" cy="831" r="8" fill="#FFFDF8"/>
+  <path d="M40 852H420" class="line"/><text x="40" y="874" class="label">开机启动</text><rect x="383" y="856" width="37" height="22" rx="11" fill="#D8D2C8"/><circle cx="394" cy="867" r="8" fill="#FFFDF8"/>
+  <path d="M40 888H420" class="line"/><text x="40" y="910" class="label">帧率上限</text><rect x="222" y="892" width="198" height="28" rx="7" class="well"/><rect x="224" y="894" width="96" height="24" rx="6" class="selected"/>
+  <text x="271" y="911" class="body" text-anchor="middle">60 流畅</text><text x="369" y="911" class="body" text-anchor="middle">30 省电</text>
+  <path d="M40 924H420" class="line"/><text x="40" y="942" class="label">界面语言</text><text x="416" y="942" class="body" text-anchor="end">跟随系统 ⌄</text>
+
+  <rect x="28" y="961" width="404" height="104" rx="10" class="card"/>
+  <text x="40" y="982" class="h" fill="#857B6D">工具与诊断</text>
+  <rect x="40" y="993" width="116" height="27" rx="6" class="button"/><text x="98" y="1011" class="small" text-anchor="middle">重置位置</text>
+  <rect x="162" y="993" width="258" height="27" rx="6" class="button"/><text x="291" y="1011" class="small" text-anchor="middle">输入监控诊断</text>
+  <path d="M40 1028H420" class="line"/><text x="40" y="1047" class="hint">应用内诊断：查看日志 · 复制报告 · 保存 · 清空</text>
+  <path d="M28 1078H432" class="line"/>
+  <rect x="28" y="1085" width="122" height="27" rx="6" class="button"/><rect x="157" y="1085" width="160" height="27" rx="6" class="button"/><rect x="324" y="1085" width="108" height="27" rx="6" fill="#F8ECE5" stroke="#EAD2C8"/>
+  <text x="89" y="1103" class="small" text-anchor="middle">检查更新</text><text x="237" y="1103" class="small" text-anchor="middle">新版本下载</text><text x="378" y="1103" class="small" text-anchor="middle">退出</text>
+</svg>

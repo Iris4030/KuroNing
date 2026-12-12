@@ -3,13 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>KuroCat Menu</title>
+    <title>陪伴宁 · 设置</title>
   </head>
   <body class="menu-window-body">
     <div id="context-menu" class="context-menu floating-side-menu tab-menu-layout scheme-a-menu">
       <!-- Top Bar -->
       <div class="menu-header-row">
-        <div class="menu-header" id="menu-header">🐈‍⬛ KuroCat 小黑猫</div>
+        <div class="menu-header" id="menu-header">陪伴宁</div>
         <div class="menu-header-actions">
           <button
             class="header-icon-btn hidden"
@@ -84,7 +84,7 @@
           <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="3" y="3" width="8" height="8" rx="2"></rect><rect x="13" y="3" width="8" height="8" rx="2"></rect><rect x="3" y="13" width="8" height="8" rx="2"></rect><rect x="13" y="13" width="8" height="8" rx="2"></rect>
           </svg>
-          <span data-i18n="menu.tab_widgets">小组件</span>
+          <span>组件</span>
         </button>
         <button class="menu-tab-btn" data-tab="system" type="button" role="tab" aria-selected="false">
           <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -93,7 +93,7 @@
             <line x1="4" y1="17" x2="20" y2="17"></line>
             <circle cx="15" cy="17" r="2"></circle>
           </svg>
-          <span data-i18n="menu.tab_sys">系统</span>
+          <span>通用</span>
         </button>
       </div>
 
@@ -167,10 +167,10 @@
           <section class="menu-card menu-card-compact" id="appearance-keyboard-host">
             <div class="card-head"><span class="card-title">键盘与布局</span></div>
             <div id="keyboard-layout-host"></div>
+            <div class="macbook-finish-slot" id="appearance-keyboard-color-host"></div>
             <div id="keyboard-orientation-host"></div>
-            <div class="setting-row" data-mac-finish><span class="setting-label">键帽颜色</span><div class="seg-control seg-2"><button class="seg-btn" data-finish="black" type="button">黑色</button><button class="seg-btn" data-finish="white" type="button">白色</button></div></div>
+            <div class="setting-row hidden" data-mac-finish><span class="setting-label">键盘颜色</span><div class="seg-control seg-2"><button class="seg-btn" data-finish="white" type="button">白色</button><button class="seg-btn" data-finish="black" type="button">黑色</button></div></div>
           </section>
-          <section class="menu-card menu-card-compact" id="count-position-host" data-boy-tools><div class="card-head"><span class="card-title">今日次数</span></div></section>
 
           <section class="menu-card menu-card-compact" id="pointer-card">
             <div class="setting-row" id="pointer-device-row">
@@ -181,7 +181,17 @@
               </div>
             </div>
             <div class="setting-hint hidden" id="trackpad-status" data-i18n="menu.trackpad_fallback">未收到触控板触点时，使用鼠标位置与滚动模拟。</div>
+            <div id="appearance-tablet-host"></div>
+            <div id="appearance-headphones-host"></div>
+          </section>
 
+          <section class="menu-card menu-card-compact" id="appearance-window-card">
+            <div class="card-head"><span class="card-title">窗口设置</span></div>
+            <div id="appearance-visible-host"></div>
+            <p class="desktop-presence-note">隐藏后，已开启的打字音效和计时器继续运行</p>
+            <div id="appearance-shortcut-host"></div>
+            <div id="appearance-lock-host"></div>
+            <p class="desktop-presence-note">按住 Shift 可暂时选中并操作</p>
           </section>
 
           <!-- Card 3: Style & Visual Engine (Single-row inline controls) -->
@@ -320,6 +330,11 @@
               <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
             </button>
 
+            <button class="toggle-row" data-action="toggle-daily-count" type="button" role="switch" aria-checked="true" id="sw-daily-count">
+              <span class="toggle-label">今日敲击次数</span>
+              <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
+            </button>
+
             <button class="toggle-row" data-action="toggle-lock" type="button" role="switch" aria-checked="false" id="sw-lock">
               <span class="toggle-label-wrap">
                 <span class="toggle-label" data-i18n="menu.toggle_lock_short">鼠标穿透锁定</span>
@@ -338,10 +353,10 @@
 
         <!-- Tab 3: System -->
         <div class="tab-panel hidden" data-tab-panel="system">
-          <section class="menu-card">
+          <section class="menu-card" id="desktop-presence-card">
             <div class="card-head"><span class="card-title" data-i18n="menu.desktop_section">桌面显示与监听</span></div>
             <button class="toggle-row" data-action="toggle-desktop-visible" type="button" role="switch" aria-checked="true" id="sw-desktop-visible">
-              <span class="toggle-label" data-i18n="menu.desktop_visible">显示桌面角色</span>
+              <span class="toggle-label">显示宁</span>
               <span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span>
             </button>
             <button class="toggle-row" data-action="toggle-desktop-paused" type="button" role="switch" aria-checked="false" id="sw-desktop-paused">
@@ -366,10 +381,12 @@
             <p class="device-note">穿透时按住 Shift 可临时恢复操作；透明度可在外观中手动调整。</p>
           </section>
           <!-- Card 1: General Settings -->
-          <section class="menu-card">
+          <section class="menu-card" id="general-settings-card">
             <div class="card-head">
               <span class="card-title" data-i18n="menu.section_general">常规设置</span>
             </div>
+            <div id="system-display-host"></div>
+            <div id="system-mac-mode-host"></div>
 
             <button class="toggle-row" data-action="toggle-top" type="button" role="switch" aria-checked="true" id="sw-top">
               <span class="toggle-label" data-i18n="menu.toggle_top">始终置顶显示</span>
@@ -436,6 +453,10 @@
               </svg>
               <span id="admin-restart-label" data-i18n="menu.admin_restart">以管理员身份重启（捕获游戏键鼠）</span>
             </button>
+            <div class="accessibility-permission hidden" id="accessibility-permission">
+              <div><strong>辅助功能权限</strong><span>用于键鼠监听和人物互动</span></div>
+              <button type="button" id="accessibility-permission-action">检查中…</button>
+            </div>
             <button
               class="sub-action-btn admin-restart-btn hidden"
               data-action="mac-input-diag"
@@ -466,7 +487,7 @@
         </div>
 
         <div class="tab-panel hidden" data-tab-panel="widgets">
-          <div class="widgets-intro">计时器、喝水提醒和宁小葵</div>
+          <section class="menu-card menu-card-compact"><button class="toggle-row" data-action="toggle-dog" type="button" role="switch" aria-checked="true" id="sw-dog"><span class="toggle-label">呆米</span><span class="toggle-track" aria-hidden="true"><span class="toggle-thumb"></span></span></button></section>
           <section id="boy-tools-card" class="menu-card hidden" data-boy-tools></section>
         </div>
       </div>

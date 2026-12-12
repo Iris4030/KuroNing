@@ -14,8 +14,13 @@ export const PINK_BOY = {
     colors: ['#f5b0b4', '#e9a4ac', '#db94a0'], outline: '#8a626c', lineWidth: 1.1 },
 } as const;
 
-export function pinkBoyScene(is108: boolean, kbCenterX = is108 ? 290 : 234, kbCenterY = is108 ? 356 : 353) {
-  const scale = (is108 ? 280 / 267 : 1) / PINK_BOY.pixelsPerUnit;
+export function pinkBoyScene(
+  is108: boolean,
+  kbCenterX = is108 ? 290 : 234,
+  kbCenterY = is108 ? 356 : 353,
+  fixedArtworkSize = false,
+) {
+  const scale = (is108 && !fixedArtworkSize ? 280 / 267 : 1) / PINK_BOY.pixelsPerUnit;
   const origin = { x: kbCenterX - PINK_BOY.keyboard.x * scale, y: kbCenterY - PINK_BOY.keyboard.y * scale };
   const point = (p: { x: number; y: number }) => ({ x: origin.x + p.x * scale, y: origin.y + p.y * scale });
   return { scale, origin, point, pivot: point(PINK_BOY.pivot),

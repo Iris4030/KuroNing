@@ -4,14 +4,14 @@ import type { WaterSettingsAction, WaterSettingsState } from './boyToolsState';
 import { syncWaterSettingsView } from './boyToolsView';
 import { WaterReminder } from './waterReminder';
 import { WATER_CUP_ARTWORK } from './waterCupArtwork';
-import { positionWaterReminder } from './waterReminderLayout';
+import { positionWaterReminder, type WaterBounds } from './waterReminderLayout';
 import './waterReminderWidget.css';
 
 interface WaterWidgetOptions {
   stage: HTMLElement;
   getAnchor(): BoyClockAnchor | null;
   isClockVisible(): boolean;
-  getDecorations?(): ReadonlyArray<{left:number;top:number;right:number;bottom:number}>;
+  getSunflowerAnchor?(): Pick<WaterBounds, 'right' | 'bottom'> | null;
   onStateChange(): void;
   onLayout(): void;
 }
@@ -25,6 +25,7 @@ export class WaterReminderWidget {
   private actions: HTMLElement;
   private signature = '';
   private layoutSignature = '';
+  private emptyCupHold: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private options: WaterWidgetOptions) {
     let storage: Storage | null = null;
@@ -45,9 +46,14 @@ export class WaterReminderWidget {
     };
     document.querySelector<HTMLButtonElement>('#water-test')!.onclick = () => this.apply({type:'test'});
     window.addEventListener('focus',()=>this.sync());
+    window.addEventListener('storage', event => { if (event.key === 'kuroning-water-display-mode') this.reposition(); });
     window.addEventListener('pageshow',()=>this.sync());
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)this.sync();});
-    window.addEventListener('pagehide',()=>{if(this.ticker!==null)clearInterval(this.ticker);this.ticker=null;});
+    window.addEventListener('pagehide',()=>{
+      if(this.ticker!==null)clearInterval(this.ticker);
+      this.ticker=null;
+      if(this.emptyCupHold!==null)clearTimeout(this.emptyCupHold);
+    });
     this.sync();
   }
 
@@ -60,7 +66,16 @@ export class WaterReminderWidget {
     switch(action.type) {
       case 'enabled': if(typeof action.value==='boolean') this.timer.setEnabled(action.value);break;
       case 'interval': this.timer.setMinutes(action.minutes);break;
-      case 'drank': this.timer.drank();break;
+      case 'drank':
+        if (this.timer.snapshot().showActions) {
+          if (this.emptyCupHold !== null) clearTimeout(this.emptyCupHold);
+          this.emptyCupHold = setTimeout(() => {
+            this.emptyCupHold = null;
+            this.reposition();
+          }, 2000);
+        }
+        this.timer.drank();
+        break;
       case 'snooze': this.timer.snooze();break;
       case 'test': this.timer.test();break;
     }
@@ -69,17 +84,25 @@ export class WaterReminderWidget {
 
   public reposition(): void {
     const anchor = this.options.getAnchor(),state=this.timer.snapshot();
-    if(!this.active||!state.enabled||!anchor) { this.widget.hidden=true;this.options.onLayout();return; }
+    let onlyWhenDue = false;
+    try { onlyWhenDue = localStorage.getItem('kuroning-water-display-mode') === 'reminder'; } catch { /* Keep the cup visible. */ }
+    if (!this.active || !state.enabled || !anchor ||
+        (onlyWhenDue && !state.showActions && this.emptyCupHold === null) ||
+        (anchor.peek !== 'none' && !state.showActions && this.emptyCupHold === null)) {
+      this.widget.hidden = true;
+      this.options.onLayout();
+      return;
+    }
     const stage = this.options.stage.getBoundingClientRect();
-    const decorations = this.options.getDecorations?.() ?? [];
+    const sunflower = this.options.getSunflowerAnchor?.() ?? undefined;
     const clockVisible = this.options.isClockVisible();
-    const p=positionWaterReminder(stage,anchor,clockVisible,decorations);
+    const p=positionWaterReminder(stage,anchor,clockVisible,sunflower);
     this.widget.hidden=!p;if(!p){
       logDiagnosticThrottled('water-no-placement', 'widget-layout', '水杯没有找到可用摆放位置', {
         stage: { left:stage.left, top:stage.top, right:stage.right, bottom:stage.bottom,
           width:stage.width, height:stage.height },
         anchor: { x:anchor.x, y:anchor.y, size:anchor.size, scale:anchor.scale, peek:anchor.peek,
-          obstacles:anchor.obstacles }, clockVisible, decorations, waterState:state,
+          obstacles:anchor.obstacles }, clockVisible, sunflower, waterState:state,
         viewport: { width:innerWidth, height:innerHeight, dpr:devicePixelRatio },
       }, 5000, 'warning');
       this.options.onLayout();return;
@@ -108,7 +131,7 @@ export class WaterReminderWidget {
         placement: p, stage: { left:stage.left, top:stage.top, right:stage.right, bottom:stage.bottom,
           width:stage.width, height:stage.height },
         anchor: { x:anchor.x, y:anchor.y, size:anchor.size, scale:anchor.scale, peek:anchor.peek,
-          obstacles:anchor.obstacles }, clockVisible, decorations,
+          obstacles:anchor.obstacles }, clockVisible, sunflower,
         cup: { left:cupBounds.left, top:cupBounds.top, right:cupBounds.right, bottom:cupBounds.bottom },
         waterState:state,
       }, 3000, 'info');

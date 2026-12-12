@@ -1947,3 +1947,89 @@ html.menu-window-mode .scheme-a-menu .boy-tools-detail-body {
   display: flex; flex-direction: column; gap: 4px; padding: 2px 0 5px;
 }
 html.menu-window-mode .scheme-a-menu .boy-tools-controls .boy-tools-hint { color: var(--cream-muted); }
+
+html.menu-window-mode .scheme-a-menu #appearance-window-card .visibility-shortcut { margin: 1px 0 5px; }
+html.menu-window-mode .scheme-a-menu .visibility-shortcut { padding-top: 5px; border-top: 1px solid var(--cream-line); }
+html.menu-window-mode .scheme-a-menu .visibility-shortcut .shortcut-title { color: var(--cream-text); }
+html.menu-window-mode .scheme-a-menu .visibility-shortcut .shortcut-title > span { color: var(--cream-muted); border-color: var(--cream-line); }
+html.menu-window-mode .scheme-a-menu .visibility-shortcut .shortcut-record,
+html.menu-window-mode .scheme-a-menu .visibility-shortcut .shortcut-actions button { min-height: 28px; padding: 4px 7px; color: var(--cream-text); background: #fffaf0; border: 1px solid var(--cream-line); border-radius: 7px; }
+html.menu-window-mode .scheme-a-menu .visibility-shortcut .shortcut-record:hover,
+html.menu-window-mode .scheme-a-menu .visibility-shortcut .shortcut-actions button:hover { border-color: var(--cream-accent); }
+html.menu-window-mode .scheme-a-menu .visibility-shortcut .shortcut-record-hint,
+html.menu-window-mode .scheme-a-menu .visibility-shortcut .shortcut-note,
+html.menu-window-mode .scheme-a-menu .visibility-shortcut p { color: var(--cream-muted); }
+html.menu-window-mode .scheme-a-menu #appearance-window-card .desktop-presence-note { margin: 1px 2px 5px; font-size: 11px; }
+html.menu-window-mode .scheme-a-menu #appearance-keyboard-color-host .setting-row { justify-content: flex-end; min-height: 30px; border: 0; }
+html.menu-window-mode .scheme-a-menu #appearance-keyboard-color-host .setting-label { display: none; }
+html.menu-window-mode .scheme-a-menu #appearance-keyboard-color-host .seg-control { width: 166px; }
+html.menu-window-mode .scheme-a-menu #system-display-host .setting-row { min-height: 36px; }
+html.menu-window-mode .scheme-a-menu .accessibility-permission { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; padding: 9px; border: 1px solid var(--cream-line); border-radius: 9px; background: var(--cream-card); }
+html.menu-window-mode .scheme-a-menu .accessibility-permission.hidden { display: none; }
+html.menu-window-mode .scheme-a-menu .accessibility-permission div { display: flex; flex-direction: column; gap: 3px; }
+html.menu-window-mode .scheme-a-menu .accessibility-permission strong { font-size: 12px; }
+html.menu-window-mode .scheme-a-menu .accessibility-permission span { color: var(--cream-muted); font-size: 11px; }
+html.menu-window-mode .scheme-a-menu .accessibility-permission button { min-height: 28px; padding: 3px 8px; border: 1px solid var(--cream-line); border-radius: 7px; color: var(--cream-text); background: var(--cream-selected); white-space: nowrap; }
+html.menu-window-mode .scheme-a-menu .accessibility-permission.is-granted button { background: #e2f0db; color: #3a6e36; }
+html.menu-window-mode .scheme-a-menu #system-mac-mode-host { margin: 4px 0; }
+html.menu-window-mode .scheme-a-menu #system-mac-mode-host .desktop-presence-note { font-size: 11px; }
+html.menu-window-mode .scheme-a-menu #keyboard-layout-host .kb-layout-options {
+  width: min(280px, calc(100% - 82px));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+html.menu-window-mode .scheme-a-menu #keyboard-layout-host .kb-layout-options .seg-btn {
+  font-size: 11px;
+  padding-inline: 2px;
+}
+html.menu-window-mode .scheme-a-menu .mac-mode-shortcut-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: calc(100% - 120px);
+}
+html.menu-window-mode .scheme-a-menu .mac-mode-shortcut-actions button {
+  min-height: 28px;
+  padding: 4px 7px;
+  border: 1px solid var(--cream-line);
+  border-radius: 7px;
+  background: #fffaf0;
+  color: var(--cream-text);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+html.menu-window-mode .scheme-a-menu .mac-mode-shortcut-actions [data-app-mode-shortcut] {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html.menu-window-mode .scheme-a-menu .mac-mode-shortcut-actions [data-app-mode-reset] {
+  flex: 0 0 auto;
+}
+html.menu-window-mode .scheme-a-menu #boy-tools-card {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+html.menu-window-mode .scheme-a-menu #boy-tools-card > .card-head,
+html.menu-window-mode .scheme-a-menu #boy-tools-card .boy-tools-controls > .card-divider {
+  display: none;
+}
+html.menu-window-mode .scheme-a-menu #boy-tools-card .boy-tools-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+html.menu-window-mode .scheme-a-menu #boy-tools-card #clock-settings,
+html.menu-window-mode .scheme-a-menu #boy-tools-card #water-settings,
+html.menu-window-mode .scheme-a-menu #boy-tools-card .boy-tools-controls > .setting-row {
+  padding: 8px 10px;
+  border: 1px solid var(--cream-line);
+  border-radius: 10px;
+  background: var(--cream-card);
+}
+html.menu-window-mode .scheme-a-menu #boy-tools-card #clock-status:empty {
+  display: none;
+}

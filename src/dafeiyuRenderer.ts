@@ -1,11 +1,12 @@
 import outlineShapeUrl from './assets/outline-boy/body-shape.png';
-import { NingArtwork } from './ningArtwork';
+import { NingArtwork, ningEyesAreOpen } from './ningArtwork';
 import { isPinkBoyGeometry, type BoySkinId } from './boySkins';
 import { dailyTypingCounter, dailyTypingDisplay } from './dailyTypingCounter';
 import { drawAngerMark } from './characterFx';
 import { PINK_BOY, pinkBoyScene } from './pinkBoyGeometry';
 import { traceBoyBodyOutline, strokeBoyBodyOutline, strokeBoyOutlineFace, type BodyOutlinePoint } from './boyBodyOutline';
 import { logDiagnosticThrottled } from './diagnosticsLogger';
+import { createNingTypingStroke, sampleNingTypingStroke, type NingTypingStroke } from './ningTypingMotion';
 
 export interface BoyRenderLayers { arms?: boolean; companion?: boolean; hud?: boolean; bodyOutline?: boolean }
 
@@ -30,6 +31,7 @@ const NING_CLOTH_SAMPLE = { x: 674, y: 804, size: 80 } as const;
 const BASE_W = 284, BASE_H = 360;
 // Render the entire uploaded PNG, including its transparent margins.
 const PINK_IMAGE = { w: PINK_BOY.image.width, h: PINK_BOY.image.height } as const;
+const NING_TILT_REFERENCE_WIDTH = 234; // 65% and MacBook keyboard width in logical pixels.
 // Registration of the existing 400 × 512 face/shoulder landmarks inside the
 // original PNG. This is a coordinate map, never an image source-crop rectangle.
 const PINK_LANDMARKS = { x: PINK_BOY.landmarks.x, y: PINK_BOY.landmarks.y,
@@ -83,7 +85,20 @@ interface HandState {
   ty: number;
   lastAt: number;
   squash: number;
+  strokeAt: number;
+  ningStroke: NingTypingStroke | null;
+  ningVelocityX: number;
+  ningVelocityY: number;
+  ningElbowBend: number;
+  ningPress: number;
+  ningLiftOffset: number;
   heldVks: Map<number, { x: number; y: number }>;
+}
+
+interface TypingStrokePose {
+  wristOffsetY: number;
+  elbowBend: number;
+  press: number;
 }
 
 type HandSide = 'left' | 'right';
@@ -99,8 +114,50 @@ interface FloatingParticle {
 
 /** Clear Boy sprite renderer. The legacy class/skin ID keeps saved preferences compatible. */
 export class DaFeiYuRenderer {
+  /** Local comparison only, enabled explicitly by the trial pane. */
+  public ningFitPreview = false;
+  /** Opt-in A/B experiment; the current and installed versions retain their motion. */
+  public ningTypingMotionPreview = false;
+  /** Higher-lift comparison only; 1 preserves the approved continuous version. */
+  public ningTypingLiftMultiplier = 1;
+  /** Local layer comparison: only the marked right hood shoulder covers the sleeve. */
+  public ningHoodShoulderPreview = false;
+  /** Independent opt-in keeps the approved right-only version available. */
+  public ningLeftHoodShoulderPreview = false;
+  /** Local position-only comparison: v2 registration at today's body scale. */
+  public ningV2SleevePositionPreview = false;
+  /** Current left height plus v2 inward placement, independently of the right root. */
+  public ningLeftShoulderHybridPreview = false;
+  /** Position-only local comparison; null keeps the existing shoulder presets. */
+  public ningLeftShoulderOffsetXPreview: number | null = null;
+  /** Composite the original hood above both sleeves in the local combined trial. */
+  public ningHoodForegroundPreview = false;
+  /** Local repair trial: keep only the hood cap in front; the long lining stays behind the sleeve. */
+  public ningHoodShortForegroundPreview = false;
+  /** Local layout preview: keep the complete companion in front of both sleeves. */
+  public ningCompanionFullyForegroundPreview = false;
+  public showDailyCount = true;
+  public showCompanion = true;
+
+  public useApprovedNingPresentation(): void {
+    this.ningFitPreview = true;
+    this.ningTypingMotionPreview = true;
+    this.ningTypingLiftMultiplier = 1.5;
+    this.ningHoodShoulderPreview = true;
+    this.ningLeftHoodShoulderPreview = true;
+    this.ningV2SleevePositionPreview = false;
+    this.ningLeftShoulderHybridPreview = true;
+    this.ningLeftShoulderOffsetXPreview = -2;
+    this.ningHoodForegroundPreview = true;
+    this.ningHoodShortForegroundPreview = true;
+    this.ningCompanionFullyForegroundPreview = true;
+  }
   private skin: BoySkinId = 'test-boy';
   private get fixedArtwork(): boolean { return this.skin === 'test-boy'; }
+  private get ningRightRootOffsetX(): number {
+    return NING_SLEEVE.rightRootOffsetX + (this.ningFitPreview && !this.ningV2SleevePositionPreview ? 3 : 0);
+  }
+  private get ningRootOffsetY(): number { return this.ningFitPreview && !this.ningV2SleevePositionPreview ? -3 : 0; }
   private get isPinkGeometry(): boolean { return isPinkBoyGeometry(this.skin); }
   private characterOutlinePoints: BodyOutlinePoint[] | null = null;
   private baseImage: HTMLImageElement | null = null;
@@ -150,6 +207,8 @@ export class DaFeiYuRenderer {
     ty: 312,
     lastAt: -10000,
     squash: 0,
+    strokeAt: -10000,
+    ningStroke: null, ningVelocityX: 0, ningVelocityY: 0, ningElbowBend: 0, ningPress: 0, ningLiftOffset: 0,
     heldVks: new Map(),
   };
   private rightHand: HandState = {
@@ -159,6 +218,8 @@ export class DaFeiYuRenderer {
     ty: 312,
     lastAt: -10000,
     squash: 0,
+    strokeAt: -10000,
+    ningStroke: null, ningVelocityX: 0, ningVelocityY: 0, ningElbowBend: 0, ningPress: 0, ningLiftOffset: 0,
     heldVks: new Map(),
   };
 
@@ -234,6 +295,10 @@ export class DaFeiYuRenderer {
       hand.heldVks.clear();
       hand.lastAt = -10000;
       hand.squash = 0;
+      hand.strokeAt = -10000;
+      hand.ningStroke = null;
+      hand.ningVelocityX = hand.ningVelocityY = hand.ningElbowBend = hand.ningPress = 0;
+      hand.ningLiftOffset = 0;
     }
     this.lastKeyAt = -10000;
     this.lastGazeKey = null;
@@ -301,7 +366,8 @@ export class DaFeiYuRenderer {
 
   private isMousePose(now: number, layout: DaFeiYuLayout): boolean {
     return this.isMouseBusy(now, layout) ||
-      (!this.hasHeldKeys() && now - this.lastKeyAt >= 550 && now - layout.mouseActiveAt < 900);
+      (!this.hasHeldKeys() && now - this.lastKeyAt >= 550 &&
+        now - layout.mouseActiveAt < (this.fixedArtwork ? 2200 : 900));
   }
 
   private syncHeldHands(mouseBusy: boolean, now: number): void {
@@ -325,6 +391,19 @@ export class DaFeiYuRenderer {
       }
       hand.lastAt = hand.heldVks.size ? now : -10000;
     }
+  }
+
+  private isHandTyping(hand: HandState, now: number): boolean {
+    if (hand.heldVks.size > 0) return true;
+    if (this.fixedArtwork && this.ningTypingMotionPreview) return now - hand.lastAt < 380;
+    if (!this.fixedArtwork) return now - hand.lastAt < 380;
+    // The cat retracts at 130 ms of poke time. A held paw stops accumulating
+    // that time at 100 ms, leaving 30 ms after release on a longer press.
+    return now < Math.max(hand.strokeAt + 130, hand.lastAt + 30);
+  }
+
+  public isRightHandTyping(now: number): boolean {
+    return this.isHandTyping(this.rightHand, now);
   }
 
   public onMouseAction(): void {
@@ -359,6 +438,7 @@ export class DaFeiYuRenderer {
     let home = side ?? (pt.x < layout.kbCenterX ? 'left' : 'right');
     if (vk === 0x20) {
       if (mouseBusy) home = 'right';
+      else if (side) home = side;
       else { this.lastSpaceHand = this.lastSpaceHand === 'left' ? 'right' : 'left';home = this.lastSpaceHand; }
     }
     if (vk !== undefined) this.heldHands.set(vk, home);
@@ -373,6 +453,8 @@ export class DaFeiYuRenderer {
     hand.ty = pt.y;
     hand.lastAt = now;
     hand.squash = 1;
+    hand.strokeAt = now;
+    if (this.fixedArtwork && this.ningTypingMotionPreview) this.startNingStroke(hand, now, layout);
     if (vk !== undefined) hand.heldVks.set(vk, { ...pt });
   }
 
@@ -505,8 +587,9 @@ export class DaFeiYuRenderer {
       this.bodyTiltTarget = shySway;
       this.bodyDiveY *= Math.exp(-9 * dt);
     } else if (this.pose.lift > 0.05) {
-      this.bodyShiftTarget = this.pose.swing * 5;
-      this.bodyTiltTarget = this.pose.swing * 0.095 * this.pose.lift;
+      const dragSway = this.fixedArtwork ? 2.2 : 1;
+      this.bodyShiftTarget = this.pose.swing * 5 * dragSway;
+      this.bodyTiltTarget = this.pose.swing * 0.095 * this.pose.lift * dragSway;
       this.bodyDiveY += (-7 * this.pose.lift - this.bodyDiveY) * (1 - Math.exp(-10 * dt));
     } else if(this.fixedArtwork && (this.pose.angry>0.08 || this.pose.crossEye>0.05)) {
       const anger=this.pose.angry,boop=this.pose.crossEye;
@@ -514,12 +597,19 @@ export class DaFeiYuRenderer {
       this.bodyTiltTarget=Math.sin(now*(anger>0.08?0.035:0.012))*(anger*0.018+boop*0.025);
       this.bodyDiveY+=(-3*boop-this.bodyDiveY)*(1-Math.exp(-9*dt));
     } else if (mouseMode) {
-      // A human torso only leans slightly toward the mouse. The old whale lean
-      // dragged the right shoulder far away from the keyboard on the 108-key layout.
       const baseShift = this.isPinkGeometry ? 0 : layout.is108 ? -44 : -24;
       const keyboardBusy = this.rightHand.heldVks.size > 0 || now - this.rightHand.lastAt < 380;
       const balancedShift = keyboardBusy ? (layout.mouseBtnX + this.rightHand.tx) * 0.5 - charX : baseShift;
       this.bodyShiftTarget = this.isPinkGeometry ? 0 : Math.max(baseShift, balancedShift) + (layout.mouseNX - 0.5) * 8;
+      if (this.fixedArtwork && this.ningFitPreview) {
+        const torsoX = layout.kbCenterX +
+          (PINK_BOY.pivot.x - PINK_BOY.keyboard.x) / PINK_BOY.pixelsPerUnit;
+        const widthRatio = Math.max(0, Math.min(1, (layout.kbWidth - 234) / 86));
+        const maxShift = 8 + widthRatio * 6;
+        const mouseShift = Math.max(-maxShift, Math.min(maxShift, (layout.mouseBtnX - torsoX) * 0.16));
+        // Balance the reach when the other hand is still working on the keys.
+        this.bodyShiftTarget = mouseShift * (this.isRightHandTyping(now) ? 0.5 : 1);
+      }
       this.bodyTiltTarget = (this.isPinkGeometry ? PINK_BOY.mouseTilt : -0.10) - this.pose.curious * 0.025;
       this.bodyDiveY += ((this.isPinkGeometry ? 0 : 8) - this.bodyDiveY) * (1 - Math.exp(-10 * dt));
     } else if (!isTyping) {
@@ -539,15 +629,16 @@ export class DaFeiYuRenderer {
       this.bodyDiveY *= Math.exp(-9 * dt);
     }
 
-    // Ning leans gently for keyboard/mouse input and settles upright for other
-    // poses. Keep the target separate: scaling the stored key target each frame
-    // would make a held key's lean fade away. Other characters retain their spring.
-    const ningInputTilt = !isPeeking && !layout.privacyMode && this.pose.lift <= 0.05 &&
-      this.pose.angry <= 0.08 && this.pose.crossEye <= 0.05 && (isTyping || mouseMode);
-    const tiltTarget = this.fixedArtwork
-      ? ningInputTilt ? Math.max(-0.045, Math.min(0.045, this.bodyTiltTarget * 0.7)) : 0
+    const ningDragTilt = this.fixedArtwork && !isPeeking && !layout.privacyMode && this.pose.lift > 0.05;
+    const acceptsInputTilt = !isPeeking && !layout.privacyMode && !ningDragTilt &&
+      !isHappy && this.pose.sleep <= 0.05 && this.pose.angry <= 0.08 && this.pose.crossEye <= 0.05;
+    const usesInputTilt = acceptsInputTilt && (isTyping || mouseMode);
+    const widthRatio = layout.kbWidth / NING_TILT_REFERENCE_WIDTH *
+      (this.ningFitPreview && layout.is108 ? 1.35 : 1);
+    const rawTarget = this.fixedArtwork
+      ? ningDragTilt ? Math.max(-0.22, Math.min(0.22, this.bodyTiltTarget))
+        : usesInputTilt ? Math.max(-0.045, Math.min(0.045, this.bodyTiltTarget * 0.7)) * widthRatio : 0
       : this.bodyTiltTarget;
-    const rawTarget = tiltTarget;
     const safeTarget = Number.isFinite(rawTarget) ? Math.max(-0.35, Math.min(0.35, rawTarget)) : 0;
     const peekState = layout.peekEdge ?? (isPeeking ? 'peek' : 'none');
     const scaleState = typeof layout.renderScale === 'number' && Number.isFinite(layout.renderScale)
@@ -624,7 +715,9 @@ export class DaFeiYuRenderer {
   }
 
   private computeGeom(now: number, layout: DaFeiYuLayout) {
-    const pink = this.isPinkGeometry ? pinkBoyScene(layout.is108, layout.kbCenterX, layout.kbCenterY) : null;
+    const pink = this.isPinkGeometry
+      ? pinkBoyScene(layout.is108, layout.kbCenterX, layout.kbCenterY, this.fixedArtwork)
+      : null;
     const charX = layout.is108 ? layout.kbCenterX : 218;
     const drawW = pink ? PINK_IMAGE.w * pink.scale : layout.is108 ? 280 : 267;
     const drawH = pink ? PINK_IMAGE.h * pink.scale : drawW * BASE_H / BASE_W;
@@ -689,7 +782,9 @@ export class DaFeiYuRenderer {
   public getHitZones(now: number, layout: DaFeiYuLayout) {
     const g = this.computeGeom(now, layout);
     if (this.fixedArtwork) return {
-      nose: { ...g.sourcePointToWorld({ x: 464, y: 643 }), rx: 28, ry: 22 },
+      // Enlarge the click target around the actual nose while staying inside
+      // the user's black-circle guide (the red guide was intentionally wider).
+      nose: { ...g.sourcePointToWorld({ x: 464, y: 643 }), rx: 42, ry: 33 },
       chin: { ...g.sourcePointToWorld({ x: 490, y: 741 }), rx: 20, ry: 10 },
       head: { ...g.sourcePointToWorld({ x: 490, y: 440 }), rx: g.characterDrawW * .34, ry: g.characterDrawH * .25 },
       body: { ...g.sourcePointToWorld({ x: 490, y: 940 }), rx: g.characterDrawW * .23, ry: g.characterDrawH * .15 },
@@ -707,8 +802,11 @@ export class DaFeiYuRenderer {
   public getCompanionCorners(now: number, layout: DaFeiYuLayout) {
     if (this.fixedArtwork) {
       const g = this.computeGeom(now, layout);
+      const cos = Math.cos(this.bodyTilt), sin = Math.sin(this.bodyTilt);
+      const dx = this.ningRightRootOffsetX * cos - this.ningRootOffsetY * sin;
+      const dy = this.ningRightRootOffsetX * sin + this.ningRootOffsetY * cos;
       return [{ x: 582, y: 595 }, { x: 805, y: 595 }, { x: 582, y: 846 }, { x: 805, y: 846 }]
-        .map(point => { const p = g.sourcePointToWorld(point);return { x: p.x + NING_SLEEVE.rightRootOffsetX, y: p.y }; });
+        .map(point => { const p = g.sourcePointToWorld(point);return { x: p.x + dx, y: p.y + dy }; });
     }
     return [];
   }
@@ -870,11 +968,12 @@ export class DaFeiYuRenderer {
       ning.drawBody(ctx,expression,g.localLeft,g.localTop,g.drawW,g.drawH,
         {x:this.gazeX,y:this.gazeY,crossEye:this.pose.crossEye,curious:this.pose.curious});
       this.drawBoyHeadphones(ctx,g,layout.headphoneAmount??0,'front',layout.privacyMode);
-      if (layers.companion !== false) {
-        const x = g.localLeft + NING_SLEEVE.rightRootOffsetX / g.scaleX;
+      if (this.showCompanion && layers.companion !== false && !this.ningCompanionFullyForegroundPreview && ningEyesAreOpen(expression)) {
+        const x = g.localLeft + this.ningRightRootOffsetX / g.scaleX;
+        const y = g.localTop + this.ningRootOffsetY / g.scaleY;
         // When arms are absent, paint the original complete dog in this pass.
-        if (layout.privacyMode || layers.arms === false) ning.drawDog(ctx, expression, x, g.localTop, g.drawW, g.drawH);
-        else ning.drawDogPart(ctx, expression, x, g.localTop, g.drawW, g.drawH, 'back');
+        if (layers.arms === false) ning.drawDog(ctx, expression, x, y, g.drawW, g.drawH);
+        else ning.drawDogPart(ctx, expression, x, y, g.drawW, g.drawH, 'back');
       }
       ctx.restore();return;
     }
@@ -911,19 +1010,32 @@ export class DaFeiYuRenderer {
     if (layout.privacyMode) return;
 
     if (layers.arms !== false) this.renderArms(ctx, now, layout, 'front');
+    if (layers.arms !== false && this.fixedArtwork && this.ningHoodForegroundPreview) {
+      const g = this.computeGeom(now, layout), expression = this.getExpression(now, layout);
+      ctx.save();ctx.translate(g.charCenterX, g.pivotY);ctx.rotate(this.bodyTilt);ctx.scale(g.scaleX, g.scaleY);
+      const artwork = this.ensureNingArtwork();
+      artwork.drawLeftHoodShoulder(ctx, expression, g.localLeft, g.localTop, g.drawW, g.drawH,
+        !this.ningHoodShortForegroundPreview);
+      artwork.drawRightHoodShoulder(ctx, expression, g.localLeft, g.localTop, g.drawW, g.drawH);
+      ctx.restore();
+    }
     if (layers.hud === false) return;
-    if (this.skin !== 'outline-boy') this.drawDailyCount(ctx, now, layout);
+    if (this.showDailyCount && this.skin !== 'outline-boy') this.drawDailyCount(ctx, now, layout);
     if (this.pose.angry > 0.12) {
       const anchor = this.computeGeom(now, layout).spritePointToWorld(0.10, 0.21);
-      drawAngerMark(ctx, anchor.x, anchor.y, this.pose.angry * (1 + Math.sin(now * 0.012) * 0.07), this.pose.angry * 1.1);
+      const angerSize = this.fixedArtwork ? 2.5 : 1;
+      drawAngerMark(ctx, anchor.x, anchor.y,
+        this.pose.angry * (1 + Math.sin(now * 0.012) * 0.07) * angerSize, this.pose.angry * 1.1);
     }
     if (this.pose.sleep > 0.45) {
       const g = this.computeGeom(now, layout), anchor = g.spritePointToWorld(0.90, 0.13);
-      ctx.save();ctx.fillStyle = '#d5e2ef';ctx.textAlign = 'center';
+      const ningSleep = this.fixedArtwork;
+      const sizeMultiplier = ningSleep ? 1.5 : 1;
+      ctx.save();ctx.fillStyle = ningSleep ? '#A7C9E8' : '#d5e2ef';ctx.textAlign = 'center';
       for (let i = 0; i < 3; i++) {
         const phase = (now / 1800 + i / 3) % 1;
-        ctx.globalAlpha = Math.sin(phase * Math.PI) * this.pose.sleep;
-        ctx.font = `${11 + phase * 5}px system-ui, sans-serif`;
+        ctx.globalAlpha = Math.sin(phase * Math.PI) * this.pose.sleep * (ningSleep ? 0.8 : 1);
+        ctx.font = `${(11 + phase * 5) * sizeMultiplier}px system-ui, sans-serif`;
         ctx.fillText('z', anchor.x + phase * 15, anchor.y - phase * 32);
       }
       ctx.restore();
@@ -946,11 +1058,17 @@ export class DaFeiYuRenderer {
   /** Paws sit over the sleeve, independently of its fade during edge peeking. */
   public renderCompanionForeground(ctx: CanvasRenderingContext2D, now: number,
     layout: DaFeiYuLayout, layers: BoyRenderLayers = {}): void {
-    if (!this.fixedArtwork || layout.privacyMode || layers.arms === false || layers.companion === false) return;
-    const g = this.computeGeom(now, layout), expression = this.getExpression(now, layout);
+    if (!this.fixedArtwork || !this.showCompanion || layers.companion === false) return;
+    if (!this.ningCompanionFullyForegroundPreview && layers.arms === false) return;
+    const expression = this.getExpression(now, layout);
+    if (!ningEyesAreOpen(expression)) return;
+    const g = this.computeGeom(now, layout);
     ctx.save();ctx.translate(g.charCenterX, g.pivotY);ctx.rotate(this.bodyTilt);ctx.scale(g.scaleX, g.scaleY);
-    this.ensureNingArtwork().drawDogPart(ctx, expression,
-      g.localLeft + NING_SLEEVE.rightRootOffsetX / g.scaleX, g.localTop, g.drawW, g.drawH, 'front');
+    const artwork = this.ensureNingArtwork();
+    const x = g.localLeft + this.ningRightRootOffsetX / g.scaleX;
+    const y = g.localTop + this.ningRootOffsetY / g.scaleY;
+    if (this.ningCompanionFullyForegroundPreview) artwork.drawDog(ctx, expression, x, y, g.drawW, g.drawH);
+    else artwork.drawDogPart(ctx, expression, x, y, g.drawW, g.drawH, 'front');
     ctx.restore();
   }
 
@@ -959,7 +1077,7 @@ export class DaFeiYuRenderer {
       const count = dailyTypingCounter.getToday();
       if (count !== this.lastDailyCount) {
         this.lastDailyCount = count;
-        this.dailyCountLabel = `今日 ${count.toLocaleString()} 次`;
+        this.dailyCountLabel = `今日已敲 ${count.toLocaleString()} 字`;
       }
       this.nextCountLabelAt = now + 1000;
     }
@@ -990,9 +1108,29 @@ export class DaFeiYuRenderer {
     const g = this.computeGeom(now, layout);
     const shL = this.isPinkGeometry ? g.sourcePointToWorld(PINK_BOY.shoulders.left) : g.spritePointToWorld(SHOULDER_X.left, SHOULDER_Y);
     const shR = this.isPinkGeometry ? g.sourcePointToWorld(PINK_BOY.shoulders.right) : g.spritePointToWorld(SHOULDER_X.right, SHOULDER_Y);
-    const pink = this.isPinkGeometry ? pinkBoyScene(layout.is108, layout.kbCenterX, layout.kbCenterY) : null;
+    const pink = this.isPinkGeometry
+      ? pinkBoyScene(layout.is108, layout.kbCenterX, layout.kbCenterY,
+        this.fixedArtwork && (this.ningFitPreview || this.ningV2SleevePositionPreview))
+      : null;
     const idleLeft = pink?.point(PINK_BOY.idleHands.left);
     const idleRight = pink?.point(PINK_BOY.idleHands.right);
+    // Ning rests just outside the keyboard's rear edge, toward the body. Keep
+    // this tied to the active keyboard bounds so 65%, 98, MacBook and 108 all
+    // share the same visual relationship without moving any typing target.
+    const ningEdgeRest = (side: HandSide) => {
+      const localX = (side === 'left' ? -1 : 1) * layout.kbWidth * 0.16;
+      const localY = -layout.kbHeight * 0.5 - 6;
+      const cos = Math.cos(layout.kbTiltRad), sin = Math.sin(layout.kbTiltRad);
+      return {
+        x: layout.kbCenterX + localX * cos - localY * sin,
+        y: layout.kbCenterY + localX * sin + localY * cos,
+      };
+    };
+    // The trial returns to v2's artwork-registered palms at the current body
+    // scale. Keyboard input and mouse contact continue using their live targets.
+    const keyboardEdgeRest = this.fixedArtwork && !this.ningFitPreview && !this.ningV2SleevePositionPreview;
+    const ningIdleLeft = keyboardEdgeRest ? ningEdgeRest('left') : idleLeft;
+    const ningIdleRight = keyboardEdgeRest ? ningEdgeRest('right') : idleRight;
 
     const isHappy = this.isPettingPose(now, layout);
     const mouseMode =
@@ -1000,19 +1138,17 @@ export class DaFeiYuRenderer {
       !layout.deviceHands &&
       this.isMousePose(now, layout);
 
-    const leftTyping =
-      !mouseMode &&
-      (now - this.leftHand.lastAt < 380 || this.leftHand.heldVks.size > 0);
-    const rightTyping =
-      now - this.rightHand.lastAt < 380 || this.rightHand.heldVks.size > 0;
+    const leftTyping = !mouseMode && this.isHandTyping(this.leftHand, now);
+    const rightTyping = this.isHandTyping(this.rightHand, now);
 
     let lTargetX: number;
     let lTargetY: number;
     let rTargetX: number;
     let rTargetY: number;
     if (this.pose.lift > 0.1) {
-      lTargetX = shL.x - 4 + this.pose.swing * 5;lTargetY = shL.y + 88;
-      rTargetX = shR.x + 4 + this.pose.swing * 5;rTargetY = shR.y + 88;
+      const dragSway = this.fixedArtwork ? 2.2 : 1;
+      lTargetX = shL.x - 4 + this.pose.swing * 5 * dragSway;lTargetY = shL.y + 88;
+      rTargetX = shR.x + 4 + this.pose.swing * 5 * dragSway;rTargetY = shR.y + 88;
     } else if (layout.deviceHands && !leftTyping && !rightTyping && !isHappy) {
       lTargetX=layout.deviceHands.left.x;lTargetY=layout.deviceHands.left.y;
       rTargetX=layout.deviceHands.right.x;rTargetY=layout.deviceHands.right.y;
@@ -1044,36 +1180,92 @@ export class DaFeiYuRenderer {
         lTargetX = this.leftHand.tx;
         lTargetY = this.leftHand.ty + layout.keyboardOffsetY;
       } else {
-        lTargetX = idleLeft?.x ?? shL.x + 23;
-        lTargetY = idleLeft?.y ?? shL.y + 80;
+        lTargetX = ningIdleLeft?.x ?? shL.x + 23;
+        lTargetY = ningIdleLeft?.y ?? shL.y + 80;
       }
       if (rightTyping) {
         rTargetX = this.rightHand.tx;
         rTargetY = this.rightHand.ty + layout.keyboardOffsetY;
       } else {
-        rTargetX = idleRight?.x ?? shR.x - 23;
-        rTargetY = idleRight?.y ?? shR.y + 80;
+        rTargetX = ningIdleRight?.x ?? shR.x - 23;
+        rTargetY = ningIdleRight?.y ?? shR.y + 80;
       }
     }
 
-    const hLerp = 1 - Math.exp(-26 * dt);
-    this.leftHand.x += (lTargetX - this.leftHand.x) * hLerp;
-    this.leftHand.y += (lTargetY - this.leftHand.y) * hLerp;
-    this.rightHand.x += (rTargetX - this.rightHand.x) * hLerp;
-    this.rightHand.y += (rTargetY - this.rightHand.y) * hLerp;
+    if (this.fixedArtwork && this.ningTypingMotionPreview) {
+      const keyboardPose = this.pose.lift <= 0.1 && !isHappy;
+      this.updateNingHand(this.leftHand, lTargetX, lTargetY, keyboardPose && leftTyping, dt, now, layout);
+      this.updateNingHand(this.rightHand, rTargetX, rTargetY, keyboardPose && rightTyping, dt, now, layout);
+      return;
+    }
+
+    const returnRate = this.fixedArtwork && (now - this.lastKeyAt < 650 || this.hasHeldKeys()) ? 30 : 26;
+    const leftRate = this.fixedArtwork && mouseMode ? 32 : this.fixedArtwork && leftTyping ? 42 : returnRate;
+    const rightRate = this.fixedArtwork && rightTyping ? 42 : returnRate;
+    const leftFollow = 1 - Math.exp(-leftRate * dt);
+    const rightFollow = 1 - Math.exp(-rightRate * dt);
+    this.leftHand.x += (lTargetX - this.leftHand.x) * leftFollow;
+    this.leftHand.y += (lTargetY - this.leftHand.y) * leftFollow;
+    this.rightHand.x += (rTargetX - this.rightHand.x) * rightFollow;
+    this.rightHand.y += (rTargetY - this.rightHand.y) * rightFollow;
     this.leftHand.squash *= Math.exp(-14 * dt);
     this.rightHand.squash *= Math.exp(-14 * dt);
 
+  }
+
+  private startNingStroke(hand: HandState, now: number, layout: DaFeiYuLayout): void {
+    hand.ningStroke = createNingTypingStroke(now,
+      hand.x, hand.y - layout.keyboardOffsetY, hand.ningVelocityX, hand.ningVelocityY,
+      hand.tx, hand.ty, hand.ningElbowBend, this.ningTypingLiftMultiplier, hand.ningLiftOffset);
+  }
+
+  private updateNingHand(hand: HandState, targetX: number, targetY: number,
+    typing: boolean, dt: number, now: number, layout: DaFeiYuLayout): void {
+    const safeDt = Number.isFinite(dt) ? Math.max(0, Math.min(0.05, dt)) : 0;
+    if (typing) {
+      // Also handles releasing one of several held keys and ownership changes
+      // caused by mouse use: the new key still gets a continuous, exact landing.
+      if (!hand.ningStroke || hand.ningStroke.targetX !== hand.tx || hand.ningStroke.targetY !== hand.ty) {
+        this.startNingStroke(hand, now, layout);
+      }
+      const stroke = sampleNingTypingStroke(hand.ningStroke!, now);
+      hand.x = stroke.x;hand.y = stroke.y + layout.keyboardOffsetY;
+      hand.ningVelocityX = stroke.velocityX;hand.ningVelocityY = stroke.velocityY;
+      hand.ningElbowBend = stroke.elbowBend;hand.ningPress = stroke.press;
+      hand.ningLiftOffset = stroke.liftOffset;
+    } else {
+      hand.ningStroke = null;
+      const follow = 1 - Math.exp(-26 * safeDt);
+      const x = hand.x, y = hand.y;
+      hand.x += (targetX - hand.x) * follow;
+      hand.y += (targetY - hand.y) * follow;
+      hand.ningVelocityX = safeDt > 0 ? (hand.x - x) / safeDt : 0;
+      hand.ningVelocityY = safeDt > 0 ? (hand.y - y) / safeDt : 0;
+      hand.ningElbowBend *= Math.exp(-18 * safeDt);
+      hand.ningPress *= Math.exp(-22 * safeDt);
+      hand.ningLiftOffset *= Math.exp(-26 * safeDt);
+    }
+    hand.squash *= Math.exp(-14 * safeDt);
   }
 
   /** A continuous sleeve and a small round hand, like the original companion's silhouette. */
   private armShoulder(g: ReturnType<DaFeiYuRenderer['computeGeom']>, side: HandSide) {
     const point = this.isPinkGeometry ? g.sourcePointToWorld(PINK_BOY.shoulders[side])
       : g.spritePointToWorld(SHOULDER_X[side], SHOULDER_Y);
-    const offset = this.fixedArtwork && side === 'right' ? NING_SLEEVE.rightRootOffsetX : 0;
+    const offsetX = this.fixedArtwork
+      ? side === 'right' ? this.ningRightRootOffsetX
+        : this.ningLeftShoulderOffsetXPreview !== null && Number.isFinite(this.ningLeftShoulderOffsetXPreview)
+          ? this.ningLeftShoulderOffsetXPreview
+          : this.ningLeftShoulderHybridPreview ? 0
+            : this.ningFitPreview && !this.ningV2SleevePositionPreview ? -3 : 0
+      : 0;
+    const offsetY = this.fixedArtwork
+      ? side === 'left' && this.ningLeftShoulderHybridPreview ? -3 : this.ningRootOffsetY : 0;
     // The companion's offset is in body space, so the sleeve root must follow
     // that same rotation while the hand stays on its keyboard/mouse target.
-    return { x: point.x + offset * Math.cos(this.bodyTilt), y: point.y + offset * Math.sin(this.bodyTilt) };
+    const cos = Math.cos(this.bodyTilt), sin = Math.sin(this.bodyTilt);
+    return { x: point.x + offsetX * cos - offsetY * sin,
+      y: point.y + offsetX * sin + offsetY * cos };
   }
 
   private renderArms(
@@ -1087,18 +1279,50 @@ export class DaFeiYuRenderer {
       const left = side === 'left';
       const hand = left ? this.leftHand : this.rightHand;
       const shoulder = this.armShoulder(g, side);
+      const stroke = this.fixedArtwork ? this.getTypingStrokePose(hand, now) : { wristOffsetY: 0, elbowBend: 0, press: 0 };
+      const wristY = hand.y + stroke.wristOffsetY;
+      const squash = hand.squash + stroke.press * 0.65;
       if (layer === 'front') {
-        this.renderFrontSleeve(ctx, shoulder.x, shoulder.y, hand.x, hand.y, side, hand.squash, g);
+        this.renderFrontSleeve(ctx, shoulder.x, shoulder.y, hand.x, wristY, side, squash, g, stroke.elbowBend,
+          this.fixedArtwork && !this.ningHoodForegroundPreview &&
+            (left ? this.ningLeftHoodShoulderPreview : this.ningHoodShoulderPreview)
+            ? this.getExpression(now, layout) : undefined);
       } else {
-        this.drawSleeveArm(ctx, shoulder.x, shoulder.y, hand.x, hand.y, side, hand.squash, false, g.drawW / PINK_IMAGE.w);
+        this.drawSleeveArm(ctx, shoulder.x, shoulder.y, hand.x, wristY, side, squash, false,
+          g.drawW / PINK_IMAGE.w, stroke.elbowBend);
       }
     }
+  }
+
+  /** Cat-inspired lift, reach/press and return. The stored target remains the
+   * exact key center; only this temporary drawing pose moves around it. */
+  private getTypingStrokePose(hand: HandState, now: number): TypingStrokePose {
+    if (this.ningTypingMotionPreview) {
+      return { wristOffsetY: 0, elbowBend: hand.ningElbowBend, press: hand.ningPress };
+    }
+    const age = now - hand.strokeAt;
+    if (age < 0 || age >= 235) return { wristOffsetY: 0, elbowBend: 0, press: 0 };
+    if (age < 48) {
+      const t = age / 48;
+      const lift = 1 - Math.pow(1 - t, 3);
+      return { wristOffsetY: -44 * lift, elbowBend: lift, press: 0 };
+    }
+    if (age < 103) {
+      const t = (age - 48) / 55;
+      const reach = t * t * (3 - 2 * t);
+      return { wristOffsetY: -44 * (1 - reach) + 3.5 * reach,
+        elbowBend: 1 - 0.92 * reach, press: reach };
+    }
+    const recover = Math.max(0, Math.min(1, (age - 105) / 130));
+    const press = (1 - recover) * (1 - recover);
+    return { wristOffsetY: 3.5 * press, elbowBend: 0.08 * press, press };
   }
 
   private renderFrontSleeve(
     ctx: CanvasRenderingContext2D, sx: number, sy: number, tx: number, ty: number,
     side: 'left' | 'right', squash: number,
-    g: ReturnType<DaFeiYuRenderer['computeGeom']>,
+    g: ReturnType<DaFeiYuRenderer['computeGeom']>, elbowBend = 0,
+    hoodExpression?: BoyExpression,
   ): void {
     if (![sx, sy, tx, ty, squash, g.drawW].every(Number.isFinite) ||
       Math.max(Math.abs(sx), Math.abs(sy), Math.abs(tx), Math.abs(ty)) > 100000) return;
@@ -1114,11 +1338,21 @@ export class DaFeiYuRenderer {
     if (!paint) return;
     paint.setTransform(1, 0, 0, 1, 0, 0);paint.clearRect(0, 0, layer.width, layer.height);
     paint.setTransform(2, 0, 0, 2, -x * 2, -y * 2);
-    this.drawSleeveArm(paint, sx, sy, tx, ty, side, squash, true, g.drawW / PINK_IMAGE.w);
+    this.drawSleeveArm(paint, sx, sy, tx, ty, side, squash, true, g.drawW / PINK_IMAGE.w, elbowBend);
     // Ning uses the approved A fade only near the inner left collar. Other
     // skins keep their existing feathering; palm targets stay independent.
     if (this.fixedArtwork) {
       if (side === 'left') this.softenNingSleeveAtCollar(paint, g);
+      if (hoodExpression) {
+        paint.save();paint.globalCompositeOperation = 'source-atop';
+        paint.translate(g.charCenterX, g.pivotY);paint.rotate(this.bodyTilt);paint.scale(g.scaleX, g.scaleY);
+        const artwork = this.ensureNingArtwork();
+        if (side === 'left') artwork.drawLeftHoodShoulder(paint, hoodExpression,
+          g.localLeft, g.localTop, g.drawW, g.drawH);
+        else artwork.drawRightHoodShoulder(paint, hoodExpression,
+          g.localLeft, g.localTop, g.drawW, g.drawH);
+        paint.restore();
+      }
     } else {
       paint.save();paint.globalCompositeOperation = 'destination-out';
       const inner = this.isPinkGeometry ? PINK_BOY.sleeve.featherInner : 18;
@@ -1136,7 +1370,7 @@ export class DaFeiYuRenderer {
         error: error instanceof Error ? { name: error.name, message: error.message } : String(error),
         sourceSize: { width: layer.width, height: layer.height }, crop: { width: w * 2, height: h * 2 },
       }, 5000);
-      this.drawSleeveArm(ctx, sx, sy, tx, ty, side, squash, false, g.drawW / PINK_IMAGE.w);
+      this.drawSleeveArm(ctx, sx, sy, tx, ty, side, squash, false, g.drawW / PINK_IMAGE.w, elbowBend);
     }
   }
 
@@ -1198,6 +1432,7 @@ export class DaFeiYuRenderer {
     squash: number,
     withHand: boolean,
     textureScale = 1 / PINK_BOY.pixelsPerUnit,
+    elbowBend = 0,
   ): void {
     if (![sx, sy, targetX, targetY, squash, textureScale, this.bodyTilt].every(Number.isFinite) ||
       Math.max(Math.abs(sx), Math.abs(sy), Math.abs(targetX), Math.abs(targetY)) > 100000) return;
@@ -1207,10 +1442,31 @@ export class DaFeiYuRenderer {
     const ux = dx / length, uy = dy / length;
     const sign = side === 'left' ? -1 : 1;
     const wx = targetX - ux * 9, wy = targetY - uy * 9;
-    // One smooth cloth shape: the sleeve leaves the shoulder downward and bends
-    // toward the key. There are no separate upper-arm/forearm pieces or joints.
-    const c1 = { x: sx + dx * 0.12 + sign * Math.min(12, length * 0.08), y: sy + Math.max(17, dy * 0.38) };
-    const c2 = { x: wx - dx * 0.12 + sign * Math.min(7, length * 0.04), y: wy - Math.max(8, dy * 0.16) };
+    // Keep the same continuous Ning sleeve. During a keystroke its control points
+    // arc over a temporary elbow pivot, then settle back to the unchanged rest path.
+    const bend = this.fixedArtwork ? Math.max(0, Math.min(1, elbowBend)) : 0;
+    const elbowX = (sx + wx) * 0.5 + sign * Math.min(8, length * 0.05) * bend;
+    const elbowY = (sy + wy) * 0.5 - Math.min(46, length * 0.27) * bend;
+    const baseMidX = (sx + wx) * 0.5, baseMidY = (sy + wy) * 0.5;
+    const elbowControlX = (elbowX - baseMidX) * 1.25;
+    const elbowControlY = (elbowY - baseMidY) * 1.25;
+    const c1 = { x: sx + dx * 0.12 + sign * Math.min(12, length * 0.08) + elbowControlX,
+      y: sy + Math.max(17, dy * 0.38) + elbowControlY };
+    const c2 = { x: wx - dx * 0.12 + sign * Math.min(7, length * 0.04) + elbowControlX,
+      y: wy - Math.max(8, dy * 0.16) + elbowControlY };
+    if (this.fixedArtwork && this.ningFitPreview) {
+      // Relax the resting sleeve toward its shoulder-to-wrist line, retaining
+      // the separate typing lift and the exact palm endpoint.
+      const cos = Math.cos(this.bodyTilt), sin = Math.sin(this.bodyTilt);
+      const straight1 = { x: sx + (wx - sx) / 3 + elbowControlX,
+        y: sy + (wy - sy) / 3 + elbowControlY };
+      const straight2 = { x: sx + (wx - sx) * 2 / 3 + elbowControlX,
+        y: sy + (wy - sy) * 2 / 3 + elbowControlY };
+      c1.x = straight1.x + (c1.x - straight1.x) * 0.66 + sign * cos;
+      c1.y = straight1.y + (c1.y - straight1.y) * 0.66 + sign * sin;
+      c2.x = straight2.x + (c2.x - straight2.x) * 0.66 + sign * 0.5 * cos;
+      c2.y = straight2.y + (c2.y - straight2.y) * 0.66 + sign * 0.5 * sin;
+    }
     const startLen = Math.max(0.001, Math.hypot(c1.x - sx, c1.y - sy));
     const endLen = Math.max(0.001, Math.hypot(wx - c2.x, wy - c2.y));
     const snx = -(c1.y - sy) / startLen, sny = (c1.x - sx) / startLen;

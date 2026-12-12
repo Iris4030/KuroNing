@@ -157,6 +157,13 @@ window.addEventListener('message', event => {
     if (actualMode && Number.isInteger(message.vk)) keyInput(message.vk, message.down === true, message.repeat === true);
     return;
   }
+  if (message?.type === 'boy-preview-test-key' && import.meta.env.DEV && Number.isInteger(message.vk)) {
+    // A local-only keycap check for the reported white MacBook K/L highlights.
+    // It bypasses OS input and text entry while exercising the real canvas path.
+    const vk = Number(message.vk);engine.onKeyDown(vk, false);
+    window.setTimeout(() => engine.onKeyUp(vk), 850);
+    return;
+  }
   if (message?.type === 'boy-preview-render-sleep') {
     tools.setDisplaySleeping(Boolean(message.sleeping));
     engine.setDisplaySleeping(Boolean(message.sleeping));
@@ -165,7 +172,7 @@ window.addEventListener('message', event => {
   }
   if (message?.type === 'boy-preview-settings') {
     const patch = message.patch;
-    if (patch.keyboardLayout || patch.keyboardOrientation) engine.setKeyboardConfig(patch.keyboardLayout ?? engine.keyboardLayout, patch.keyboardOrientation ?? engine.keyboardOrientation, patch.whiteKeyboard ?? deviceSettings.whiteKeyboard);
+    if (patch.keyboardLayout || patch.keyboardOrientation || typeof patch.whiteKeyboard === 'boolean') engine.setKeyboardConfig(patch.keyboardLayout ?? engine.keyboardLayout, patch.keyboardOrientation ?? engine.keyboardOrientation, patch.whiteKeyboard ?? deviceSettings.whiteKeyboard);
     Object.assign(deviceSettings,patch);applyDeviceSettings(engine,deviceSettings);
     if (patch.scale !== undefined) engine.setRenderScale(patch.scale);
     if (['auto','on','off'].includes(patch.headphoneMode)) { headphoneMode=patch.headphoneMode;syncHeadphones(); }

@@ -15,6 +15,81 @@ if (!import.meta.env.DEV) document.querySelector('#review-note')!.textContent =
   '网页试玩响应当前页面内的键鼠操作，尚未打包成安装程序。';
 const pet = document.querySelector<HTMLIFrameElement>('#pet-window')!;
 const menu = document.querySelector<HTMLIFrameElement>('#menu-window')!;
+const reviewSurface = document.querySelector<HTMLElement>('#desktop-preview-surface')!;
+const annotationFrame = document.querySelector<HTMLElement>('.preview-annotation-frame')!;
+const annotationLayer = document.querySelector<HTMLElement>('#annotation-layer')!;
+type PreviewNote = { id: number; x: number; y: number; text: string };
+const annotationStorageKey = 'kuroning-local-preview-annotations-v1';
+let previewNotes: PreviewNote[] = (() => {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(annotationStorageKey) ?? '[]');
+    return Array.isArray(parsed) ? parsed.filter((item): item is PreviewNote =>
+      Number.isInteger(item?.id) && Number.isFinite(item?.x) && Number.isFinite(item?.y) && typeof item?.text === 'string') : [];
+  } catch { return []; }
+})();
+const annotationStatus = document.querySelector<HTMLElement>('#annotation-status')!;
+function savePreviewNotes() {
+  localStorage.setItem(annotationStorageKey, JSON.stringify(previewNotes));
+  renderPreviewNotes();
+}
+function editPreviewNote(note: PreviewNote) {
+  const value = prompt(`批注 ${previewNotes.indexOf(note) + 1}：\n留空可删除；取消则保留。`, note.text);
+  if (value === null) return;
+  if (!value.trim()) previewNotes = previewNotes.filter(item => item.id !== note.id);
+  else note.text = value.trim();
+  savePreviewNotes();
+}
+function renderPreviewNotes() {
+  annotationLayer.replaceChildren();
+  const list = document.querySelector<HTMLElement>('#annotation-list')!;
+  list.replaceChildren();
+  previewNotes.forEach((note, index) => {
+    const pin = document.createElement('button');pin.type = 'button';pin.className = 'annotation-pin';
+    pin.textContent = String(index + 1);pin.title = `${note.text}（点击编辑）`;
+    pin.style.left = `${note.x * 100}%`;pin.style.top = `${note.y * 100}%`;
+    pin.addEventListener('click', event => { event.stopPropagation();editPreviewNote(note); });
+    annotationLayer.append(pin);
+    const item = document.createElement('li');item.textContent = `${index + 1}. ${note.text}`;
+    item.title = '点击编辑或删除';item.tabIndex = 0;item.addEventListener('click', () => editPreviewNote(note));
+    list.append(item);
+  });
+}
+renderPreviewNotes();
+document.querySelector<HTMLButtonElement>('#annotation-mode')!.onclick = event => {
+  const button = event.currentTarget as HTMLButtonElement;
+  const marking = button.getAttribute('aria-pressed') !== 'true';
+  button.setAttribute('aria-pressed', String(marking));button.textContent = marking ? '关闭画面批注' : '开启画面批注';
+  reviewSurface.dataset.marking = String(marking);
+  annotationStatus.textContent = marking ? '批注模式已开启：点画面位置添加说明；已有编号可点击编辑。' : '批注模式已关闭，人物预览的键鼠交互已恢复。';
+};
+annotationLayer.addEventListener('click', event => {
+  if (event.target !== annotationLayer || reviewSurface.dataset.marking !== 'true') return;
+  const bounds = annotationFrame.getBoundingClientRect();
+  const x = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
+  const y = Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height));
+  const text = prompt('写下这里需要调整的内容：');
+  if (!text?.trim()) return;
+  previewNotes.push({ id: Date.now(), x, y, text: text.trim() });savePreviewNotes();
+  annotationStatus.textContent = `已保存 ${previewNotes.length} 条批注，可点击编号修改。`;
+});
+document.querySelector<HTMLButtonElement>('#annotation-copy')!.onclick = async () => {
+  const report = previewNotes.map((note, index) => `${index + 1}. (${Math.round(note.x * 100)}%, ${Math.round(note.y * 100)}%) ${note.text}`).join('\n');
+  if (!report) { annotationStatus.textContent = '还没有批注。';return; }
+  try { await navigator.clipboard.writeText(report);annotationStatus.textContent = '批注已复制，可直接粘贴到聊天里。'; }
+  catch {
+    const input = document.createElement('textarea');input.value = report;document.body.append(input);input.select();
+    const copied = document.execCommand('copy');input.remove();
+    annotationStatus.textContent = copied ? '批注已复制，可直接粘贴到聊天里。' : '复制失败，请选中下方批注列表手动复制。';
+  }
+};
+document.querySelector<HTMLButtonElement>('#annotation-clear')!.onclick = () => {
+  if (!previewNotes.length || !confirm('清空这台电脑保存的所有画面批注？')) return;
+  previewNotes = [];savePreviewNotes();annotationStatus.textContent = '批注已清空。';
+};
+document.querySelectorAll<HTMLButtonElement>('[data-preview-key]').forEach(button => button.onclick = () => {
+  const vk = Number(button.dataset.previewKey);
+  pet.contentWindow?.postMessage({ type: 'boy-preview-test-key', vk }, location.origin);
+});
 document.querySelector<HTMLElement>('#test-environment')!.hidden = !import.meta.env.DEV;
 document.querySelector<HTMLElement>('#environment-note')!.hidden = !import.meta.env.DEV;
 const character = document.querySelector<HTMLSelectElement>('#character')!;

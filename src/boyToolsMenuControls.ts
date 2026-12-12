@@ -25,7 +25,7 @@ export const BOY_TOOLS_CONTROLS_HTML = `
     <div class="setting-row boy-tools-row"><span class="setting-label">宁小葵</span><div id="sunflower-enabled" class="seg-control seg-2" role="group" aria-label="宁小葵显示状态"><button type="button" class="seg-btn active" data-sunflower-enabled="true" aria-pressed="true">显示</button><button type="button" class="seg-btn" data-sunflower-enabled="false" aria-pressed="false">关闭</button></div></div>
     <div class="card-divider"></div>
     <div id="water-settings">
-      <div class="setting-row boy-tools-row"><span class="setting-label">喝水提醒</span><div class="seg-control seg-2" role="group" aria-label="喝水提醒开关"><button type="button" class="seg-btn active" data-water-enabled="true" aria-pressed="true">开启</button><button type="button" class="seg-btn" data-water-enabled="false" aria-pressed="false">关闭</button></div></div>
+      <div class="setting-row boy-tools-row"><span class="setting-label">喝水提醒</span><div class="seg-control seg-3" role="group" aria-label="喝水提醒显示方式"><button type="button" class="seg-btn active" data-water-mode="always" aria-pressed="true">常驻显示</button><button type="button" class="seg-btn" data-water-mode="reminder" aria-pressed="false">提醒时显示</button><button type="button" class="seg-btn" data-water-mode="off" aria-pressed="false">关闭</button></div></div>
       <p id="water-settings-status" role="status" aria-live="off">空杯 · 30:00 后提醒</p>
       <details class="boy-tools-details"><summary>喝水间隔</summary><div class="boy-tools-detail-body">
         <div class="setting-row boy-tools-row"><span class="setting-label">提醒间隔</span><div class="boy-tools-actions"><label class="boy-tools-duration"><input id="water-minutes" type="number" min="1" max="240" step="1" value="30" aria-label="喝水提醒间隔分钟"><span>分钟</span></label><button id="water-set-interval" class="boy-tool-button" type="button">设定</button><button id="water-test" class="boy-tool-button quiet" type="button">5 秒体验</button></div></div>
@@ -44,6 +44,17 @@ export class BoyToolsMenuControls {
 
   constructor(private root: HTMLElement) {
     root.innerHTML = BOY_TOOLS_CONTROLS_HTML;
+    const clockDetails = root.querySelector<HTMLElement>('#clock-settings .boy-tools-details');
+    const durationRow = root.querySelector<HTMLElement>('#clock-set-duration')?.closest<HTMLElement>('.setting-row');
+    const detailBody = clockDetails?.querySelector<HTMLElement>('.boy-tools-detail-body');
+    if (durationRow && detailBody) detailBody.prepend(durationRow);
+    const clockTest = root.querySelector<HTMLElement>('#clock-test');
+    const clockTime = root.querySelector<HTMLElement>('.boy-tools-time');
+    if (clockTest && clockTime) clockTime.append(clockTest);
+    const clockSummary = clockDetails?.querySelector('summary');
+    if (clockSummary) clockSummary.textContent = '设置';
+    const waterSummary = root.querySelector('#water-settings .boy-tools-details summary');
+    if (waterSummary) waterSummary.textContent = '设置';
     const find = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
     const send = (action: BoyToolsAction) => { void this.bridge?.send(action).catch(() => this.showStatus('未能连接桌面闹钟，请重新打开菜单')); };
     root.querySelectorAll<HTMLButtonElement>('[data-count-position]').forEach(button => button.onclick = () =>
@@ -62,6 +73,16 @@ export class BoyToolsMenuControls {
     find('#clock-test').onclick = () => send({ type: 'test' });
     root.querySelectorAll<HTMLButtonElement>('[data-water-enabled]').forEach(button => button.onclick = () =>
       send({type:'water',action:{type:'enabled',value:button.dataset.waterEnabled==='true'}}));
+    root.querySelectorAll<HTMLButtonElement>('[data-water-mode]').forEach(button => button.onclick = () => {
+      const mode = button.dataset.waterMode;
+      if (mode !== 'always' && mode !== 'reminder' && mode !== 'off') return;
+      try { localStorage.setItem('kuroning-water-display-mode', mode); } catch { /* State stays available in memory. */ }
+      send({ type: 'water', action: { type: 'enabled', value: mode !== 'off' } });
+      root.querySelectorAll<HTMLButtonElement>('[data-water-mode]').forEach(option => {
+        const selected = option.dataset.waterMode === mode;
+        option.classList.toggle('active', selected); option.setAttribute('aria-pressed', String(selected));
+      });
+    });
     find('#water-set-interval').onclick = () => {
       const input=find<HTMLInputElement>('#water-minutes');
       if(input.reportValidity())send({type:'water',action:{type:'interval',minutes:Number(input.value)}});
@@ -121,6 +142,12 @@ export class BoyToolsMenuControls {
     syncClockSettingsView(this.root, state);syncCountPositionView(document, state.countPosition);
     syncSunflowerSettingsView(this.root, state.sunflowerEnabled);
     syncWaterSettingsView(this.root, state.water);
+    let waterMode = state.water.enabled ? 'always' : 'off';
+    try { if (state.water.enabled && localStorage.getItem('kuroning-water-display-mode') === 'reminder') waterMode = 'reminder'; } catch { /* Use default. */ }
+    this.root.querySelectorAll<HTMLButtonElement>('[data-water-mode]').forEach(button => {
+      const selected = button.dataset.waterMode === waterMode;
+      button.classList.toggle('active', selected); button.setAttribute('aria-pressed', String(selected));
+    });
     const minutes = find<HTMLInputElement>('#clock-minutes'), volume = find<HTMLInputElement>('#clock-volume');
     if (document.activeElement !== minutes) minutes.value = String(state.minutes);
     if (document.activeElement !== volume) volume.value = String(Math.round(state.volume * 100));

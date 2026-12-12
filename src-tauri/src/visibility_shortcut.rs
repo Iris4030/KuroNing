@@ -65,9 +65,6 @@ pub fn normalize(value: &str) -> Result<String, String> {
         }
     }
     let key = key.ok_or("请按下完整组合键")?;
-    if !ctrl && !alt && !meta && !(key.starts_with('F') && key[1..].parse::<u8>().is_ok()) {
-        return Err("请配合 Control、Alt/Option 或 Command/Win；也可以使用功能键 F1–F24".into());
-    }
     if alt && shift && !ctrl && !meta && key == "KeyP" {
         return Err("Alt＋Shift＋P 已用于暂停监听，请换一个组合".into());
     }
@@ -299,7 +296,8 @@ mod tests {
         for (input, expected) in [("cmd+h", "Super+KeyH"), ("Control+H", "Control+KeyH"), ("Ctrl+Alt+1", "Control+Alt+Digit1"), ("Super+Shift+F12", "Shift+Super+F12"), ("F8", "F8"), ("Command+Space", "Super+Space"), ("Ctrl+ArrowLeft", "Control+ArrowLeft"), ("Ctrl+NumpadAdd", "Control+NumpadAdd")] {
             assert_eq!(normalize(input).unwrap(), expected);
         }
-        for input in ["H", "Shift+H", "Alt+Shift+P", "Ctrl+H+J", "Ctrl", "Ctrl+F25", ""] { assert!(normalize(input).is_err(), "{input}"); }
+        for input in ["H", "Shift+H", "Shift+J"] { assert!(normalize(input).is_ok(), "{input}"); }
+        for input in ["Alt+Shift+P", "Ctrl+H+J", "Ctrl", "Ctrl+F25", ""] { assert!(normalize(input).is_err(), "{input}"); }
     }
     #[test] fn recording_suppresses_toggle_and_press_hold_requires_release() {
         let service = VisibilityShortcut::default();service.id.store(12, Ordering::Release);

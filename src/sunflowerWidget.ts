@@ -1,5 +1,5 @@
 import type { BoyClockAnchor } from './boyClockLayout';
-import { SUNFLOWER_PHASES, sunflowerAt, nextSunflowerUpdate, positionSunflower, type SunflowerPhaseId } from './sunflowerClock';
+import { SUNFLOWER_PHASES, sunflowerAt, nextSunflowerUpdate, positionSunflower, type SunflowerPhaseId, type SunflowerPlacement } from './sunflowerClock';
 import { logDiagnostic, logDiagnosticThrottled } from './diagnosticsLogger';
 import './sunflowerWidget.css';
 
@@ -15,6 +15,7 @@ export class SunflowerWidget {
   private timeout: ReturnType<typeof setTimeout> | null = null;
   private layoutSignature = '';
   private placementSlot: string | undefined;
+  public waterAnchor: SunflowerPlacement | null = null;
 
   constructor(private root: HTMLElement, private getAnchor: () => BoyClockAnchor | null) {
     this.element.id = 'sunflower-widget';
@@ -37,11 +38,6 @@ export class SunflowerWidget {
     if (!import.meta.env.DEV) return;
     this.override = SUNFLOWER_PHASES.find(phase => phase.id === id)?.id ?? null;
     this.refresh();
-  }
-
-  public visibleBounds(): DOMRect[] {
-    return this.active && this.enabled
-      ? [this.element.getBoundingClientRect()] : [];
   }
 
   public refresh(): void {
@@ -67,12 +63,20 @@ export class SunflowerWidget {
   }
 
   public reposition(): void {
-    if (!this.active || !this.enabled) return;
-    const anchor = this.getAnchor();if (!anchor) return;
+    const anchor = this.getAnchor();
+    if (!this.active || !anchor || anchor.peek !== 'none') {
+      this.element.hidden = true;
+      this.waterAnchor = null;
+      return;
+    }
+    this.element.hidden = !this.enabled;
     const [left, top, right, bottom] = this.phase.bounds;
     const clock = {left:anchor.x,top:anchor.y,right:anchor.x+anchor.size,bottom:anchor.y+anchor.size};
     const box = positionSunflower(clock, {left:0,top:0,right:innerWidth,bottom:innerHeight}, anchor,
       (right-left)/(bottom-top), this.placementSlot);
+    // The cup still uses the same layout slot when the flower is toggled off.
+    this.waterAnchor = box;
+    if (!this.enabled) return;
     const factor = box.height / (bottom-top);
     const rootBounds = this.root.getBoundingClientRect();
     const localX=box.x-rootBounds.left,localY=box.y-rootBounds.top;
@@ -83,7 +87,8 @@ export class SunflowerWidget {
     Object.assign(this.image.style, {left:`${-left*factor}px`,top:`${-top*factor}px`,width:`${1080*factor}px`,height:`${1080*factor}px`});
     logDiagnosticThrottled('sunflower-layout', 'sunflower-layout', '向日葵位置或尺寸更新', {
       phase: this.phase.id, placement: box, clock,
-      keyboard: anchor.keyboardBounds ?? null,
+      keyboard: anchor.keyboardBounds ? { left:anchor.keyboardBounds.left, top:anchor.keyboardBounds.top,
+        right:anchor.keyboardBounds.right, bottom:anchor.keyboardBounds.bottom } : null,
       anchor: { x:anchor.x, y:anchor.y, size:anchor.size, scale:anchor.scale, peek:anchor.peek },
       viewport: { width:innerWidth, height:innerHeight, dpr:devicePixelRatio },
     }, 5000, 'info');

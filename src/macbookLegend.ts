@@ -51,6 +51,7 @@ export function paintMacBookLegend(
   height: number,
   rotated: boolean,
   ink = '#f1f1f3',
+  textScale = 1,
 ): void {
   ctx.save();
   if (rotated) ctx.rotate(Math.PI);
@@ -60,7 +61,7 @@ export function paintMacBookLegend(
   ctx.textBaseline = 'middle';
   const unit = Math.min(width / key.uWidth, height / (key.rowSpan ?? 1));
   const text = (value: string, size: number, y: number) => {
-    ctx.font = `500 ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+    ctx.font = `${textScale > 1 ? 600 : 500} ${size * textScale}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
     ctx.fillText(value, 0, y, width * 0.89);
   };
   if (key.id === 'touchid') {

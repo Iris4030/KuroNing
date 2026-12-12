@@ -60,7 +60,7 @@ export class DesktopBoyTools {
       onPointerAction: () => {}, onLayout: () => { this.sunflower.reposition();this.syncBounds(); },
     });
     this.water = new WaterReminderWidget({stage:this.root,getAnchor:()=>this.anchor,
-      getDecorations:()=>this.sunflower.visibleBounds(),
+      getSunflowerAnchor:()=>this.sunflower.waterAnchor,
       isClockVisible:()=>this.clock.getSettingsState().visible,
       onStateChange:()=>{this.publish(this.clock.getSettingsState());if(this.water?.getState().phase==='due')this.engine.wakeForReminder();},onLayout:()=>this.syncBounds()});
     this.ready = true;

@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>陪伴宁 · 右键设置预览</title>
+  <link rel="stylesheet" href="preview.css?v=13">
+  <script type="module" src="preview.js?v=19"></script>
+</head>
+<body>
+  <main class="preview">
+    <header class="preview-bar">
+      <div>
+        <h1>右键设置预览</h1>
+        <p>试点只在此页面生效</p>
+      </div>
+      <div class="preview-controls">
+        <button type="button" class="action permission-preview" id="permission-preview">预览未授权</button>
+        <div class="segments platform" role="group" aria-label="预览系统">
+          <button type="button" data-platform="macos" aria-pressed="true">macOS</button>
+          <button type="button" data-platform="windows" aria-pressed="false">Windows</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="settings" aria-label="陪伴宁设置">
+      <header class="settings-header">
+        <span class="settings-name">陪伴宁</span>
+        <span class="settings-caption">设置</span>
+      </header>
+      <div id="directory" class="directory">
+        <nav class="tabs" role="tablist" aria-label="设置分区">
+          <button type="button" id="tab-appearance" role="tab" aria-controls="appearance" aria-selected="true">外观</button>
+          <button type="button" id="tab-interaction" role="tab" aria-controls="interaction" aria-selected="false" tabindex="-1">互动</button>
+          <button type="button" id="tab-widgets" role="tab" aria-controls="widgets" aria-selected="false" tabindex="-1">组件</button>
+          <button type="button" id="tab-system" role="tab" aria-controls="system" aria-selected="false" tabindex="-1">通用</button>
+        </nav>
+
+        <div class="settings-body" id="directory-body">
+          <section id="appearance" role="tabpanel" aria-labelledby="tab-appearance" tabindex="0">
+            <div class="group">
+              <div class="row"><span class="label">角色</span><span class="character">滑翔伞宁</span></div>
+              <div class="row">
+                <label class="label" for="scale">尺寸缩放</label>
+                <div class="slider"><input type="range" id="scale" min="20" max="150" value="100" data-range="scale"><button class="percentage" type="button" data-reset="scale" aria-label="尺寸缩放恢复 100%">100%</button></div>
+              </div>
+              <div class="row">
+                <label class="label" for="opacity">不透明度</label>
+                <div class="slider"><input type="range" id="opacity" min="20" max="100" value="100" data-range="opacity"><button class="percentage" type="button" data-reset="opacity" aria-label="不透明度恢复 100%">100%</button></div>
+              </div>
+            </div>
+            <div class="group">
+              <div class="row">
+                <span class="label" id="keyboard-label">键盘样式</span>
+                <div class="segments layouts" data-setting="keyboard" role="group" aria-labelledby="keyboard-label">
+                  <button type="button" data-value="65">65% 紧凑</button><button type="button" data-value="108">108 全尺寸</button><button type="button" data-value="98">98 键</button><button type="button" data-value="macbook">MacBook</button>
+                </div>
+              </div>
+              <div class="macbook-finish-slot" id="keyboard-color">
+                <div class="segments" data-setting="color" role="group" aria-label="键盘颜色">
+                  <button type="button" data-value="white">白色</button><button type="button" data-value="black">黑色</button>
+                </div>
+              </div>
+              <div class="row">
+                <span class="label" id="orientation-label">键盘朝向</span>
+                <div class="segments" data-setting="orientation" role="group" aria-labelledby="orientation-label">
+                  <button type="button" data-value="ning">面向宁</button><button type="button" data-value="me">面向我</button>
+                </div>
+              </div>
+              <div class="row">
+                <span class="label" id="pointer-label">指向设备</span>
+                <div class="segments" data-setting="pointer" role="group" aria-labelledby="pointer-label">
+                  <button type="button" data-value="mouse">鼠标</button><button type="button" data-value="trackpad">触控板</button>
+                </div>
+              </div>
+              <div class="row">
+                <span class="label" id="tablet-label">画板</span>
+                <div class="segments" data-setting="tablet" role="group" aria-labelledby="tablet-label">
+                  <button type="button" data-value="off">关闭</button><button type="button" data-value="auto">自动</button><button type="button" data-value="on">显示</button>
+                </div>
+              </div>
+              <div class="row">
+                <span class="label" id="headphones-label">耳机</span>
+                <div class="segments" data-setting="headphones" role="group" aria-labelledby="headphones-label">
+                  <button type="button" data-value="off">关闭</button><button type="button" data-value="auto">自动</button><button type="button" data-value="on">常戴</button>
+                </div>
+              </div>
+            </div>
+            <div class="group window-settings">
+              <h2>窗口设置</h2>
+              <div class="row window-visibility-row">
+                <span class="label" id="visible-label">显示宁</span>
+                <div class="actions window-visibility-actions">
+                  <button type="button" class="action keycap" id="shortcut" title="设置桌宠显示／隐藏快捷键">Command＋H</button>
+                  <button type="button" class="action" id="reset-shortcut" aria-label="恢复默认快捷键">恢复默认</button>
+                  <button type="button" role="switch" class="switch" data-toggle="visible" aria-labelledby="visible-label"></button>
+                </div>
+              </div>
+              <p class="inline-status" id="visibility-note">隐藏后，已开启的打字音效和计时器继续运行</p>
+              <p class="inline-status" id="shortcut-status" role="status" hidden></p>
+              <div class="shortcut-manual" data-shortcut-manual="shortcut" hidden><input id="shortcut-manual" aria-label="直接输入显示宁快捷键" placeholder="例如 Shift＋J"><button type="button" class="action" data-shortcut-save="shortcut">保存</button><button type="button" class="action" data-shortcut-cancel="shortcut">取消</button></div>
+              <div class="row window-clickthrough-row">
+                <div class="label-with-key"><span class="label" id="clickthrough-label">鼠标穿透锁定</span><kbd class="key-hint">Shift</kbd></div>
+                <button type="button" role="switch" class="switch" data-toggle="clickthrough" aria-labelledby="clickthrough-label"></button>
+              </div>
+              <p class="inline-status">按住 Shift 可暂时选中并操作</p>
+            </div>
+          </section>
+
+          <section id="interaction" role="tabpanel" aria-labelledby="tab-interaction" tabindex="0" hidden>
+            <div class="group">
+              <div class="row"><span class="label" id="typing-label">打字键鼠音效</span><button type="button" role="switch" class="switch" data-toggle="typingSound" aria-labelledby="typing-label"></button></div>
+              <div class="row"><span class="label" id="bubbles-label">悬浮按键气泡</span><button type="button" role="switch" class="switch" data-toggle="bubbles" aria-labelledby="bubbles-label"></button></div>
+              <div class="row"><span class="label" id="reactions-label">人物互动音效</span><button type="button" role="switch" class="switch" data-toggle="reactionSound" aria-labelledby="reactions-label"></button></div>
+              <div class="row">
+                <span class="label" id="count-label">今日敲击次数</span>
+                <button type="button" role="switch" class="switch" data-toggle="count" aria-labelledby="count-label"></button>
+              </div>
+              <div class="row"><span class="label" id="privacy-label">输密码时闭眼防窥</span><button type="button" role="switch" class="switch" data-toggle="privacy" aria-labelledby="privacy-label"></button></div>
+            </div>
+          </section>
+
+          <section id="widgets" role="tabpanel" aria-labelledby="tab-widgets" tabindex="0" hidden>
+            <div class="group"><div class="row"><span class="label" id="sunflower-label">宁小葵</span><button type="button" role="switch" class="switch" data-toggle="sunflower" aria-labelledby="sunflower-label"></button></div></div>
+            <div class="group"><div class="row"><span class="label" id="dog-label">呆米</span><button type="button" role="switch" class="switch" data-toggle="dog" aria-labelledby="dog-label"></button></div></div>
+            <div class="group">
+              <div class="row">
+                <span class="label" id="timer-mode-label">计时器</span>
+                <div class="segments" data-setting="timerMode" role="group" aria-labelledby="timer-mode-label">
+                  <button type="button" data-value="shown">显示</button><button type="button" data-value="hidden">隐藏</button><button type="button" data-value="off">关闭</button>
+                </div>
+              </div>
+              <div class="timer-main">
+                <div class="row timer-display">
+                  <div class="timer-readout">
+                    <output class="timer-value" id="timer-time">45:00</output>
+                    <div class="timer-meta"><span id="timer-status">未开始</span><button type="button" class="action timer-test" id="timer-test">5 秒体验 ▶</button></div>
+                  </div>
+                  <div class="actions timer-actions">
+                    <button type="button" class="action primary" id="timer-start">开始</button>
+                    <button type="button" class="action" id="timer-reset">重置</button>
+                    <button type="button" class="action timer-settings-button" id="timer-settings-toggle" aria-controls="timer-config" aria-expanded="false">设置 <span class="chevron" aria-hidden="true"></span></button>
+                  </div>
+                </div>
+                <progress id="timer-progress" class="timer-progress" max="100" value="0" aria-label="计时进度" hidden></progress>
+              </div>
+              <div class="timer-config" id="timer-config" hidden>
+                <div class="timer-config-row">
+                  <label class="sr-only" for="timer-minutes">计时时长（分钟）</label>
+                  <input id="timer-minutes" type="number" min="1" max="240" value="45" aria-label="计时时长（分钟）">
+                  <span class="unit">分钟</span>
+                  <span class="timer-divider" aria-hidden="true"></span>
+                  <label class="timer-volume" for="volume">音量</label>
+                  <input type="range" id="volume" min="0" max="100" value="35" data-range="volume" aria-label="提示音量">
+                  <output id="volume-value" for="volume" class="sr-only">35%</output>
+                  <span class="timer-divider" aria-hidden="true"></span>
+                  <button type="button" class="action timer-sound-button" id="timer-sound-toggle" aria-controls="timer-sound-menu" aria-expanded="false"><span id="audio-name">默认铃声</span><span aria-hidden="true">⌄</span></button>
+                </div>
+                <div class="timer-sound-menu" id="timer-sound-menu" hidden>
+                  <div class="timer-sound-item"><button type="button" class="sound-choice" data-sound="默认铃声">默认铃声</button><button type="button" class="sound-preview" data-preview-sound="默认铃声" aria-label="试听默认铃声">▶</button></div>
+                  <div id="timer-custom-sounds"></div>
+                  <button type="button" class="sound-add" id="choose-sound">＋ 添加本地音频</button>
+                  <button type="button" class="sound-add" data-sound="无提示音">♩ 无提示音</button>
+                </div>
+              </div>
+            </div>
+            <div class="group">
+              <div class="row">
+                <span class="label" id="water-mode-label">喝水提醒</span>
+                <div class="segments" data-setting="waterMode" role="group" aria-labelledby="water-mode-label">
+                  <button type="button" data-value="always">常驻显示</button><button type="button" data-value="reminder">提醒时显示</button><button type="button" data-value="off">关闭</button>
+                </div>
+              </div>
+              <div class="timer-main">
+                <div class="row timer-display">
+                  <div class="timer-readout">
+                    <output class="timer-value" id="water-time">30:00</output>
+                    <div class="timer-meta"><span id="water-status">未开始</span><button type="button" class="action timer-test" id="water-test">5 秒体验 ▶</button></div>
+                  </div>
+                  <div class="actions timer-actions">
+                    <button type="button" class="action primary" id="water-start">开始</button>
+                    <button type="button" class="action primary" id="water-drank" hidden>喝了</button>
+                    <button type="button" class="action" id="water-later" hidden>稍后</button>
+                    <button type="button" class="action" id="water-reset">重置</button>
+                    <button type="button" class="action timer-settings-button" id="water-settings-toggle" aria-controls="water-config" aria-expanded="false">设置 <span class="chevron" aria-hidden="true"></span></button>
+                  </div>
+                </div>
+                <progress id="water-progress" class="timer-progress" max="100" value="0" aria-label="喝水提醒进度" hidden></progress>
+              </div>
+              <div class="timer-config" id="water-config" hidden>
+                <div class="timer-config-row">
+                  <input id="water-minutes" type="number" min="1" max="240" value="30" aria-label="喝水提醒间隔（分钟）">
+                  <span class="unit">分钟</span>
+                  <span class="timer-divider" aria-hidden="true"></span>
+                  <label class="timer-volume" for="water-volume">音量</label>
+                  <input type="range" id="water-volume" min="0" max="100" value="35" data-range="waterVolume" aria-label="喝水提示音量">
+                  <output id="water-volume-value" for="water-volume" class="sr-only">35%</output>
+                  <span class="timer-divider" aria-hidden="true"></span>
+                  <button type="button" class="action timer-sound-button" id="water-sound-toggle" aria-controls="water-sound-menu" aria-expanded="false"><span id="water-audio-name">默认提示音</span><span aria-hidden="true">⌄</span></button>
+                </div>
+                <div class="timer-sound-menu" id="water-sound-menu" hidden>
+                  <div class="timer-sound-item"><button type="button" class="sound-choice" data-water-sound="默认提示音">默认提示音</button><button type="button" class="sound-preview" data-preview-water-sound="默认提示音" aria-label="试听默认提示音">▶</button></div>
+                  <div id="water-custom-sounds"></div>
+                  <button type="button" class="sound-add" id="choose-water-sound">＋ 添加本地音频</button>
+                  <button type="button" class="sound-add" data-water-sound="无提示音">♩ 无提示音</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="system" role="tabpanel" aria-labelledby="tab-system" tabindex="0" hidden>
+            <div class="group app-settings">
+              <h2>应用设置</h2>
+              <div class="row"><span class="label" id="top-label">始终置顶</span><button type="button" role="switch" class="switch" data-toggle="top" aria-labelledby="top-label"></button></div>
+              <div class="row"><span class="label" id="startup-label">开机启动</span><button type="button" role="switch" class="switch" data-toggle="startup" aria-labelledby="startup-label"></button></div>
+              <div class="row">
+                <span class="label" id="fps-label">帧率上限</span>
+                <div class="segments" data-setting="fps" role="group" aria-labelledby="fps-label">
+                  <button type="button" data-value="60">60 流畅</button><button type="button" data-value="30">30 省电</button>
+                </div>
+              </div>
+              <div class="row"><label class="label" for="language">界面语言</label><select id="language" data-select="language"><option value="auto">跟随系统</option><option value="zh-CN">简体中文</option><option value="zh-TW">繁體中文</option><option value="en-US">English</option><option value="ja-JP">日本語</option><option value="ko-KR">한국어</option></select></div>
+              <div class="permission-card" id="accessibility-permission">
+                <div><strong>辅助功能权限</strong><p>用于辅助功能键鼠监听和互动。</p></div>
+                <button type="button" class="permission-state" id="permission-action">已授权</button>
+              </div>
+              <button type="button" class="permission-simulator" id="permission-preview-inline">模拟未授权状态</button>
+            </div>
+            <div class="group" id="mac-mode">
+              <h2>Mac 运行模式</h2>
+              <div class="row"><span class="label" id="mode-label">Dock 图标</span><div class="segments" data-setting="macMode" role="group" aria-labelledby="mode-label"><button type="button" data-value="accessory">隐藏</button><button type="button" data-value="regular">显示</button></div></div>
+              <div class="row"><span class="label">切换模式快捷键</span><div class="actions">
+                <button type="button" class="action keycap" id="mode-shortcut" aria-label="设置切换模式快捷键">Command＋Option＋H</button>
+                <button type="button" class="action" id="reset-mode-shortcut" aria-label="恢复默认模式快捷键">恢复默认</button>
+              </div></div>
+              <p class="inline-status" id="mode-shortcut-status" role="status" hidden></p>
+              <div class="shortcut-manual" data-shortcut-manual="mode-shortcut" hidden><input id="mode-shortcut-manual" aria-label="直接输入 Dock 图标快捷键" placeholder="例如 Shift＋J"><button type="button" class="action" data-shortcut-save="mode-shortcut">保存</button><button type="button" class="action" data-shortcut-cancel="mode-shortcut">取消</button></div>
+            </div>
+            <div class="group maintenance-actions">
+              <button type="button" class="action system-command" data-demo="重置位置" title="重置位置到右下角">↻　重置位置</button>
+              <button type="button" class="action system-command" data-mac-input-diagnostics data-demo="输入监控诊断">♢　输入监控诊断（修复按键无响应）</button>
+            </div>
+            <div class="group diagnostics-actions">
+              <h2>诊断</h2>
+              <div class="row action-bar"><button type="button" class="action" data-demo="保存报告">保存报告</button><button type="button" class="action" id="clear-log">清空日志</button></div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <footer class="settings-footer">
+        <p id="feedback" role="status" hidden></p>
+        <div class="footer-buttons"><button type="button" class="action" data-demo="检查更新">检查更新</button><button type="button" class="action" data-demo="下载新版本">下载新版本</button><button type="button" class="action danger" data-demo="退出">退出</button></div>
+      </footer>
+    </div>
+  </main>
+  <input type="file" id="local-sound-file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" hidden>
+  <div class="permission-modal-backdrop" id="permission-modal" hidden>
+    <div class="permission-modal" role="dialog" aria-modal="true" aria-labelledby="permission-modal-title">
+      <div class="permission-modal-head"><strong id="permission-modal-title">辅助功能权限 · 模拟窗口</strong><button type="button" class="action" id="permission-modal-close" aria-label="关闭模拟窗口">×</button></div>
+      <p id="permission-modal-path">系统设置 → 隐私与安全性 → 辅助功能</p>
+      <div class="permission-modal-app"><span>陪伴宁</span><span class="permission-modal-state" id="permission-modal-state">未授权</span></div>
+      <p class="permission-modal-note">这是网页演示，不会修改电脑的系统权限。</p>
+      <button type="button" class="action primary" id="permission-modal-grant">模拟开启权限</button>
+    </div>
+  </div>
+</body>
+</html>

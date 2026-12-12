@@ -170,7 +170,7 @@ let settings: AppSettings = {
   soundEnabled: true,
   typingSoundEnabled: false,
   autostart: false,
-  catBreed: 'black',
+  catBreed: 'test-boy',
   keyboardLayout: isMacPlatform() ? 'macbook' : '65',
   keyboardOrientation: 'cat',
   privacyPasswordGuard: true,
@@ -213,6 +213,19 @@ const btnTailCancelEl = document.getElementById('btn-tail-cancel') as HTMLButton
 const tailModeBadgeEl = document.getElementById('tail-mode-badge') as HTMLSpanElement;
 const tailKeysCountEl = document.getElementById('tail-keys-count') as HTMLSpanElement;
 const engine = new KuroCatEngine(canvas);
+engine.useApprovedNingPresentation();
+const syncNingDisplayOptions = () => {
+  try {
+    engine.setNingDisplayOptions({
+      companion: localStorage.getItem('kuroning-ning-dog-visible') !== 'false',
+      dailyCount: localStorage.getItem('kuroning-ning-count-visible') !== 'false',
+    });
+  } catch { engine.setNingDisplayOptions({ companion: true, dailyCount: true }); }
+};
+syncNingDisplayOptions();
+window.addEventListener('storage', event => {
+  if (event.key === 'kuroning-ning-dog-visible' || event.key === 'kuroning-ning-count-visible') syncNingDisplayOptions();
+});
 engine.onBoyReaction = reaction => boyReactionSound.play(reaction);
 const unlockUserAudio = () => {
   catAudio.unlockTypingAudio();
@@ -589,6 +602,7 @@ function formatBreedPillLabel(cat: CatSkinConfig): string {
 }
 
 function formatHeaderCatName(cat: CatSkinConfig): string {
+  if (cat.id === 'test-boy') return '陪伴宁';
   const emoji = cat.emoji || '🐱';
   const displayName = localizeBreedName(cat.id, cat.name, cat.builtin);
   const bareName =

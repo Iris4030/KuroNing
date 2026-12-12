@@ -1,0 +1,90 @@
+{
+  "passed": true,
+  "observations": [
+    {
+      "name": "65",
+      "orientation": "viewer",
+      "finish": "white",
+      "keys": 63,
+      "maxLandingError": 4.496403249731884e-15
+    },
+    {
+      "name": "65",
+      "orientation": "cat",
+      "finish": "white",
+      "keys": 63,
+      "maxLandingError": 4.496403249731884e-15
+    },
+    {
+      "name": "98",
+      "orientation": "viewer",
+      "finish": "white",
+      "keys": 98,
+      "maxLandingError": 4.496403249731884e-15
+    },
+    {
+      "name": "98",
+      "orientation": "cat",
+      "finish": "white",
+      "keys": 98,
+      "maxLandingError": 4.496403249731884e-15
+    },
+    {
+      "name": "108",
+      "orientation": "viewer",
+      "finish": "white",
+      "keys": 108,
+      "maxLandingError": 4.496403249731884e-15
+    },
+    {
+      "name": "108",
+      "orientation": "cat",
+      "finish": "white",
+      "keys": 108,
+      "maxLandingError": 4.496403249731884e-15
+    },
+    {
+      "name": "macbook",
+      "orientation": "viewer",
+      "finish": "white",
+      "keys": 77,
+      "maxLandingError": 4.496403249731884e-15
+    },
+    {
+      "name": "macbook",
+      "orientation": "viewer",
+      "finish": "black",
+      "keys": 77,
+      "maxLandingError": 4.496403249731884e-15
+    },
+    {
+      "name": "macbook",
+      "orientation": "cat",
+      "finish": "white",
+      "keys": 77,
+      "maxLandingError": 4.496403249731884e-15
+    },
+    {
+      "name": "macbook",
+      "orientation": "cat",
+      "finish": "black",
+      "keys": 77,
+      "maxLandingError": 4.496403249731884e-15
+    }
+  ],
+  "rapid": {
+    "horizontalTravelAfterFirstPress": [
+      1224.014943626715,
+      2.2737367544323206e-13,
+      2.2737367544323206e-13
+    ],
+    "keydownPositionJump": [
+      0.7455621301572819,
+      0,
+      0
+    ]
+  },
+  "curveCases": 25,
+  "errors": [],
+  "failedAssets": []
+}

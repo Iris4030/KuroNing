@@ -21,6 +21,9 @@ import angryPupils from './assets/ning/eye-pupils-angry.png';
 import angryRim from './assets/ning/eye-rim-angry.png';
 
 export type NingExpression = 'idle' | 'blink' | 'shy' | 'happy' | 'angry' | 'privacy';
+export function ningEyesAreOpen(expression: NingExpression): boolean {
+  return expression === 'idle' || expression === 'shy' || expression === 'angry';
+}
 const sources: Record<NingExpression, readonly [string, string]> = {
   idle: [bodyIdle, dogIdle], blink: [bodyBlink, dogBlink],
   shy: [bodyShy, dogShy], happy: [bodyHappy, dogHappy], angry: [bodyAngry, dogAngry],
@@ -78,7 +81,7 @@ export class NingArtwork {
     x: number, y: number, w: number, h: number, gaze: NingGaze): void {
     const { body } = this.readyFrames(expression);
     if (!body.complete || !body.naturalWidth) return;
-    const open = expression === 'idle' || expression === 'shy' || expression === 'angry';
+    const open = ningEyesAreOpen(expression);
     if (!open || Math.hypot(gaze.x, gaze.y) < 0.08 && gaze.crossEye < 0.01 && gaze.curious < 0.01 ||
       [...this.eyes.values()].some(image => !image.complete || !image.naturalWidth)) {
       ctx.drawImage(body, x, y, w, h);return;
@@ -110,6 +113,49 @@ export class NingArtwork {
   /** The supplied transparent layer shares the full body's original registration. */
   public drawHeadphones(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
     if (this.headphones.complete && this.headphones.naturalWidth) ctx.drawImage(this.headphones, x, y, w, h);
+  }
+
+  /** Reuse only the marked right hood lip, in the original body's coordinates.
+   * The caller composites this onto existing sleeve pixels; no sleeve alpha or
+   * source artwork is erased, and the lower zipper/chest is outside this path. */
+  public drawRightHoodShoulder(ctx: CanvasRenderingContext2D, expression: NingExpression,
+    x: number, y: number, w: number, h: number): void {
+    const { body } = this.readyFrames(expression);
+    if (!body.complete || !body.naturalWidth) return;
+    ctx.save();ctx.translate(x, y);ctx.scale(w / 1080, h / 1456);
+    ctx.beginPath();ctx.moveTo(566, 730);
+    ctx.bezierCurveTo(606, 730, 664, 749, 680, 771);
+    ctx.bezierCurveTo(686, 779, 686, 791, 681, 795);
+    ctx.bezierCurveTo(674, 791, 669, 787, 661, 787);
+    ctx.bezierCurveTo(641, 788, 615, 809, 606, 831);
+    ctx.lineTo(592, 838);
+    ctx.bezierCurveTo(594, 808, 594, 775, 581, 749);
+    ctx.closePath();ctx.clip();ctx.drawImage(body, 0, 0);ctx.restore();
+  }
+
+  /** The left hood has its own original contour; do not mirror the right cap
+   * or include the shirt collar, zipper, or the static sleeve underneath. */
+  public drawLeftHoodShoulder(ctx: CanvasRenderingContext2D, expression: NingExpression,
+    x: number, y: number, w: number, h: number, includeInnerEdge = false): void {
+    const { body } = this.readyFrames(expression);
+    if (!body.complete || !body.naturalWidth) return;
+    ctx.save();ctx.translate(x, y);ctx.scale(w / 1080, h / 1456);
+    ctx.beginPath();ctx.moveTo(400, 731);
+    ctx.bezierCurveTo(366, 731, 315, 744, 298, 765);
+    ctx.bezierCurveTo(290, 774, 287, 784, 294, 790);
+    ctx.bezierCurveTo(306, 788, 319, 782, 330, 784);
+    ctx.bezierCurveTo(348, 787, 357, 809, 361, 832);
+    if (includeInnerEdge) {
+      // Continue only along the marked pink hood lining. The shirt, zipper,
+      // original sleeve artwork and lower torso remain outside the foreground.
+      ctx.bezierCurveTo(365, 855, 367, 892, 370, 921);
+      ctx.lineTo(386, 925);
+      ctx.bezierCurveTo(385, 867, 387, 776, 400, 731);
+    } else {
+      ctx.lineTo(377, 839);
+      ctx.bezierCurveTo(377, 805, 382, 759, 400, 731);
+    }
+    ctx.closePath();ctx.clip();ctx.drawImage(body, 0, 0);ctx.restore();
   }
 
   public drawDog(ctx: CanvasRenderingContext2D, expression: NingExpression,

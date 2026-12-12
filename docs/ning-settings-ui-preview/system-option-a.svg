@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="950" viewBox="0 0 460 950" role="img" aria-label="系统设置方案 A：按功能分组，紧凑排列">
+  <style>
+    text { font-family: 'Segoe UI','Microsoft YaHei UI',sans-serif; fill:#30251C; }
+    .title { font-size:16px; font-weight:700; }
+    .h { font-size:13px; font-weight:700; }
+    .label { font-size:13px; font-weight:600; }
+    .body { font-size:12px; }
+    .hint { font-size:11px; fill:#857B6D; }
+    .small { font-size:11px; }
+    .card { fill:#FCF8EF; stroke:#E6DED0; }
+    .line { stroke:#E6DED0; }
+    .well { fill:#F1EADC; }
+    .selected { fill:#FFDF70; }
+    .button { fill:#FBF6EB; stroke:#E6DED0; }
+  </style>
+  <rect width="460" height="950" fill="#F1EBE1"/>
+  <text x="16" y="27" class="title">方案 A · 紧凑分组</text>
+  <text x="446" y="26" class="hint" text-anchor="end">系统页排版提案</text>
+  <rect x="13" y="43" width="434" height="887" rx="14" fill="#FBF6EB" stroke="#DED2BE"/>
+  <text x="28" y="72" class="title">滑翔伞宁</text><text x="423" y="72" class="hint" text-anchor="end">设置</text>
+  <rect x="28" y="91" width="404" height="37" rx="9" class="well" stroke="#E6DED0"/>
+  <text x="78" y="115" class="label" text-anchor="middle" fill="#857B6D">外观</text><text x="178" y="115" class="label" text-anchor="middle">互动</text><text x="278" y="115" class="label" text-anchor="middle">小组件</text>
+  <rect x="331" y="95" width="97" height="29" rx="6" class="selected"/><text x="379" y="115" class="label" text-anchor="middle">系统</text>
+
+  <rect x="28" y="139" width="404" height="202" rx="10" class="card"/>
+  <text x="40" y="160" class="h" fill="#857B6D">桌宠显示</text>
+  <text x="40" y="191" class="label">桌宠状态</text>
+  <rect x="170" y="170" width="250" height="28" rx="7" class="well"/>
+  <rect x="253" y="172" width="82" height="24" rx="6" class="selected"/>
+  <text x="211" y="189" class="body" text-anchor="middle">显示</text><text x="294" y="189" class="body" text-anchor="middle">仅隐藏</text><text x="377" y="189" class="body" text-anchor="middle">隐藏并暂停</text>
+  <text x="40" y="218" class="hint">角色隐藏，键鼠监听继续；已开启的打字音效继续播放</text>
+  <path d="M40 233H420" class="line"/>
+  <text x="40" y="257" class="label">桌宠显隐快捷键</text>
+  <rect x="333" y="239" width="87" height="27" rx="6" class="button"/><text x="376" y="257" class="body" text-anchor="middle">⌘＋H</text>
+  <text x="40" y="282" class="hint">只改变角色是否可见；不改变暂停监听状态</text>
+  <path d="M40 293H420" class="line"/>
+  <text x="40" y="320" class="label">显示器</text><rect x="263" y="301" width="157" height="28" rx="6" class="button"/><text x="276" y="320" class="body">自由放置（默认）</text><text x="406" y="320" class="body">⌄</text>
+
+  <rect x="28" y="349" width="404" height="111" rx="10" class="card"/>
+  <text x="40" y="370" class="h" fill="#857B6D">Mac 运行模式</text>
+  <text x="40" y="399" class="label">Dock 图标</text><rect x="170" y="379" width="250" height="29" rx="7" class="well"/><rect x="172" y="381" width="122" height="25" rx="6" class="selected"/>
+  <text x="233" y="399" class="body" text-anchor="middle">隐藏 Dock</text><text x="357" y="399" class="body" text-anchor="middle">普通应用</text>
+  <path d="M40 417H420" class="line"/><text x="40" y="443" class="label">切换模式快捷键</text><rect x="322" y="424" width="98" height="27" rx="6" class="button"/><text x="371" y="443" class="body" text-anchor="middle">⌘＋⌥＋H</text>
+
+  <rect x="28" y="468" width="404" height="123" rx="10" class="card"/>
+  <text x="40" y="489" class="h" fill="#857B6D">设备与操作</text>
+  <text x="40" y="519" class="label">鼠标穿透锁定</text><rect x="383" y="501" width="37" height="22" rx="11" fill="#F9CA35"/><circle cx="408" cy="512" r="8" fill="#FFFDF8"/>
+  <text x="40" y="545" class="hint">按住 Shift 可暂时选中并操作桌宠</text>
+  <path d="M40 551H420" class="line"/><text x="40" y="578" class="label">画板</text><rect x="170" y="558" width="250" height="29" rx="7" class="well"/><rect x="172" y="560" width="81" height="25" rx="6" class="selected"/>
+  <text x="212" y="578" class="body" text-anchor="middle">关闭</text><text x="295" y="578" class="body" text-anchor="middle">自动</text><text x="378" y="578" class="body" text-anchor="middle">显示</text>
+
+  <rect x="28" y="599" width="404" height="166" rx="10" class="card"/>
+  <text x="40" y="620" class="h" fill="#857B6D">常规设置</text>
+  <text x="40" y="650" class="label">始终置顶</text><rect x="383" y="632" width="37" height="22" rx="11" fill="#F9CA35"/><circle cx="408" cy="643" r="8" fill="#FFFDF8"/>
+  <path d="M40 664H420" class="line"/><text x="40" y="686" class="label">开机启动</text><rect x="383" y="668" width="37" height="22" rx="11" fill="#D8D2C8"/><circle cx="394" cy="679" r="8" fill="#FFFDF8"/>
+  <path d="M40 700H420" class="line"/><text x="40" y="722" class="label">帧率上限</text><rect x="222" y="704" width="198" height="28" rx="7" class="well"/><rect x="224" y="706" width="96" height="24" rx="6" class="selected"/>
+  <text x="271" y="723" class="body" text-anchor="middle">60 流畅</text><text x="369" y="723" class="body" text-anchor="middle">30 省电</text>
+  <path d="M40 736H420" class="line"/><text x="40" y="754" class="label">界面语言</text><text x="416" y="754" class="body" text-anchor="end">跟随系统 ⌄</text>
+
+  <rect x="28" y="773" width="404" height="104" rx="10" class="card"/>
+  <text x="40" y="794" class="h" fill="#857B6D">工具与诊断</text>
+  <rect x="40" y="805" width="116" height="27" rx="6" class="button"/><text x="98" y="823" class="small" text-anchor="middle">重置位置</text>
+  <rect x="162" y="805" width="258" height="27" rx="6" class="button"/><text x="291" y="823" class="small" text-anchor="middle">输入监控诊断</text>
+  <path d="M40 840H420" class="line"/><text x="40" y="859" class="hint">应用内诊断：查看日志 · 复制报告 · 保存 · 清空</text>
+  <path d="M28 890H432" class="line"/>
+  <rect x="28" y="897" width="122" height="27" rx="6" class="button"/><rect x="157" y="897" width="160" height="27" rx="6" class="button"/><rect x="324" y="897" width="108" height="27" rx="6" fill="#F8ECE5" stroke="#EAD2C8"/>
+  <text x="89" y="915" class="small" text-anchor="middle">检查更新</text><text x="237" y="915" class="small" text-anchor="middle">新版本下载</text><text x="378" y="915" class="small" text-anchor="middle">退出</text>
+</svg>

@@ -21,7 +21,6 @@ export function normalizeVisibilityShortcut(value: string, platform = visibility
   if (!/^(Key[A-Z]|Digit[0-9])$/.test(key) && !functionKey && !extraKeys.includes(key)) return null;
   if (parts.some(part => !modifiers.includes(part as typeof modifiers[number]))) return null;
   const mods = modifiers.filter(mod => parts.includes(mod));
-  if (!mods.some(mod => mod !== 'Shift') && !functionKey) return null;
   const result = [...mods, key].join('+');return result === 'Alt+Shift+KeyP' || platform==='macos' && result==='Alt+Super+KeyH' ? null : result;
 }
 export function previewVisibilityShortcut(platform = visibilityShortcutPlatform()): string {
@@ -131,7 +130,7 @@ export async function mountVisibilityShortcut(root: HTMLElement | null, native: 
         status=next;token=next.recordingId;nativeRecording=true;
       }
       if(attempt!==generation)return;
-      phase='recording';render();note.textContent=status.platform==='macos'?'按下 Command、Control、Option 等组合，或功能键。':'按下 Ctrl、Alt、Win 等组合，或功能键。';
+      phase='recording';render();note.textContent='按下想使用的按键或组合键，松开后保存。';
       timer=setTimeout(()=>void cancelRecording('录入已超时，继续使用原快捷键'),30_000);
     } catch(error){clear();note.textContent='无法开始录入：'+String(error);}
   };
@@ -139,14 +138,12 @@ export async function mountVisibilityShortcut(root: HTMLElement | null, native: 
   window.addEventListener('keydown',event=>{
     if(phase==='idle')return;
     event.preventDefault();event.stopImmediatePropagation();
-    if(event.key==='Escape'&&phase!=='saving'){void cancelRecording();return;}
+    if(event.key==='Escape'&&!event.ctrlKey&&!event.altKey&&!event.shiftKey&&!event.metaKey&&phase!=='saving'){void cancelRecording();return;}
     if(phase!=='recording'&&phase!=='releasing')return;
-    // Tab without a shortcut modifier should still let keyboard users leave the field.
-    if(event.key==='Tab'&&!event.ctrlKey&&!event.altKey&&!event.metaKey){void cancelRecording();field.blur();return;}
     held.add(event.code);if(phase==='releasing'||event.repeat)return;
     const value=visibilityShortcutFromEvent(event);
     if(!value){
-      if(!['Control','Alt','Shift','Meta','Fn','OS'].includes(event.key))note.textContent=event.metaKey&&event.altKey&&!event.ctrlKey&&!event.shiftKey&&event.code==='KeyH'&&visibilityShortcutPlatform()==='macos'?'Command＋Option＋H 已用于切换 Mac 运行模式，请换一个组合。':event.altKey&&event.shiftKey&&event.code==='KeyP'?'此组合已用于暂停监听，请换一个。':'请配合修饰键使用，或选择功能键 F1–F24。';
+      if(!['Control','Alt','Shift','Meta','Fn','OS'].includes(event.key))note.textContent=event.metaKey&&event.altKey&&!event.ctrlKey&&!event.shiftKey&&event.code==='KeyH'&&visibilityShortcutPlatform()==='macos'?'Command＋Option＋H 已用于切换 Mac 运行模式，请换一个组合。':event.altKey&&event.shiftKey&&event.code==='KeyP'?'此组合已用于暂停监听，请换一个。':'此组合无法使用，请换一个按键。';
       return;
     }
     candidate=value;phase='releasing';note.textContent='松开全部按键后自动保存。';render();

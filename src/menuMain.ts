@@ -111,6 +111,22 @@ async function refreshDesktopDisplays() {
   const select=document.querySelector<HTMLSelectElement>('#desktop-display')!;
   select.replaceChildren(new Option(t('menu.desktop_free'),''),...choices.map(choice=>new Option(choice.name,choice.id,false,choice.selected)));
 }
+async function refreshAccessibilityPermission(): Promise<void> {
+  const card = document.getElementById('accessibility-permission');
+  const action = document.getElementById('accessibility-permission-action') as HTMLButtonElement | null;
+  if (!card || !action) return;
+  card.classList.toggle('hidden', !isMacPlatform() || !inTauri);
+  if (!isMacPlatform() || !inTauri) return;
+  try {
+    const granted = await invoke<boolean>('get_accessibility_permission');
+    action.textContent = granted ? '✓ 已授权' : '开启权限';
+    action.disabled = granted;
+    card.classList.toggle('is-granted', granted);
+  } catch {
+    action.textContent = '检查权限';
+    action.disabled = false;
+  }
+}
 async function changeDesktopPresence(action:PresenceAction) {
   if(presenceBusy)return;
   presenceBusy=true;syncPresenceUI();
@@ -132,7 +148,7 @@ let settings: AppSettings = {
   soundEnabled: true,
   typingSoundEnabled: false,
   autostart: false,
-  catBreed: 'black',
+  catBreed: 'test-boy',
   keyboardLayout: isMacPlatform() ? 'macbook' : '65',
   keyboardOrientation: 'cat',
   privacyPasswordGuard: true,
@@ -271,6 +287,7 @@ function bindDiagnosticsControls(): void {
 }
 
 function formatHeaderCatName(cat: CatSkinConfig): string {
+  if (cat.id === 'test-boy') return '陪伴宁';
   const emoji = cat.emoji || '🐱';
   const displayName = localizeBreedName(cat.id, cat.name, cat.builtin);
   const bareName =
@@ -304,10 +321,17 @@ function arrangeMenuSections(): void {
   };
   appendRow('[data-kblayout]', 'keyboard-layout-host');
   appendRow('[data-kborient]', 'keyboard-orientation-host');
-  appendRow('[data-finish]', 'appearance-keyboard-host');
-  appendRow('[data-tabletmode]', 'system-tablet-host');
+  appendRow('[data-finish]', 'appearance-keyboard-color-host');
+  appendRow('[data-tabletmode]', 'appearance-tablet-host');
+  appendRow('[data-headphonemode]', 'appearance-headphones-host');
+  const visible = document.getElementById('sw-desktop-visible');
+  const visibleHost = document.getElementById('appearance-visible-host');
+  if (visible && visibleHost) visibleHost.append(visible);
+  const shortcut = document.getElementById('visibility-shortcut');
+  const shortcutHost = document.getElementById('appearance-shortcut-host');
+  if (shortcut && shortcutHost) shortcutHost.append(shortcut);
   const lock = document.getElementById('sw-lock');
-  const lockHost = document.getElementById('system-lock-host');
+  const lockHost = document.getElementById('appearance-lock-host');
   if (lock && lockHost) lockHost.append(lock);
 
   const keyboardCard = document.getElementById('keyboard-tail-card');
@@ -319,6 +343,17 @@ function arrangeMenuSections(): void {
   const typingSound = document.getElementById('typing-sound-card');
   const interactionSoundHost = document.getElementById('interaction-sound-host');
   if (typingSound && interactionSoundHost) interactionSoundHost.append(typingSound);
+  appendRow('#desktop-display', 'system-display-host');
+  const macMode = document.getElementById('mac-application-mode');
+  const macModeHost = document.getElementById('system-mac-mode-host');
+  if (macMode && macModeHost) macModeHost.append(macMode);
+  document.getElementById('style-card')?.remove();
+  document.getElementById('keyboard-tail-card')?.remove();
+  document.querySelector('#boy-tools-card [data-count-position]')?.closest('.setting-row')?.remove();
+  document.getElementById('desktop-presence-card')?.classList.add('hidden');
+  document.getElementById('system-device-host')?.remove();
+  document.getElementById('btn-desktop-shortcut')?.remove();
+  document.querySelector('[data-fpscap="60"]')?.remove();
 }
 
 function renderFooterUpdateState(customLabel?: string, ready = false): void {
@@ -378,12 +413,12 @@ function updateOpacitySliderVisual(opacityVal: number | undefined): void {
 function renderBreedPills(): void {
   if (!breedPillsEl) return;
   breedPillsEl.innerHTML = '';
-  for (const cat of catList) {
+  for (const cat of catList.filter(cat => cat.id === 'test-boy')) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'breed-pill';
     btn.dataset.breed = cat.id;
-    const displayName = localizeBreedName(cat.id, cat.name, cat.builtin);
+    const displayName = cat.id === 'test-boy' ? '滑翔伞宁' : localizeBreedName(cat.id, cat.name, cat.builtin);
     const label = cat.emoji && displayName.startsWith(cat.emoji)
       ? displayName.slice(cat.emoji.length).trimStart()
       : displayName;
@@ -420,6 +455,13 @@ function syncUI(): void {
   setToggleSwitch('sw-typing-sound', Boolean(settings.typingSoundEnabled));
   setToggleSwitch('sw-top', settings.alwaysOnTop);
   setToggleSwitch('sw-autostart', settings.autostart);
+  try {
+    setToggleSwitch('sw-dog', localStorage.getItem('kuroning-ning-dog-visible') !== 'false');
+    setToggleSwitch('sw-daily-count', localStorage.getItem('kuroning-ning-count-visible') !== 'false');
+  } catch {
+    setToggleSwitch('sw-dog', true);
+    setToggleSwitch('sw-daily-count', true);
+  }
 
   if (btnHeaderLockEl) {
     btnHeaderLockEl.classList.toggle('is-locked', settings.clickThroughLocked);
@@ -472,6 +514,16 @@ function syncUI(): void {
 
   const kbLayout: KeyboardLayoutId = normalizeKeyboardLayout(settings.keyboardLayout);
   const kbOrient: KeyboardOrientation = settings.keyboardOrientation === 'viewer' ? 'viewer' : 'cat';
+  const macFinishRow = document.querySelector<HTMLElement>('[data-mac-finish]')?.closest<HTMLElement>('.setting-row');
+  const isNing = settings.catBreed === 'test-boy';
+  macFinishRow?.classList.toggle('hidden', isNing && kbLayout !== 'macbook');
+  const macFinishLabel = macFinishRow?.querySelector<HTMLElement>('.setting-label');
+  if (macFinishLabel) macFinishLabel.textContent = isNing ? '' : '键帽颜色';
+  if (isNing) {
+    document.querySelectorAll<HTMLButtonElement>('[data-finish]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.finish === (settings.whiteKeyboard ? 'white' : 'black'));
+    });
+  }
   document.querySelectorAll<HTMLButtonElement>('[data-kblayout]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.kblayout === kbLayout);
   });
@@ -532,9 +584,12 @@ function syncUI(): void {
   const isDafeiyu = isBoySkin(settings.catBreed);
   document.documentElement.classList.toggle('boy-skin-menu', isDafeiyu);
   if (isDafeiyu) {
-    document.querySelector('[data-i18n="menu.section_keyboard"]')!.textContent = '键盘';
-    document.querySelector('[data-i18n="menu.kb_cat"]')!.textContent = '面向自己';
-    document.querySelector('[data-i18n="menu.toggle_sound"]')!.textContent = '人物互动音效';
+    const keyboardLabel = document.querySelector('[data-i18n="menu.section_keyboard"]');
+    if (keyboardLabel) keyboardLabel.textContent = '键盘';
+    const facingLabel = document.querySelector('[data-i18n="menu.kb_cat"]');
+    if (facingLabel) facingLabel.textContent = '面向宁';
+    const reactionLabel = document.querySelector('[data-i18n="menu.toggle_sound"]');
+    if (reactionLabel) reactionLabel.textContent = '人物互动音效';
   }
   const styleCardEl = document.getElementById('style-card');
   if (styleCardEl) {
@@ -574,8 +629,8 @@ function syncUI(): void {
 
   const headerEl = document.getElementById('menu-header');
   if (headerEl && activeCat) {
-    headerEl.textContent = formatHeaderCatName(activeCat);
-    headerEl.style.color = activeCat.accentColor || '#c8f538';
+    headerEl.textContent = '陪伴宁';
+    headerEl.style.color = '#30251c';
   }
 
   if (!updateBusy) {
@@ -807,6 +862,14 @@ async function bootstrap(): Promise<void> {
         case 'toggle-typing-sound':
           void applySettingsPatch({ typingSoundEnabled: !settings.typingSoundEnabled });
           break;
+        case 'toggle-dog':
+          try { localStorage.setItem('kuroning-ning-dog-visible', String(localStorage.getItem('kuroning-ning-dog-visible') === 'false')); } catch { /* Keep the menu responsive. */ }
+          syncUI();
+          break;
+        case 'toggle-daily-count':
+          try { localStorage.setItem('kuroning-ning-count-visible', String(localStorage.getItem('kuroning-ning-count-visible') === 'false')); } catch { /* Keep the menu responsive. */ }
+          syncUI();
+          break;
         case 'toggle-top':
           void applySettingsPatch({ alwaysOnTop: !settings.alwaysOnTop });
           break;
@@ -914,6 +977,11 @@ async function bootstrap(): Promise<void> {
     });
   }
   await refreshDesktopDisplays().catch(()=>{});
+  await refreshAccessibilityPermission();
+  document.getElementById('accessibility-permission-action')?.addEventListener('click', () => {
+    if (inTauri) void invoke('open_accessibility_settings');
+  });
+  window.addEventListener('focus', () => { void refreshAccessibilityPermission(); });
   document.querySelector<HTMLSelectElement>('#desktop-display')!.addEventListener('change',async event=>{
     if(!inTauri)return;
     const select=event.target as HTMLSelectElement;select.disabled=true;

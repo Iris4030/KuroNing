@@ -2379,6 +2379,20 @@ fn diagnose_macos_input() {
 }
 
 #[tauri::command]
+fn get_accessibility_permission() -> bool {
+    #[cfg(target_os = "macos")]
+    { input_hook::macos_hook::get_macos_input_status().accessibility }
+    #[cfg(not(target_os = "macos"))]
+    { true }
+}
+
+#[tauri::command]
+fn open_accessibility_settings() {
+    #[cfg(target_os = "macos")]
+    input_hook::macos_hook::open_macos_privacy_pane("accessibility");
+}
+
+#[tauri::command]
 fn restart_as_admin(app: AppHandle) {
     #[cfg(windows)]
     if !win_is_elevated() {
@@ -5893,6 +5907,8 @@ pub fn run() {
             get_game_active,
             get_admin_status,
             diagnose_macos_input,
+            get_accessibility_permission,
+            open_accessibility_settings,
             restart_as_admin,
             get_app_version,
             update_settings,
@@ -5901,6 +5917,7 @@ pub fn run() {
             get_desktop_presence,
             mac_application_mode::get_mac_application_mode,
             mac_application_mode::set_mac_application_mode,
+            mac_application_mode::set_mac_application_mode_shortcut,
             visibility_shortcut::get_visibility_shortcut,
             visibility_shortcut::set_visibility_shortcut,
             visibility_shortcut::begin_visibility_shortcut_recording,

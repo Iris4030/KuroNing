@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ning · 连贯打字动作对比</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #151e29; color: #e8edf4; font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 1660px; margin: 0 auto; padding: 24px 14px 30px; }
+  h1 { margin: 0 0 12px; font-size: clamp(21px, 4vw, 28px); line-height: 1.25; }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-bottom: 14px; }
+  label { white-space: nowrap; }
+  select { margin-left: 5px; padding: 5px 8px; border: 1px solid #596e85; border-radius: 6px; background: #273a4d; color: #fff; font: inherit; }
+  button { padding: 6px 10px; border: 1px solid #596e85; border-radius: 6px; background: #273a4d; color: #fff; font: inherit; cursor: pointer; }
+  button[aria-pressed="true"] { background: #4d4431; border-color: #f8db88; }
+  .play-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 5px; }
+  #play-status { margin: 0 0 12px; min-height: 1.5em; }
+  #play-area:focus-visible { outline: 2px solid #f8db88; outline-offset: 3px; border-radius: 10px; }
+  #play-area canvas { touch-action: none; }
+  [hidden] { display: none !important; }
+  .scroll { overflow-x: auto; }
+  .panels { display: grid; grid-template-columns: repeat(3, minmax(0, var(--stage-width))); gap: 18px 12px; justify-content: start; }
+  .panels > section { display: grid; grid-template-rows: auto auto 1fr auto; min-width: 0; }
+  .actual-size .scroll .panels { grid-template-columns: repeat(3, var(--stage-width)); }
+  .surface { background: #1b2734; border: 1px solid #41556b; border-radius: 10px; overflow: hidden; }
+  canvas { display: block; width: 100%; height: auto; }
+  .detail { margin-top: 10px; }
+  .detail p { margin: 0 0 4px; font-size: 12px; color: #c3d1e1; }
+  .detail .surface { background: #202c39; }
+  .detail canvas { width: min(100%, var(--detail-width, 300px)); margin: auto; }
+  .info { color: #c3d1e1; margin: 7px 0 0; font-size: 13px; }
+  #result { margin: 14px 0 4px; color: #f8db88; font-weight: 650; }
+  a { color: #badcfd; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ning · 连贯打字动作对比</h1>
+  <header>
+    <label>键盘<select id="layout"><option value="65">65% 紧凑</option><option value="98">98 键</option><option value="108" selected>108 全尺寸</option><option value="macbook">MacBook</option></select></label>
+    <label>朝向<select id="orientation"><option value="viewer">面向观众</option><option value="cat">面向角色</option></select></label>
+    <label id="finish-row" hidden>MacBook<select id="finish"><option value="white">白色</option><option value="black">黑色</option></select></label>
+    <label>局部对比<select id="detail-view"><option value="sleeves">衣袖与拉链</option><option value="keyboard">键帽</option></select></label>
+    <label><input type="checkbox" id="actual-size"> 显示原尺寸</label>
+  </header>
+  <div class="play-controls" aria-label="同步键鼠控件">
+    <button id="play" type="button" disabled>开始试玩</button>
+    <button id="demo-key" type="button" disabled>打字演示</button>
+    <button id="demo-fast" type="button" disabled>连续打字 · 远键</button>
+    <button id="demo-repeat" type="button" disabled>同键连按</button>
+    <button id="demo-mouse" type="button" disabled>鼠标演示</button>
+    <button id="demo-lift" type="button" disabled>定格抬手</button>
+    <button id="demo-return" type="button" disabled>定格收手</button>
+    <button id="demo-rest" type="button" disabled>完全回位</button>
+    <button id="demo-reach" type="button" disabled>定格伸向鼠标</button>
+    <button id="freeze" type="button" aria-pressed="false" disabled>定格画面</button>
+  </div>
+  <p id="play-status" class="info" role="status">点击「开始试玩」后打字，或在任一画面中移动、点击鼠标。三版会同步响应。</p>
+  <div class="scroll">
+    <div id="play-area" tabindex="0" role="region" aria-label="同步键鼠试玩区">
+      <div class="panels">
+        <section>
+          <h2>Ning · 当前版（保留）</h2>
+          <div class="surface"><canvas id="ning-balanced" aria-label="保留当前袖子与动作的 Ning"></canvas></div>
+          <p class="info" id="ning-balanced-mouse"></p>
+          <div class="detail">
+            <p class="detail-label">衣袖与拉链局部</p>
+            <div class="surface"><canvas id="ning-balanced-detail" aria-label="Ning · 中等键盘 的键帽放大"></canvas></div>
+          </div>
+        </section>
+        <section>
+          <h2>Ning · 连贯动作试调</h2>
+          <div class="surface"><canvas id="ning-trial" aria-label="连续轨迹与延后收手的试调 Ning"></canvas></div>
+          <p class="info" id="ning-trial-mouse"></p>
+          <div class="detail">
+            <p class="detail-label">衣袖与拉链局部</p>
+            <div class="surface"><canvas id="ning-trial-detail" aria-label="试调 Ning 的键帽放大"></canvas></div>
+          </div>
+        </section>
+        <section>
+          <h2>Ning · 试调 · 无呆米</h2>
+          <div class="surface"><canvas id="ning-no-dog" aria-label="连续动作且隐藏呆米的试调 Ning"></canvas></div>
+          <p class="info" id="ning-no-dog-mouse"></p>
+          <div class="detail">
+            <p class="detail-label">衣袖与拉链局部</p>
+            <div class="surface"><canvas id="ning-no-dog-detail" aria-label="无呆米 Ning 的衣袖放大"></canvas></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+  <p id="result" role="status">正在加载 2D 预览…</p>
+  <p class="info">左侧保留刚才的版本；中间调整连续打字与抬手衔接，右侧显示同一试调的无呆米版本。三版沿用相同的袖子素材、肩部位置和键位。<a href="/previous.html" target="_blank">之前的袖根对比页</a>。切换配列时，画布和显示比例保持固定。勾选「显示原尺寸」可横向滚动查看。</p>
+</main>
+<script type="module" src="./comparison.js"></script>
+</body>
+</html>

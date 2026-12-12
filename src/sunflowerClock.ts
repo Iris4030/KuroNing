@@ -6,6 +6,7 @@ import lateEvening from './assets/sunflower/late-evening.png';
 import night from './assets/sunflower/night.png';
 import type { BoyClockAnchor } from './boyClockLayout';
 import { SUNFLOWER_CLOCK_HEIGHT_RATIO } from './boyAccessoryLayout';
+import { spaceForWaterBesideSunflower } from './waterReminderLayout';
 
 // The supplied PNGs stay intact, including their 1080 × 1080 transparent canvas.
 // Visible alpha bounds normalize the differently sized day/night drawings only
@@ -48,7 +49,10 @@ export interface SunflowerPlacement {
 export function positionSunflower(clock: Bounds, viewport: Bounds, anchor: BoyClockAnchor,
   aspect: number, previousSlot?: string): SunflowerPlacement {
   const height=anchor.size*SUNFLOWER_CLOCK_HEIGHT_RATIO,width=height*aspect,gap=Math.max(5,6*anchor.scale);
-  const keyboard=anchor.keyboardBounds;
+  // In a side peek the keyboard is hidden and the clock follows the peeking
+  // character. Keep the flower in that visible widget cluster instead of
+  // pinning it to the now-hidden keyboard's stale screen position.
+  const keyboard=anchor.peek === 'none' ? anchor.keyboardBounds : undefined;
   const raw: Array<{slot:string;x:number;y:number}> = keyboard ? [
     // Preferred red-box area: immediately above the keyboard's right corner.
     {slot:'keyboard-upper-right',x:keyboard.right-width,y:keyboard.top-height-gap},
@@ -63,12 +67,16 @@ export function positionSunflower(clock: Bounds, viewport: Bounds, anchor: BoyCl
     {slot:'clock-left',x:clock.left-width-gap,y:clock.top},
     {slot:'clock-right',x:clock.right+gap,y:clock.top},
   ];
+  const waterSpace = keyboard ? spaceForWaterBesideSunflower(anchor.scale) : { right: 0, aboveBottom: 0 };
   const fit=(p:{slot:string;x:number;y:number})=>({
-    ...p,x:Math.max(viewport.left,Math.min(viewport.right-width,p.x)),
-    y:Math.max(viewport.top,Math.min(viewport.bottom-height,p.y)),
+    ...p,x:Math.max(viewport.left,Math.min(viewport.right-width-waterSpace.right,p.x)),
+    y:Math.max(viewport.top+Math.max(0,waterSpace.aboveBottom-height),Math.min(viewport.bottom-height-gap,p.y)),
   });
   const candidates=raw.map(fit);
-  const obstacles=[clock,...(keyboard?[keyboard]:[])];
+  // Include the stable character bounds supplied by the stage so the pot does
+  // not cover the face, dog, torso or mouse in dense layouts. The keyboard is
+  // included explicitly even when the caller omits it from `obstacles`.
+  const obstacles=[clock,...(keyboard ? [keyboard] : [])];
   const overlap=(p:{x:number;y:number})=>obstacles.reduce((sum,b)=>sum+
     Math.max(0,Math.min(p.x+width,b.right)-Math.max(p.x,b.left))*
     Math.max(0,Math.min(p.y+height,b.bottom)-Math.max(p.y,b.top)),0);
