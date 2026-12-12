@@ -9,6 +9,7 @@ import './waterReminderWidget.css';
 
 interface WaterWidgetOptions {
   stage: HTMLElement;
+  actionsStage?: HTMLElement;
   getAnchor(): BoyClockAnchor | null;
   isClockVisible(): boolean;
   getSunflowerAnchor?(): Pick<WaterBounds, 'right' | 'bottom'> | null;
@@ -36,6 +37,7 @@ export class WaterReminderWidget {
       <div id="water-actions" role="group" aria-label="喝水提醒" hidden><button id="water-drank" type="button">喝了</button><button id="water-snooze" type="button" title="5 分钟后再提醒">稍后</button></div>`;
     options.stage.append(this.widget);
     this.cup = this.widget.querySelector('#water-cup')!;this.actions = this.widget.querySelector('#water-actions')!;
+    options.actionsStage?.append(this.actions);
     this.widget.querySelector<HTMLButtonElement>('#water-drank')!.onclick = () => this.apply({type:'drank'});
     this.widget.querySelector<HTMLButtonElement>('#water-snooze')!.onclick = () => this.apply({type:'snooze'});
     document.querySelectorAll<HTMLButtonElement>('[data-water-enabled]').forEach(button => button.onclick = () =>
@@ -90,6 +92,7 @@ export class WaterReminderWidget {
         (onlyWhenDue && !state.showActions && this.emptyCupHold === null) ||
         (anchor.peek !== 'none' && !state.showActions && this.emptyCupHold === null)) {
       this.widget.hidden = true;
+      this.actions.hidden = true;
       this.options.onLayout();
       return;
     }
@@ -98,6 +101,7 @@ export class WaterReminderWidget {
     const clockVisible = this.options.isClockVisible();
     const p=positionWaterReminder(stage,anchor,clockVisible,sunflower);
     this.widget.hidden=!p;if(!p){
+      this.actions.hidden=true;
       logDiagnosticThrottled('water-no-placement', 'widget-layout', '水杯没有找到可用摆放位置', {
         stage: { left:stage.left, top:stage.top, right:stage.right, bottom:stage.bottom,
           width:stage.width, height:stage.height },
@@ -125,7 +129,10 @@ export class WaterReminderWidget {
       this.layoutSignature=signature;this.widget.style.left=`${p.x-stage.left}px`;this.widget.style.top=`${p.y-stage.top}px`;
       this.widget.style.width=`${p.width}px`;this.widget.style.height=`${p.height}px`;
       this.widget.style.setProperty('--water-scale', String(anchor.scale));
-      this.actions.style.left=`${p.actionsX}px`;this.actions.style.top=`${p.actionsY}px`;
+      this.actions.style.setProperty('--water-scale', String(anchor.scale));
+      const detached=this.actions.parentElement!==this.widget;
+      this.actions.style.left=`${p.actionsX+(detached?p.x-stage.left:0)}px`;
+      this.actions.style.top=`${p.actionsY+(detached?p.y-stage.top:0)}px`;
       this.actions.style.width=`${p.actionsWidth}px`;this.actions.style.height=`${p.actionsHeight}px`;
       logDiagnosticThrottled('water-placement', 'widget-layout', '水杯布局位置已计算', {
         placement: p, stage: { left:stage.left, top:stage.top, right:stage.right, bottom:stage.bottom,
@@ -136,6 +143,7 @@ export class WaterReminderWidget {
         waterState:state,
       }, 3000, 'info');
     }
+    this.actions.hidden=!state.showActions;
     this.options.onLayout();
   }
 

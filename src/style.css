@@ -33,6 +33,8 @@ html.win7-ulw-mode .tail-picker-bar {
 #pet-canvas,
 #pet-canvas-3d {
   display: block;
+  position: relative;
+  z-index: 1;
   width: 100vw;
   height: 100vh;
   background: transparent;
@@ -1045,6 +1047,7 @@ html.win7-ulw-mode .floating-side-menu.scheme-a-menu {
   gap: 4px;
   flex-shrink: 0;
 }
+.menu-header-caption { color: var(--cream-muted, #857b6d); font-size: 12px; }
 
 .header-icon-btn,
 .scheme-a-menu .menu-close-btn {
@@ -1792,6 +1795,11 @@ html.win7-ulw-mode .scheme-a-menu #collar-row {
 .diagnostics-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .diagnostics-actions .sub-action-btn { flex: 1 1 auto; min-width: 78px; }
 .diagnostics-status:empty { display: none; }
+.diagnostics-status-line { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.diagnostics-saved-path { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.diagnostics-saved-path[hidden] { display: none; }
+.diagnostics-saved-path input { flex: 1 1 auto; min-width: 0; height: 28px; padding: 4px 7px; border: 1px solid var(--cream-line,#e6ded0); border-radius: 6px; background: var(--cream-card,#fcf8ef); color: var(--cream-text,#30251c); font: inherit; font-size: 11px; user-select: text; }
+.diagnostics-saved-path .sub-action-btn { flex: 0 0 auto; }
 .diagnostics-log-list { max-height: 210px; overflow: auto; margin: 0; padding: 8px; border-radius: 7px;
   background: rgba(0,0,0,.22); color: #d7dce5; white-space: pre-wrap; overflow-wrap: anywhere;
   font: 10px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
@@ -1811,6 +1819,8 @@ html.menu-window-mode {
   --cream-off: #d8d2c8;
   --accent: #f9ca35;
   --text-muted: #857b6d;
+  font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  font-size: 13px;
 }
 
 html.menu-window-mode #context-menu.scheme-a-menu,
@@ -1876,7 +1886,8 @@ html.menu-window-mode .scheme-a-menu .seg-control {
   gap: 2px; padding: 2px; background: #f1ece2; border: 1px solid var(--cream-line); border-radius: 7px;
 }
 html.menu-window-mode .scheme-a-menu .seg-control.seg-2,
-html.menu-window-mode .scheme-a-menu .seg-control.seg-3 { width: 166px; }
+html.menu-window-mode .scheme-a-menu .seg-control.seg-3 { width: min(67%, 258px); }
+html.menu-window-mode .scheme-a-menu .seg-control.seg-2 { width: min(67%, 258px); }
 html.menu-window-mode .scheme-a-menu .seg-btn {
   min-height: 27px; padding: 4px 5px; border-radius: 5px; color: var(--cream-muted);
   font-size: 12px; font-weight: 500;
@@ -1897,7 +1908,14 @@ html.menu-window-mode .scheme-a-menu .toggle-track { background: var(--cream-off
 html.menu-window-mode .scheme-a-menu .toggle-row.is-on .toggle-track { background: var(--cream-accent); border-color: var(--cream-accent); }
 html.menu-window-mode .scheme-a-menu .toggle-thumb { background: #fffdf8; }
 html.menu-window-mode .scheme-a-menu .scale-value-btn { color: var(--cream-text); background: #f4ecd9; }
-html.menu-window-mode .scheme-a-menu .scale-slider { accent-color: var(--cream-accent); }
+html.menu-window-mode .scheme-a-menu .scale-slider {
+  accent-color: var(--cream-accent);
+  background: linear-gradient(to right, var(--cream-accent) 0%, var(--cream-accent) var(--pct, 61.5%), #ddd6c9 var(--pct, 61.5%), #ddd6c9 100%);
+}
+html.menu-window-mode .scheme-a-menu .scale-slider::-webkit-slider-thumb {
+  background: var(--cream-accent); border-color: #fbf6eb;
+  box-shadow: 0 0 0 1px #d9b84caa, 0 1px 3px #30251c24;
+}
 html.menu-window-mode .scheme-a-menu .scale-ticks,
 html.menu-window-mode .scheme-a-menu .desktop-presence-note,
 html.menu-window-mode .scheme-a-menu .device-note,
@@ -1960,9 +1978,10 @@ html.menu-window-mode .scheme-a-menu .visibility-shortcut .shortcut-record-hint,
 html.menu-window-mode .scheme-a-menu .visibility-shortcut .shortcut-note,
 html.menu-window-mode .scheme-a-menu .visibility-shortcut p { color: var(--cream-muted); }
 html.menu-window-mode .scheme-a-menu #appearance-window-card .desktop-presence-note { margin: 1px 2px 5px; font-size: 11px; }
-html.menu-window-mode .scheme-a-menu #appearance-keyboard-color-host .setting-row { justify-content: flex-end; min-height: 30px; border: 0; }
+html.menu-window-mode .scheme-a-menu #appearance-keyboard-color-host { display:flex; align-items:center; justify-content:flex-end; min-height:30px; margin:-2px 0; }
+html.menu-window-mode .scheme-a-menu #appearance-keyboard-color-host .setting-row { width: 100%; justify-content: flex-end; min-height: 30px; border: 0; }
 html.menu-window-mode .scheme-a-menu #appearance-keyboard-color-host .setting-label { display: none; }
-html.menu-window-mode .scheme-a-menu #appearance-keyboard-color-host .seg-control { width: 166px; }
+html.menu-window-mode .scheme-a-menu #appearance-keyboard-color-host .seg-control { width: min(38%, 156px); }
 html.menu-window-mode .scheme-a-menu #system-display-host .setting-row { min-height: 36px; }
 html.menu-window-mode .scheme-a-menu .accessibility-permission { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; padding: 9px; border: 1px solid var(--cream-line); border-radius: 9px; background: var(--cream-card); }
 html.menu-window-mode .scheme-a-menu .accessibility-permission.hidden { display: none; }
@@ -1974,7 +1993,7 @@ html.menu-window-mode .scheme-a-menu .accessibility-permission.is-granted button
 html.menu-window-mode .scheme-a-menu #system-mac-mode-host { margin: 4px 0; }
 html.menu-window-mode .scheme-a-menu #system-mac-mode-host .desktop-presence-note { font-size: 11px; }
 html.menu-window-mode .scheme-a-menu #keyboard-layout-host .kb-layout-options {
-  width: min(280px, calc(100% - 82px));
+  width: min(306px, calc(100% - 82px));
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 html.menu-window-mode .scheme-a-menu #keyboard-layout-host .kb-layout-options .seg-btn {
@@ -2022,8 +2041,7 @@ html.menu-window-mode .scheme-a-menu #boy-tools-card .boy-tools-controls {
   flex-direction: column;
   gap: 8px;
 }
-html.menu-window-mode .scheme-a-menu #boy-tools-card #clock-settings,
-html.menu-window-mode .scheme-a-menu #boy-tools-card #water-settings,
+html.menu-window-mode .scheme-a-menu #boy-tools-card .boy-widget-card,
 html.menu-window-mode .scheme-a-menu #boy-tools-card .boy-tools-controls > .setting-row {
   padding: 8px 10px;
   border: 1px solid var(--cream-line);

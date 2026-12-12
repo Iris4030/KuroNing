@@ -926,7 +926,7 @@ fn update_settings(app: AppHandle, state: State<'_, AppState>, mut patch: AppSet
     patch
 }
 
-const SIDE_MENU_LOGICAL_W: f64 = 298.0;
+const SIDE_MENU_LOGICAL_W: f64 = 422.0;
 
 #[cfg(any(target_os="macos",test))]
 pub(crate) fn compute_macos_tray_menu_frame_appkit(
@@ -6251,13 +6251,13 @@ mod side_menu_layout_tests {
     }
 
     #[test]
-    fn places_scheme_a_298px_side_menu_with_zero_overlap() {
-        assert!((super::SIDE_MENU_LOGICAL_W - 298.0).abs() < 1e-6);
+    fn places_scheme_a_422px_side_menu_with_zero_overlap() {
+        assert!((super::SIDE_MENU_LOGICAL_W - 422.0).abs() < 1e-6);
         let pet = (1580, 620, 315, 410);
         let work = (0, 0, 1920, 1040);
-        let menu = (298, 568);
+        let menu = (422, 568);
         let (mx, my) = compute_side_menu_pos(pet, work, menu, 10, 10);
-        assert_eq!(mx, 1580 - 298 - 10);
+        assert_eq!(mx, 1580 - 422 - 10);
         assert!(mx + menu.0 <= pet.0);
         assert_eq!(my, 620 + 410 - 568);
     }

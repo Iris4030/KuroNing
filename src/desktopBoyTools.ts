@@ -18,6 +18,7 @@ const SUNFLOWER_ENABLED_KEY = 'kuroning-sunflower-enabled';
 
 /** The canvas window owns the timer; the original right-click menu edits it. */
 export class DesktopBoyTools {
+  private backdrop = document.createElement('div');
   private root = document.createElement('div');
   private clock: CountdownClock;
   private water: WaterReminderWidget;
@@ -28,12 +29,16 @@ export class DesktopBoyTools {
   private sunflowerEnabled = true;
   private boundsSignature = '';
   private stateSignature = '';
+  private previewTimerMinutes: number | null = null;
+  private previewWaterMinutes: number | null = null;
   private bridge = createBoyToolsBridge();
   private card: HTMLElement;
 
   constructor(private engine: KuroCatEngine, openMenu: (x: number, y: number) => void) {
     this.card = document.querySelector<HTMLElement>('#boy-tools-card')!;
     this.card.innerHTML = BOY_TOOLS_CONTROLS_HTML;
+    this.backdrop.id = 'desktop-boy-backdrop';this.backdrop.hidden = true;
+    document.body.prepend(this.backdrop);
     this.root.id = 'desktop-boy-tools';this.root.hidden = true;
     this.root.innerHTML = `<div id="clock-widget" hidden>
       <button id="clock-face" aria-label="闹钟 45:00，点击开始"><span id="clock-digits" role="timer">45:00</span><span id="clock-icon" aria-hidden="true">▶</span></button>
@@ -43,7 +48,7 @@ export class DesktopBoyTools {
     document.body.append(this.root);
     this.readAnchor();
     try { this.sunflowerEnabled = localStorage.getItem(SUNFLOWER_ENABLED_KEY) !== 'false'; } catch { /* Enabled by default. */ }
-    this.sunflower = new SunflowerWidget(this.root, () => this.anchor);
+    this.sunflower = new SunflowerWidget(this.backdrop, () => this.anchor);
     this.sunflower.setEnabled(this.sunflowerEnabled);
     try { dailyTypingDisplay.position = localStorage.getItem('kuroning-boy-count-position') === 'bubble' ? 'bubble' : 'below'; } catch { /* Optional. */ }
     syncCountPositionView(this.card, dailyTypingDisplay.position);
@@ -87,14 +92,49 @@ export class DesktopBoyTools {
     active = active && hasBoyTools(this.engine.catBreed);
     this.readAnchor();
     this.clock.refreshAvailability();
-    this.active = active;this.root.hidden = !active;this.card.classList.toggle('hidden', !active);
+    this.active = active;this.root.hidden = !active;this.backdrop.hidden = !active;
+    this.card.classList.toggle('hidden', !active);
     this.sunflower.setActive(active);
     this.clock.reposition();this.water.setActive(active);this.syncBounds();this.publish(this.clock.getSettingsState());
   }
 
   public setDisplaySleeping(sleeping: boolean): void { this.sunflower.setSleeping(sleeping); }
 
+  /** Keep the standalone review page in sync with the exact settings mock. */
+  public previewSetSunflowerEnabled(enabled: boolean): void {
+    this.sunflowerEnabled = enabled;this.sunflower.setEnabled(enabled);
+  }
+
+  public previewSetComponentModes(timerMode: unknown, waterMode: unknown,
+    timerMinutes?: unknown, waterMinutes?: unknown): void {
+    if (timerMode === 'shown' || timerMode === 'hidden' || timerMode === 'off')
+      void this.clock.applySettingsAction({ type:'mode', value:timerMode });
+    if (typeof timerMinutes === 'number' && Number.isInteger(timerMinutes) && timerMinutes >= 1 && timerMinutes <= 240 &&
+        this.previewTimerMinutes !== timerMinutes) {
+      this.previewTimerMinutes = timerMinutes;
+      void this.clock.applySettingsAction({ type:'duration', minutes:timerMinutes });
+    }
+    if (typeof waterMinutes === 'number' && Number.isInteger(waterMinutes) && waterMinutes >= 1 && waterMinutes <= 240 &&
+        this.previewWaterMinutes !== waterMinutes) {
+      this.previewWaterMinutes = waterMinutes;this.water.apply({ type:'interval', minutes:waterMinutes });
+    }
+    if (waterMode === 'always' || waterMode === 'reminder' || waterMode === 'off') {
+      try { localStorage.setItem('kuroning-water-display-mode', waterMode); } catch { /* Preview-only state can remain in memory. */ }
+      this.water.apply({ type:'enabled', value:waterMode !== 'off' });
+      this.reposition();
+    }
+  }
+
   public previewSunflowerPhase(id: unknown): void { this.sunflower.previewPhase(id); }
+
+  /** Run the real scene widgets from the settings comparison page. */
+  public previewTestTimer(): void {
+    if (this.active) void this.clock.applySettingsAction({ type:'test' });
+  }
+
+  public previewTestWater(): void {
+    if (this.active) this.water.apply({ type:'test' });
+  }
 
   private readAnchor(): void {
     this.anchor=prepareBoyAccessoryAnchor(this.engine.getBoyClockAnchor(),{left:0,top:0,right:innerWidth,bottom:innerHeight});

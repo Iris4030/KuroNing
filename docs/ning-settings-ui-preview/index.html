@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>陪伴宁 · 右键设置预览</title>
   <link rel="stylesheet" href="preview.css?v=13">
-  <script type="module" src="preview.js?v=19"></script>
+  <script type="module" src="preview.js?v=20"></script>
 </head>
 <body>
   <main class="preview">
@@ -243,6 +243,7 @@
             <div class="group diagnostics-actions">
               <h2>诊断</h2>
               <div class="row action-bar"><button type="button" class="action" data-demo="保存报告">保存报告</button><button type="button" class="action" id="clear-log">清空日志</button></div>
+              <div class="saved-report-path" id="saved-report-path" hidden><input id="report-path" type="text" readonly aria-label="报告保存位置"><button type="button" class="action" id="copy-report-path">复制路径</button></div>
             </div>
           </section>
         </div>

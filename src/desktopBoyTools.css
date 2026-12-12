@@ -1,4 +1,6 @@
-#desktop-boy-tools{position:fixed;inset:0;pointer-events:none;z-index:15}
+#desktop-boy-backdrop{position:fixed;inset:0;pointer-events:none;z-index:0}
+#desktop-boy-backdrop[hidden]{display:none}
+#desktop-boy-tools{position:fixed;inset:0;pointer-events:none;z-index:2}
 #desktop-boy-tools[hidden]{display:none}
 #desktop-boy-tools #clock-widget{pointer-events:auto}
 #desktop-boy-tools #sunflower-widget[hidden]{display:none}

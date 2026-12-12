@@ -50,8 +50,10 @@ function publish() {
   const snapshot = {
     keyboard, orientation, color, pointer, tablet, headphones, scale, opacity, visible,
     clickthrough, typingSound, reactionSound, bubbles, count, privacy, sunflower, dog,
-    timerMode, timerPhase: state.timer.phase, timerReminder: state.timer.reminder, time: formatTime(state.timer.remaining),
-    waterMode, waterPhase: state.water.phase, shortcut, modeShortcut, macMode, fps, language,
+    timerMode, timerMinutes: state.timer.minutes, timerPhase: state.timer.phase,
+    timerReminder: state.timer.reminder, time: formatTime(state.timer.remaining),
+    waterMode, waterMinutes: state.water.minutes, waterPhase: state.water.phase,
+    waterTime: formatTime(state.water.remaining), shortcut, modeShortcut, macMode, fps, language,
   };
   const signature = JSON.stringify(snapshot);
   if (signature === previousSnapshot) return;
@@ -94,6 +96,18 @@ function displayFeedback(message = '') {
   const feedback = byId('feedback');
   feedback.textContent = message;
   feedback.hidden = !message;
+}
+
+function savePreviewReport() {
+  const fileName = `peibaning-diagnostics-${Math.floor(Date.now() / 1000)}.json`;
+  const report = JSON.stringify({ generatedAt: new Date().toISOString(), previewOnly: true,
+    note: '本地设置预览生成的示例报告；正式应用会保存实际诊断数据。', settings: state }, null, 2);
+  const url = URL.createObjectURL(new Blob([report], { type: 'application/json' }));
+  const link = document.createElement('a');link.href = url;link.download = fileName;link.click();
+  URL.revokeObjectURL(url);
+  byId('report-path').value = `浏览器下载目录/${fileName}`;
+  byId('saved-report-path').hidden = false;
+  displayFeedback('示例报告已下载；浏览器预览只能显示下载目录和文件名。');
 }
 
 function selectTab(tab) {
@@ -328,6 +342,7 @@ function renderSettings() {
   if (recordingShortcut !== 'mode-shortcut') byId('mode-shortcut').textContent = state.modeShortcut;
   renderClocks();
   translatePreview();
+  publish();
 }
 
 function renderRange(name) {
@@ -478,7 +493,8 @@ document.addEventListener('click', (event) => {
     byId('permission-modal').hidden = true;
     renderSettings();
   }
-  if (demo) displayFeedback(`已试点「${demo}」`);
+  if (demo === '保存报告') savePreviewReport();
+  else if (demo) displayFeedback(`已试点「${demo}」`);
   if (demo === '重置位置') send('ning-preview-reset', {});
 });
 
@@ -644,6 +660,14 @@ audioInput.onchange = () => {
 };
 byId('clear-log').onclick = () => {
   displayFeedback('预览：日志已清空');
+};
+byId('copy-report-path').onclick = async () => {
+  const path = byId('report-path').value;
+  try { await navigator.clipboard.writeText(path);displayFeedback('保存位置已复制'); }
+  catch {
+    byId('report-path').focus();byId('report-path').select();
+    displayFeedback(document.execCommand('copy') ? '保存位置已复制' : '复制失败，请选中路径后手动复制');
+  }
 };
 
 for (const [id, key, getDefault] of [
@@ -823,6 +847,7 @@ window.addEventListener('message', (event) => {
 });
 
 showPlatform(platform);
+if (search.get('tab') === 'widgets') selectTab(byId('tab-widgets'));
 if (['missing', 'accessibility-missing'].includes(search.get('permission'))) selectTab(byId('tab-system'));
 if (search.get('permissionDialog') === '1' && platform === 'macos') byId('permission-modal').hidden = false;
 window.addEventListener('languagechange', () => {

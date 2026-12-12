@@ -35,6 +35,20 @@ export function positionWaterReminder(viewport: WaterBounds, anchor: BoyClockAnc
   const scale = anchor.scale;
   if (!Number.isFinite(scale) || scale <= 0) return null;
   if (anchor.peek === 'none' && sunflower) return positionWaterBesideSunflower(sunflower, scale);
+  if (anchor.peek !== 'none') {
+    // The side-peek cup and buttons use the timer as their fixed anchor. The
+    // flower is hidden here, so animated head bounds must not move this row.
+    const width=CUP_WIDTH*scale,height=CUP_HEIGHT*scale,size=anchor.size;
+    const pad=8*scale,gap=12*scale,buttonGap=5*scale;
+    const actionsWidth=52*scale,actionsHeight=50*scale;
+    const wantedX=anchor.peek==='left'?anchor.x+size+gap:anchor.x-width-gap;
+    const x=Math.max(viewport.left+pad,Math.min(viewport.right-pad-width,wantedX));
+    const y=Math.max(viewport.top+pad,Math.min(viewport.bottom-pad-height,
+      anchor.y+(size-height)/2));
+    return {x,y,width,height,
+      actionsX:anchor.peek==='left'?width+buttonGap:-actionsWidth-buttonGap,
+      actionsY:(height-actionsHeight)/2,actionsWidth,actionsHeight};
+  }
   const gap = 6 * scale, pad = 5 * scale, clearance = 2 * scale, aw = 52 * scale, ah = 50 * scale;
   const obstacles = [...(anchor.obstacles ?? [])];
   if (clockVisible) obstacles.push({ left: anchor.x - clearance, top: anchor.y - clearance,
@@ -57,11 +71,6 @@ export function positionWaterReminder(viewport: WaterBounds, anchor: BoyClockAnc
     {x:anchor.x+anchor.size+gap,y:anchor.y},
     {x:centerX,y:anchor.y+anchor.size+gap},
   ];
-  if(anchor.peek!=='none') {
-    const y=anchor.y+anchor.size-height;
-    const x=anchor.peek==='left'?anchor.x+anchor.size+gap:anchor.x-width-gap;
-    candidates.unshift({x,y});
-  }
   // Edge columns provide a nearby safe fallback during narrow/rotated poses.
   for(let y=viewport.bottom-pad-height;y>=viewport.top+pad;y-=16 * scale) {
     candidates.push({x:viewport.right-pad-width,y},{x:viewport.left+pad,y});
@@ -74,8 +83,6 @@ export function positionWaterReminder(viewport: WaterBounds, anchor: BoyClockAnc
       {x:x-aw-gap,y}, {x:x+width+gap,y},
       {x:x+(width-aw)/2,y:y+height+gap},
     ];
-    if(anchor.peek==='right') controls.unshift(controls[1]);
-    if(anchor.peek==='left') controls.unshift(controls[2]);
     for(const c of controls) if(fits(c.x,c.y,aw,ah)) return {x,y,width,height,
       actionsX:c.x-x,actionsY:c.y-y,actionsWidth:aw,actionsHeight:ah};
   }

@@ -334,7 +334,7 @@ function pressKey(vk, repeat = false) {
   engine.onKeyDown(vk, alreadyHeld && repeat);
   if (!alreadyHeld && integrated) {
     if (!privacyActive()) catAudio.playKeyDown(vk);
-    if (!privacyActive()) $('scene-count').textContent = `今日已敲 ${(++count).toLocaleString()} 字`;
+    if (!privacyActive()) $('scene-count').textContent = `今日已敲 ${(++count).toLocaleString()} 次`;
   }
   return true;
 }

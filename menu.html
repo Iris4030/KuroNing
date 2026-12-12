@@ -11,6 +11,7 @@
       <div class="menu-header-row">
         <div class="menu-header" id="menu-header">陪伴宁</div>
         <div class="menu-header-actions">
+          <span class="menu-header-caption">设置</span>
           <button
             class="header-icon-btn hidden"
             id="btn-header-admin"
@@ -26,24 +27,6 @@
             <svg class="icon-shield-ok" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z"></path>
               <path d="M9 12l2 2 4-4"></path>
-            </svg>
-          </button>
-          <button
-            class="header-icon-btn"
-            id="btn-header-lock"
-            data-action="toggle-lock"
-            type="button"
-            data-i18n-title="menu.toggle_lock"
-            title="锁定鼠标穿透（按住 Shift 暂时操作）"
-            aria-label="Click-through lock"
-          >
-            <svg class="icon-unlocked" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="4" y="11" width="16" height="10" rx="2.5"></rect>
-              <path d="M8 11V7a4 4 0 0 1 7.6-1.7"></path>
-            </svg>
-            <svg class="icon-locked" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="4" y="11" width="16" height="10" rx="2.5"></rect>
-              <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
             </svg>
           </button>
           <button
@@ -102,10 +85,7 @@
         <div class="tab-panel" data-tab-panel="appearance">
           <!-- Card 1: Breeds -->
           <section class="menu-card">
-            <div class="card-head">
-              <span class="card-title" data-i18n="menu.section_breed">角色外观</span>
-            </div>
-            <div class="breed-chips" id="breed-pills"></div>
+            <div class="setting-row"><span class="setting-label">角色</span><div class="breed-chips" id="breed-pills"></div></div>
           </section>
 
           <!-- Card 2: Pet Scale & Opacity -->
@@ -165,7 +145,7 @@
           </section>
 
           <section class="menu-card menu-card-compact" id="appearance-keyboard-host">
-            <div class="card-head"><span class="card-title">键盘与布局</span></div>
+            <div class="card-head"><span class="card-title">键盘样式</span></div>
             <div id="keyboard-layout-host"></div>
             <div class="macbook-finish-slot" id="appearance-keyboard-color-host"></div>
             <div id="keyboard-orientation-host"></div>
@@ -190,8 +170,6 @@
             <div id="appearance-visible-host"></div>
             <p class="desktop-presence-note">隐藏后，已开启的打字音效和计时器继续运行</p>
             <div id="appearance-shortcut-host"></div>
-            <div id="appearance-lock-host"></div>
-            <p class="desktop-presence-note">按住 Shift 可暂时选中并操作</p>
           </section>
 
           <!-- Card 3: Style & Visual Engine (Single-row inline controls) -->
@@ -372,13 +350,9 @@
             <p id="desktop-presence-error" class="desktop-presence-note" role="alert" hidden></p>
           </section>
           <section class="menu-card" id="system-device-host">
-            <div class="card-head"><span class="card-title">设备与操作</span></div>
+            <div class="card-head"><span class="card-title">鼠标穿透</span></div>
             <div id="system-lock-host"></div>
-            <div id="system-tablet-host"></div>
-            <div class="setting-row"><span class="setting-label">悬停透明</span><div class="seg-control seg-3">
-              <button class="seg-btn" data-hoverfade="off" type="button">关闭</button><button class="seg-btn" data-hoverfade="hover" type="button">悬停时</button><button class="seg-btn" data-hoverfade="locked" type="button">穿透时</button>
-            </div></div>
-            <p class="device-note">穿透时按住 Shift 可临时恢复操作；透明度可在外观中手动调整。</p>
+            <p class="device-note">按住 Shift 可暂时选中并操作</p>
           </section>
           <!-- Card 1: General Settings -->
           <section class="menu-card" id="general-settings-card">
@@ -480,7 +454,7 @@
               <button class="sub-action-btn" id="diagnostics-clear" type="button">清空</button>
             </div>
             <p class="diagnostics-status">记录前端与原生异常、窗口/画布/挂件状态及操作切换；不会主动采集键盘内容、截图或音频。</p>
-            <p class="diagnostics-status" id="diagnostics-status" role="status" aria-live="polite"></p>
+            <div class="diagnostics-status-line"><p class="diagnostics-status" id="diagnostics-status" role="status" aria-live="polite"></p><div class="diagnostics-saved-path" id="diagnostics-saved-path" hidden><input id="diagnostics-path" type="text" readonly aria-label="诊断报告保存位置"><button class="sub-action-btn" id="diagnostics-copy-path" type="button">复制路径</button></div></div>
             <pre class="diagnostics-log-list hidden" id="diagnostics-log-list" aria-label="应用诊断日志"></pre>
           </section>
 

@@ -782,9 +782,12 @@ export class DaFeiYuRenderer {
   public getHitZones(now: number, layout: DaFeiYuLayout) {
     const g = this.computeGeom(now, layout);
     if (this.fixedArtwork) return {
-      // Enlarge the click target around the actual nose while staying inside
-      // the user's black-circle guide (the red guide was intentionally wider).
-      nose: { ...g.sourcePointToWorld({ x: 464, y: 643 }), rx: 42, ry: 33 },
+      // Match the black-circle guide in source-artwork coordinates. Transform
+      // both radii with the same image scale and rotation as the rendered face.
+      nose: { ...g.sourcePointToWorld({ x: 464, y: 643 }),
+        rx: 64 * g.drawW / PINK_IMAGE.w * g.scaleX,
+        ry: 54 * g.drawH / PINK_IMAGE.h * g.scaleY,
+        rotation: this.bodyTilt },
       chin: { ...g.sourcePointToWorld({ x: 490, y: 741 }), rx: 20, ry: 10 },
       head: { ...g.sourcePointToWorld({ x: 490, y: 440 }), rx: g.characterDrawW * .34, ry: g.characterDrawH * .25 },
       body: { ...g.sourcePointToWorld({ x: 490, y: 940 }), rx: g.characterDrawW * .23, ry: g.characterDrawH * .15 },
@@ -1077,7 +1080,7 @@ export class DaFeiYuRenderer {
       const count = dailyTypingCounter.getToday();
       if (count !== this.lastDailyCount) {
         this.lastDailyCount = count;
-        this.dailyCountLabel = `今日已敲 ${count.toLocaleString()} 字`;
+        this.dailyCountLabel = `今日已敲 ${count.toLocaleString()} 次`;
       }
       this.nextCountLabelAt = now + 1000;
     }

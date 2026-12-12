@@ -13,6 +13,8 @@ export function syncClockSettingsView(root: ParentNode, state: ClockSettingsStat
   text('#boy-clock-toggle', state.phase === 'running' ? '暂停' : state.phase === 'paused' ? '继续' : state.phase === 'finished' ? '收起提醒' : '开始');
   text('#clock-volume-value', `${Math.round(state.volume * 100)}%`);
   root.querySelector<HTMLElement>('#clock-volume')?.style.setProperty('--clock-volume', `${Math.round(state.volume * 100)}%`);
+  const test = root.querySelector<HTMLButtonElement>('#clock-test');
+  if (test) test.hidden = state.phase === 'running' || state.phase === 'paused';
   for (const selector of ['#boy-clock-toggle', '#boy-clock-reset', '#clock-test', '#clock-preview-sound']) {
     const button = root.querySelector<HTMLButtonElement>(selector);if (button) button.disabled = !state.enabled;
   }

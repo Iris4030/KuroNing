@@ -47,45 +47,17 @@ export interface SunflowerPlacement {
  * switch sides while the character animated.
  */
 export function positionSunflower(clock: Bounds, viewport: Bounds, anchor: BoyClockAnchor,
-  aspect: number, previousSlot?: string): SunflowerPlacement {
-  const height=anchor.size*SUNFLOWER_CLOCK_HEIGHT_RATIO,width=height*aspect,gap=Math.max(5,6*anchor.scale);
-  // In a side peek the keyboard is hidden and the clock follows the peeking
-  // character. Keep the flower in that visible widget cluster instead of
-  // pinning it to the now-hidden keyboard's stale screen position.
-  const keyboard=anchor.peek === 'none' ? anchor.keyboardBounds : undefined;
-  const raw: Array<{slot:string;x:number;y:number}> = keyboard ? [
-    // Preferred red-box area: immediately above the keyboard's right corner.
-    {slot:'keyboard-upper-right',x:keyboard.right-width,y:keyboard.top-height-gap},
-    {slot:'keyboard-upper-left',x:keyboard.left,y:keyboard.top-height-gap},
-    {slot:'keyboard-right',x:keyboard.right+gap,y:keyboard.top},
-    {slot:'keyboard-left',x:keyboard.left-width-gap,y:keyboard.top},
-    {slot:'keyboard-lower-right',x:keyboard.right-width,y:keyboard.bottom+gap},
-    {slot:'clock-left',x:clock.left-width-gap,y:clock.top},
-  ] : [
-    {slot:'clock-upper-left',x:clock.left-width-gap,y:clock.top-height-gap},
-    {slot:'clock-upper-right',x:clock.right+gap,y:clock.top-height-gap},
-    {slot:'clock-left',x:clock.left-width-gap,y:clock.top},
-    {slot:'clock-right',x:clock.right+gap,y:clock.top},
-  ];
-  const waterSpace = keyboard ? spaceForWaterBesideSunflower(anchor.scale) : { right: 0, aboveBottom: 0 };
-  const fit=(p:{slot:string;x:number;y:number})=>({
-    ...p,x:Math.max(viewport.left,Math.min(viewport.right-width-waterSpace.right,p.x)),
-    y:Math.max(viewport.top+Math.max(0,waterSpace.aboveBottom-height),Math.min(viewport.bottom-height-gap,p.y)),
-  });
-  const candidates=raw.map(fit);
-  // Include the stable character bounds supplied by the stage so the pot does
-  // not cover the face, dog, torso or mouse in dense layouts. The keyboard is
-  // included explicitly even when the caller omits it from `obstacles`.
-  const obstacles=[clock,...(keyboard ? [keyboard] : [])];
-  const overlap=(p:{x:number;y:number})=>obstacles.reduce((sum,b)=>sum+
-    Math.max(0,Math.min(p.x+width,b.right)-Math.max(p.x,b.left))*
-    Math.max(0,Math.min(p.y+height,b.bottom)-Math.max(p.y,b.top)),0);
-  const best=candidates.reduce((current,candidate)=>overlap(candidate)<overlap(current)?candidate:current);
-  // Keep the previous slot through small coordinate changes; switch only if
-  // its placement has become materially worse (for example after a layout swap).
-  const previous=candidates.find(candidate=>candidate.slot===previousSlot);
-  const bestOverlap=overlap(best);
-  const selected=previous && (bestOverlap===0 ? overlap(previous)===0 :
-    overlap(previous)<=bestOverlap+width*height*.08) ? previous : best;
-  return {...selected,width,height,right:selected.x+width,bottom:selected.y+height};
+  aspect: number, _previousSlot?: string): SunflowerPlacement {
+  const scale=anchor.scale, height=anchor.size*SUNFLOWER_CLOCK_HEIGHT_RATIO;
+  const width=height*aspect, pad=8*scale;
+  const keyboard=anchor.keyboardBounds, body=anchor.obstacles?.[2];
+  const waterSpace=spaceForWaterBesideSunflower(scale);
+  const clamp=(value:number,min:number,max:number)=>Math.max(min,Math.min(max,value));
+  const preferredY=keyboard?keyboard.top-height+16*scale:clock.top-height-6*scale;
+  const y=clamp(preferredY,viewport.top+pad+Math.max(0,waterSpace.aboveBottom-height),
+    viewport.bottom-pad-height);
+  const preferredX=body?body.right+20*scale:(keyboard?.right??clock.left)-width;
+  const maxX=Math.min(viewport.right-pad-width-waterSpace.right,clock.left-width-7*scale);
+  const x=clamp(preferredX,viewport.left+pad,maxX);
+  return {x,y,width,height,right:x+width,bottom:y+height,slot:'body-keyboard-right'};
 }

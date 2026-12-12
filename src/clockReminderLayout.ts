@@ -6,9 +6,16 @@ export function positionClockReminder(viewport: ReminderRect, clock: ReminderRec
   const pad=8,gap=8;
   width=Math.min(width,Math.max(1,viewport.right-viewport.left-pad*2));
   height=Math.min(height,Math.max(1,viewport.bottom-viewport.top-pad*2));
+  // Prefer the compact callout directly above the timer. This matches the
+  // approved desktop placement; side positions remain fallbacks when the
+  // viewport edge does not leave enough room above it.
+  const above = {x:Math.max(viewport.left+pad,Math.min(viewport.right-pad-width,clock.right-width)),
+    y:Math.max(viewport.top+pad,Math.min(viewport.bottom-pad-height,clock.top-height-gap))};
+  if (above.y + height <= clock.top - gap && above.x + width > clock.left && above.x < clock.right) {
+    return {...above,width,height};
+  }
   const candidates=[
     {x:peek==='right'?clock.left-width-gap:clock.right+gap,y:clock.top},
-    {x:clock.right-width,y:clock.top-height-gap},
     {x:clock.left-width-gap,y:clock.top},
     {x:clock.left,y:clock.bottom+gap},
     ...obstacles.flatMap(b=>[

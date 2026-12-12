@@ -188,12 +188,15 @@ const btnRestartAdminEl = document.getElementById('btn-restart-admin') as HTMLBu
 const adminRestartLabelEl = document.getElementById('admin-restart-label') as HTMLSpanElement | null;
 const btnMacInputDiagEl = document.getElementById('btn-mac-input-diag') as HTMLButtonElement | null;
 const macInputDiagLabelEl = document.getElementById('mac-input-diag-label') as HTMLSpanElement | null;
-const btnHeaderLockEl = document.getElementById('btn-header-lock') as HTMLButtonElement | null;
 const btnCheckUpdateEl = document.getElementById('btn-check-update') as HTMLButtonElement | null;
 const lockKbdEl = document.getElementById('lock-kbd') as HTMLElement | null;
 const diagnosticsCountEl = document.getElementById('diagnostics-count') as HTMLElement | null;
 const diagnosticsListEl = document.getElementById('diagnostics-log-list') as HTMLPreElement | null;
 const diagnosticsStatusEl = document.getElementById('diagnostics-status') as HTMLElement | null;
+const diagnosticsPathWrap = document.getElementById('diagnostics-saved-path') as HTMLElement | null;
+const diagnosticsPathInput = document.getElementById('diagnostics-path') as HTMLInputElement | null;
+const diagnosticsCopyPathButton = document.getElementById('diagnostics-copy-path') as HTMLButtonElement | null;
+let lastSavedDiagnosticsPath = '';
 
 function renderDiagnostics(): void {
   const entries = readDiagnostics();
@@ -211,6 +214,20 @@ function bindDiagnosticsControls(): void {
   const copy = document.getElementById('diagnostics-copy');
   const save = document.getElementById('diagnostics-save');
   const clear = document.getElementById('diagnostics-clear');
+  diagnosticsCopyPathButton?.addEventListener('click', async event => {
+    event.preventDefault();event.stopPropagation();
+    if (!lastSavedDiagnosticsPath || !diagnosticsPathInput) return;
+    try {
+      await navigator.clipboard.writeText(lastSavedDiagnosticsPath);
+    } catch {
+      diagnosticsPathInput.focus();diagnosticsPathInput.select();
+      if (!document.execCommand('copy')) {
+        if (diagnosticsStatusEl) diagnosticsStatusEl.textContent = '复制失败，请选中路径后手动复制';
+        return;
+      }
+    }
+    if (diagnosticsStatusEl) diagnosticsStatusEl.textContent = '保存位置已复制';
+  });
   view?.addEventListener('click', event => {
     event.preventDefault(); event.stopPropagation();
     diagnosticsListEl?.classList.toggle('hidden');
@@ -263,12 +280,19 @@ function bindDiagnosticsControls(): void {
       const report = createDiagnosticReport({ ...native, character: settings.catBreed, scale: settings.scale, activeTab });
       if (inTauri) {
         const path = await invoke<string>('save_diagnostics_report', { report });
-        if (diagnosticsStatusEl) diagnosticsStatusEl.textContent = `报告已保存：${path}`;
+        lastSavedDiagnosticsPath = path;
+        if (diagnosticsPathInput) diagnosticsPathInput.value = path;
+        if (diagnosticsPathWrap) diagnosticsPathWrap.hidden = false;
+        if (diagnosticsStatusEl) diagnosticsStatusEl.textContent = '报告已保存；可复制下方位置';
       } else {
+        const fileName = `kuroning-diagnostics-${Math.floor(Date.now() / 1000)}.json`;
         const url = URL.createObjectURL(new Blob([report], { type: 'application/json' }));
-        const link = document.createElement('a'); link.href = url; link.download = 'kuroning-diagnostics.json';
-        link.click(); URL.revokeObjectURL(url);
-        if (diagnosticsStatusEl) diagnosticsStatusEl.textContent = '诊断报告已下载';
+        const link = document.createElement('a'); link.href = url; link.download = fileName;
+        link.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        lastSavedDiagnosticsPath = `浏览器下载目录/${fileName}`;
+        if (diagnosticsPathInput) diagnosticsPathInput.value = lastSavedDiagnosticsPath;
+        if (diagnosticsPathWrap) diagnosticsPathWrap.hidden = false;
+        if (diagnosticsStatusEl) diagnosticsStatusEl.textContent = '报告已下载；浏览器不提供绝对保存路径，可复制文件名位置';
       }
     } catch (error) {
       logDiagnostic('diagnostics-report', 'Could not save report file', String(error));
@@ -331,7 +355,7 @@ function arrangeMenuSections(): void {
   const shortcutHost = document.getElementById('appearance-shortcut-host');
   if (shortcut && shortcutHost) shortcutHost.append(shortcut);
   const lock = document.getElementById('sw-lock');
-  const lockHost = document.getElementById('appearance-lock-host');
+  const lockHost = document.getElementById('system-lock-host');
   if (lock && lockHost) lockHost.append(lock);
 
   const keyboardCard = document.getElementById('keyboard-tail-card');
@@ -350,8 +374,6 @@ function arrangeMenuSections(): void {
   document.getElementById('style-card')?.remove();
   document.getElementById('keyboard-tail-card')?.remove();
   document.querySelector('#boy-tools-card [data-count-position]')?.closest('.setting-row')?.remove();
-  document.getElementById('desktop-presence-card')?.classList.add('hidden');
-  document.getElementById('system-device-host')?.remove();
   document.getElementById('btn-desktop-shortcut')?.remove();
   document.querySelector('[data-fpscap="60"]')?.remove();
 }
@@ -463,10 +485,6 @@ function syncUI(): void {
     setToggleSwitch('sw-daily-count', true);
   }
 
-  if (btnHeaderLockEl) {
-    btnHeaderLockEl.classList.toggle('is-locked', settings.clickThroughLocked);
-    btnHeaderLockEl.setAttribute('aria-pressed', settings.clickThroughLocked ? 'true' : 'false');
-  }
 
   const adminText = t(adminStatus.elevated ? 'menu.admin_ready' : 'menu.admin_restart');
   const macDiagText = t('menu.mac_input_diag');

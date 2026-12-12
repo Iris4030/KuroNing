@@ -10,19 +10,13 @@ export function prepareBoyAccessoryAnchor(anchor: BoyClockAnchor | null, viewpor
   if (!anchor) return null;
   let {x,y}=anchor;
   if (anchor.peek !== 'none') {
-    // The row shares a bottom edge. Reserve the flower's extra height above
-    // the clock before fitting the entire row vertically.
-    const pad=5*anchor.scale,extra=(SUNFLOWER_CLOCK_HEIGHT_RATIO-1)*anchor.size,gap=7*anchor.scale;
-    const actors=(anchor.obstacles??[]).slice(0,2); // head and shoulder companion
-    const bottom=Math.max(viewport.top,...actors.map(b=>b.bottom));
-    const below=Math.max(y,bottom+gap+extra);
-    if (below+anchor.size<=viewport.bottom-pad) y=below;
-    else {
-      const top=Math.min(viewport.bottom,...actors.map(b=>b.top));
-      const above=top-gap-anchor.size;
-      if (above-extra>=viewport.top+pad) y=above;
-      else y=Math.max(viewport.top+pad+extra,Math.min(y,viewport.bottom-pad-anchor.size));
-    }
+    // Side peeks hide the flower. Keep the timer against the stage edge below
+    // the character's body, matching the approved preview even near the dock.
+    const pad=8*anchor.scale;
+    const body=anchor.obstacles?.[2];
+    x=anchor.peek==='left'?viewport.left+pad:viewport.right-pad-anchor.size;
+    y=Math.max(viewport.top+pad,Math.min(viewport.bottom-pad-anchor.size,
+      (body?.bottom??y)+3*anchor.scale));
   }
   // CountdownClock uses half-pixel positions. Quantize once so water and flower
   // receive exactly the same movement rather than separate rounded offsets.

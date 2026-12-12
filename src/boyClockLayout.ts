@@ -12,13 +12,13 @@ export interface BoyClockAnchor {
 export function positionBoyClock(viewport: Bounds, keyboard: Bounds, head: Bounds,
   scale: number, amount: number, edge: 'left' | 'right', companion?: Bounds): BoyClockAnchor {
   const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
-  const gap = scale * 7, pad = 5;
+  const gap = 0, pad = scale * 8;
   // The face follows the same client-pixel scale as the character, including
   // side peeks. A fixed minimum here made the clock loom over small characters.
-  const size = 46 * scale;
+  const size = 56 * scale;
   const fitX = (x: number) => clamp(x, viewport.left + pad, viewport.right - size - pad);
   const fitY = (y: number) => clamp(y, viewport.top + pad, viewport.bottom - size - pad);
-  const normalX = fitX(keyboard.right + gap);
+  const normalX = fitX(keyboard.right);
   const normalY = normalX >= keyboard.right ? (keyboard.top + keyboard.bottom - size) / 2
     : keyboard.top - size - gap;
   let x = normalX, y = normalY;

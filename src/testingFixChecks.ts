@@ -21,6 +21,11 @@ export function runTestingFixChecks() {
   const reminder=positionClockReminder({left:0,top:0,right:420,bottom:440},clock,180,56,'left',[cup,buttons]);
   assert([cup,buttons].every(b=>!(reminder.x<b.right&&reminder.x+reminder.width>b.left&&reminder.y<b.bottom&&reminder.y+reminder.height>b.top)),
     '同时提醒时，时钟提示不盖住喝水按钮');
+  const aboveTimer=positionClockReminder({left:0,top:0,right:420,bottom:440},
+    {left:300,top:320,right:346,bottom:366},180,56,'none',
+    [{left:150,top:200,right:350,bottom:315}]);
+  assert(aboveTimer.y+aboveTimer.height<=312&&aboveTimer.x===166,
+    '无障碍物时，计时结束提醒显示在计时器正上方');
   const output=(patch:Partial<AudioOutputInfo>):AudioOutputInfo=>({available:true,deviceName:null,dataSource:null,transport:null,...patch});
   const cases:[Partial<AudioOutputInfo>,boolean|null][]=[
     [{deviceName:'AirPods Pro',transport:'blue'},true],

@@ -817,10 +817,10 @@ export class KuroCatEngine {
   }
 
   public getCatHitZonesLogical(): {
-    nose: { x: number; y: number; rx: number; ry: number };
-    chin: { x: number; y: number; rx: number; ry: number };
-    head: { x: number; y: number; rx: number; ry: number };
-    body: { x: number; y: number; rx: number; ry: number };
+    nose: { x: number; y: number; rx: number; ry: number; rotation?: number };
+    chin: { x: number; y: number; rx: number; ry: number; rotation?: number };
+    head: { x: number; y: number; rx: number; ry: number; rotation?: number };
+    body: { x: number; y: number; rx: number; ry: number; rotation?: number };
     tailPts: Vec2[];
   } {
     if (isBoySkin(this.catBreed)) {
@@ -850,10 +850,13 @@ export class KuroCatEngine {
 
   public hitTestCatZoneLogical(lx: number, ly: number): CatHitZone {
     const z = this.getCatHitZonesLogical();
-    const inEllipse = (c: { x: number; y: number; rx: number; ry: number }) => {
-      const dx = (lx - c.x) / c.rx;
-      const dy = (ly - c.y) / c.ry;
-      return dx * dx + dy * dy <= 1.0;
+    const inEllipse = (c: { x: number; y: number; rx: number; ry: number; rotation?: number }) => {
+      const dx = lx - c.x;
+      const dy = ly - c.y;
+      const cos = Math.cos(c.rotation ?? 0), sin = Math.sin(c.rotation ?? 0);
+      const dxNorm = (dx * cos + dy * sin) / c.rx;
+      const dyNorm = (-dx * sin + dy * cos) / c.ry;
+      return dxNorm * dxNorm + dyNorm * dyNorm <= 1.0;
     };
     if (inEllipse(z.nose)) return 'nose';
     if (this.peekAmount < 0.55) {

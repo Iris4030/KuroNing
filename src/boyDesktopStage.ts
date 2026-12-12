@@ -145,7 +145,16 @@ window.addEventListener('message', event => {
   if (event.origin !== location.origin || event.source !== window.parent) return;
   const message = event.data;
   if (message?.type === 'boy-preview-sunflower' && import.meta.env.DEV) {
-    tools.previewSunflowerPhase(message.phase);return;
+    if (typeof message.enabled === 'boolean') tools.previewSetSunflowerEnabled(message.enabled);
+    else tools.previewSunflowerPhase(message.phase);return;
+  }
+  if (message?.type === 'boy-preview-components' && import.meta.env.DEV) {
+    tools.previewSetComponentModes(message.timerMode,message.waterMode,message.timerMinutes,message.waterMinutes);return;
+  }
+  if (message?.type === 'boy-preview-timer-test' && import.meta.env.DEV) { tools.previewTestTimer();return; }
+  if (message?.type === 'boy-preview-water-test' && import.meta.env.DEV) { tools.previewTestWater();return; }
+  if (message?.type === 'boy-preview-visibility' && import.meta.env.DEV) {
+    canvas.style.visibility = message.visible === false ? 'hidden' : 'visible';return;
   }
   if (message?.type === 'boy-preview-audio-output' && import.meta.env.DEV) {
     previewOutput=previewOutputs[message.kind]??previewOutputs.unknown;
@@ -169,6 +178,9 @@ window.addEventListener('message', event => {
     engine.setDisplaySleeping(Boolean(message.sleeping));
     document.body.classList.toggle('display-sleeping',Boolean(message.sleeping));
     if(!message.sleeping)tools.refreshAfterWake();return;
+  }
+  if (message?.type === 'boy-preview-companion') {
+    engine.setNingDisplayOptions({ companion: message.enabled !== false });return;
   }
   if (message?.type === 'boy-preview-settings') {
     const patch = message.patch;
